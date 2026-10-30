@@ -1,0 +1,17 @@
+{
+  "description": "Small labeled regression fixture, not a held-out research evaluation. Never present its accuracy as a general result.",
+  "rows": [
+    {"header": "student_number", "values": ["00101", "00102"], "expected_mapping": "student_id", "expected_type": "string"},
+    {"header": "Student ID", "values": ["00103", "00104"], "expected_mapping": "student_id", "expected_type": "string"},
+    {"header": "studentId", "values": ["00105", "00106"], "expected_mapping": "student_id", "expected_type": "string"},
+    {"header": "given_name", "values": ["Ana", "Sam"], "expected_mapping": "first_name", "expected_type": "string"},
+    {"header": "surname", "values": ["Rivera", "Chen"], "expected_mapping": "last_name", "expected_type": "string"},
+    {"header": "Email Address", "values": ["ana@example.test", "sam@example.test"], "expected_mapping": "email", "expected_type": "string"},
+    {"header": "isActive", "values": ["Y", "N"], "expected_mapping": "active", "expected_type": "boolean"},
+    {"header": "grade_point_average", "values": [3.8, 3.2], "expected_mapping": "gpa", "expected_type": "number"},
+    {"header": "zip", "values": ["00501", "11720"], "expected_mapping": "postal_code", "expected_type": "string"},
+    {"header": "gpa", "values": [3.7, 3.9], "expected_mapping": "gpa", "expected_type": "number"},
+    {"header": "first_name", "values": ["Jules", "Kai"], "expected_mapping": "first_name", "expected_type": "string"},
+    {"header": "completely_unrelated_xyz", "values": ["alpha", "beta"], "expected_mapping": null, "expected_type": "string"}
+  ]
+}

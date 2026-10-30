@@ -1,0 +1,478 @@
+from __future__ import annotations
+
+import json
+import hashlib
+import logging
+import os
+import threading
+import time
+import uuid
+from pathlib import Path
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from . import __version__
+from .config import load_configuration
+from .engine import build_preview, dumps, extended, mongo_document
+from .inference import infer_schema, profile_dataset, suggest_mappings
+from .models import ImportRequest, MergePlan, ReviewPlan, TargetSchema
+from .merge import build_merge_preview
+from .mongo import import_preview
+from .mongo import import_comparison
+from .comparison import ComparisonStale, REVIEW_SECONDS, compare_preview
+from .pipeline_models import ApplyPipelineRequest, CompareRequest, Destination, SavePipelineRequest
+from .pipelines import PipelineConflict, bind_pipeline, get_pipeline, list_pipelines, match_roles, save_pipeline
+from .parsers import MAX_BYTES, ParseError, parse_file
+
+load_configuration()
+
+app = FastAPI(title="Docify", version=__version__, description="Reviewable ingestion into MongoDB", docs_url=None, redoc_url=None)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+STATIC = Path(__file__).parent / "static"
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+SESSIONS = {}
+LOCK = threading.RLock()
+TTL = 3600
+MAX_SESSIONS = 5
+MAX_TOTAL_BYTES = 25 * 1024 * 1024
+LOGGER = logging.getLogger("uvicorn.error")
+
+
+def mongo_failure_message(error, stage: str) -> str:
+    """Explain driver failures without returning raw messages or credentials."""
+    from pymongo.errors import ConfigurationError, ConnectionFailure
+
+    code = getattr(error, "code", None)
+    # Inspect known markers locally; never return or log the exception text.
+    markers = str(error).lower()
+    if code == 18 or code == 8000 and any(t in markers for t in ("bad auth", "authentication failed")):
+        advice = "Authentication failed. Check the Atlas database user's username and password, password URL encoding, and authSource."
+    elif code == 13 or code == 8000 and any(t in markers for t in ("not authorized", "not allowed to do action", "unauthorized")):
+        advice = "Permission denied. Check that the database user can list collections, create the collection and its validator, create indexes, and write to the configured database."
+    elif code == 11000:
+        advice = "A unique index conflicts with existing data. Inspect duplicate or missing record keys and other unique indexes in the destination collection."
+    elif code in {85, 86}:
+        advice = "The required unique index conflicts with an existing index. Inspect the destination collection's index definitions."
+    elif code == 121:
+        advice = "The destination collection's validator rejected a document. Compare its validator with the reviewed schema."
+    elif isinstance(error, (ConfigurationError, ConnectionFailure)):
+        if "certificate_verify_failed" in markers or "certificate verify failed" in markers:
+            advice = "TLS certificate verification failed. Check the Python installation's CA certificates and any network TLS inspection."
+        elif any(marker in markers for marker in ("ssl", "tls", "handshake")):
+            advice = "A TLS connection failed. Check Atlas IP access, the Python/OpenSSL installation, and any VPN or firewall."
+        elif any(marker in markers for marker in ("dns", "nxdomain", "resolution", "resolve", "_mongodb._tcp", "getaddrinfo", "nodename nor servname", "name or service not known")):
+            advice = "DNS lookup failed. Check the Atlas connection hostname, cluster availability, and DNS access from this computer."
+        elif isinstance(error, ConfigurationError):
+            advice = "The connection settings are invalid. Check the complete Atlas URI, placeholders, password URL encoding, and driver options."
+        else:
+            advice = "The server could not be reached or the connection was interrupted. Check Atlas Network Access for this computer's current public IP, cluster availability, and any VPN or firewall."
+    else:
+        advice = "MongoDB rejected the operation. Check the database user's permissions, the destination validator, and its indexes."
+    reference = type(error).__name__
+    if isinstance(code, int):
+        reference += f", code {code}"
+    outcome = ("No document writes were attempted by this request." if stage in {"connection", "comparison"}
+               else "Some records may have been written; inspect the collection before retrying.")
+    return f"MongoDB {stage} failed ({reference}). {advice} {outcome}"
+
+
+@app.middleware("http")
+async def local_origin_only(request: Request, call_next):
+    # Local developer tool: block cross-origin browser writes; never enable permissive CORS.
+    origin = request.headers.get("origin")
+    length = request.headers.get("content-length", "0")
+    if length.isdecimal() and int(length) > MAX_TOTAL_BYTES + 2 * 1024 * 1024:
+        return Response("Request body is too large", status_code=413)
+    if request.method != "GET" and origin and origin.rstrip("/") != str(request.base_url).rstrip("/"):
+        return Response("Cross-origin writes are disabled", status_code=403)
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    return response
+
+
+def session_for(session_id):
+    with LOCK:
+        session = SESSIONS.get(session_id)
+        if not session or time.monotonic() - session["created"] > TTL:
+            SESSIONS.pop(session_id, None)
+            raise HTTPException(404, "Session expired or was not found; upload the files again")
+        return session
+
+
+def analyze(files: list[tuple[str, bytes]], target: TargetSchema | None = None):
+    if not 1 <= len(files) <= 10:
+        raise ValueError("Choose between 1 and 10 files")
+    if sum(len(content) for _, content in files) > MAX_TOTAL_BYTES:
+        raise ValueError("Uploads total more than 25 MiB")
+    datasets = [parse_file(name, content, f"source_{i}") for i, (name, content) in enumerate(files, 1)]
+    if sum(len(dataset.records) for dataset in datasets) > 25_000:
+        raise ValueError("At most 25,000 records per session are supported")
+    profiles = [profile_dataset(dataset) for dataset in datasets]
+    target = target or infer_schema(profiles)
+    suggestions = suggest_mappings(profiles, target)
+    session_id = uuid.uuid4().hex
+    with LOCK:
+        for key, value in list(SESSIONS.items()):
+            if time.monotonic() - value["created"] > TTL:
+                del SESSIONS[key]
+        if len(SESSIONS) >= MAX_SESSIONS:
+            raise HTTPException(429, "Five review sessions are already open; discard one or restart the server")
+        SESSIONS[session_id] = {"created": time.monotonic(), "datasets": datasets, "previews": {}, "comparisons": {},
+                                "pipeline_context": None, "importing": False}
+    merge_sources = []
+    for profile in profiles:
+        source_schema = infer_schema([profile])
+        if not source_schema.record_key:
+            candidate = next((f for f in source_schema.fields if (f.name == "id" or f.name.endswith("_id"))
+                              and f.type in {"string", "integer"}), None)
+            if candidate:
+                candidate.required, candidate.nullable = True, False
+                source_schema.record_key = candidate.name
+        merge_sources.append({"dataset_id": profile["id"], "schema": source_schema.model_dump(),
+                              "mappings": suggest_mappings([profile], source_schema)})
+    return {"session_id": session_id, "datasets": profiles, "schema": target.model_dump(), "mappings": suggestions,
+            "merge_sources": merge_sources}
+
+
+@app.get("/")
+def home():
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/docs", include_in_schema=False)
+def api_reference():
+    return FileResponse(STATIC / "docs.html")
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "mongodb_configured": bool(os.getenv("MONGODB_URI", "").strip()), "version": __version__,
+            "destination": {"database": os.getenv("DOCIFY_DATABASE", "docify_demo"), "collection": os.getenv("DOCIFY_COLLECTION", "students")},
+            "limits": {"file_mib": 10, "session_mib": 25, "records": 25_000, "session_minutes": 60}}
+
+
+@app.post("/api/analyze")
+async def upload(files: list[UploadFile] = File(...), target_schema: str | None = Form(None)):
+    blobs = []
+    try:
+        if not 1 <= len(files) <= 10:
+            raise ValueError("Choose between 1 and 10 files")
+        for file in files:
+            content = await file.read(MAX_BYTES + 1)
+            if len(content) > MAX_BYTES:
+                raise ValueError("Each file must be 10 MiB or smaller")
+            blobs.append((file.filename or "upload", content))
+        target = TargetSchema.model_validate_json(target_schema) if target_schema else None
+        return analyze(blobs, target)
+    except (ValueError, ParseError, ValidationError) as error:
+        raise HTTPException(400, str(error)) from error
+    finally:
+        for file in files:
+            await file.close()
+
+
+@app.post("/api/demo")
+def demo():
+    # Bundled data lives in the package, so the demo also works after pip installation.
+    root = STATIC / "demo"
+    files = [(name, (root / name).read_bytes()) for name in ["students.csv", "enrollment.json", "updates.xlsx"]]
+    target = TargetSchema.model_validate_json((root / "schema.json").read_text())
+    return analyze(files, target)
+
+
+@app.post("/api/merge-demo")
+def merge_demo():
+    root = STATIC / "merge_demo"
+    return analyze([(name, (root / name).read_bytes()) for name in ["students.csv", "addresses.json", "enrollments.xlsx"]])
+
+
+@app.post("/api/pipeline-demo")
+def pipeline_demo():
+    root = STATIC / "pipeline_demo"
+    # Deliberately different names and order from the v0.2 merge demo.
+    names = ["course_enrollments_october.xlsx", "students_october.csv", "home_addresses_october.json"]
+    return analyze([(name, (root / name).read_bytes()) for name in names])
+
+
+@app.get("/api/pipelines")
+def pipelines_list():
+    try:
+        return {"pipelines": list_pipelines()}
+    except (OSError, ValueError) as error:
+        raise HTTPException(500, "Saved pipelines could not be read; check the configured state directory") from error
+
+
+@app.get("/api/pipelines/{pipeline_id}")
+def pipeline_get(pipeline_id: str):
+    try:
+        return get_pipeline(pipeline_id).model_dump(by_alias=True)
+    except FileNotFoundError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(400, "Invalid saved pipeline") from error
+
+
+@app.post("/api/sessions/{session_id}/pipelines")
+def pipeline_save(session_id: str, request: SavePipelineRequest):
+    session = session_for(session_id)
+    result = preview_for(session_id, request.preview_id)
+    try:
+        with LOCK:
+            if session["importing"]:
+                raise HTTPException(409, "Wait for the import before saving its workflow")
+            pipeline = save_pipeline(result, session["datasets"], request.name, request.destination.model_dump(),
+                                     request.pipeline_id, request.expected_version)
+            context = {"id": pipeline.id, "name": pipeline.name, "version": pipeline.version}
+            session["pipeline_context"] = context
+            result["pipeline_context"] = context
+            session["comparisons"] = {}
+            result.pop("database_review", None)
+        return pipeline.model_dump(by_alias=True)
+    except PipelineConflict as error:
+        raise HTTPException(409, str(error)) from error
+    except FileNotFoundError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    except OSError as error:
+        raise HTTPException(500, "Pipeline could not be saved; check state-directory permissions") from error
+
+
+@app.get("/api/sessions/{session_id}/pipeline-match/{pipeline_id}")
+def pipeline_match(session_id: str, pipeline_id: str):
+    session = session_for(session_id)
+    pipeline_data = pipeline_get(pipeline_id)
+    from .pipeline_models import Pipeline
+    pipeline = Pipeline.model_validate(pipeline_data)
+    return {"pipeline": pipeline_data, "matches": match_roles(pipeline, session["datasets"])}
+
+
+@app.post("/api/sessions/{session_id}/pipeline-inspect/{pipeline_id}")
+def pipeline_inspect(session_id: str, pipeline_id: str, request: ApplyPipelineRequest):
+    return _bind_pipeline(session_id, pipeline_id, request, apply=False)
+
+
+@app.post("/api/sessions/{session_id}/pipeline-apply/{pipeline_id}")
+def pipeline_apply(session_id: str, pipeline_id: str, request: ApplyPipelineRequest):
+    return _bind_pipeline(session_id, pipeline_id, request, apply=True)
+
+
+def _bind_pipeline(session_id, pipeline_id, request, *, apply):
+    session = session_for(session_id)
+    try:
+        pipeline = get_pipeline(pipeline_id)
+        result = bind_pipeline(pipeline, session["datasets"], request, require_ack=apply)
+        if apply:
+            with LOCK:
+                if session["importing"]:
+                    raise HTTPException(409, "Wait for the import before applying another pipeline")
+                session["previews"] = {}
+                session["comparisons"] = {}
+                session["pipeline_context"] = result["pipeline"]
+        return result
+    except PipelineConflict as error:
+        raise HTTPException(409, str(error)) from error
+    except FileNotFoundError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+
+
+@app.delete("/api/sessions/{session_id}")
+def discard(session_id: str):
+    with LOCK:
+        session = SESSIONS.get(session_id)
+        if session and session["importing"]:
+            raise HTTPException(409, "An import is in progress")
+        SESSIONS.pop(session_id, None)
+    return {"discarded": True}
+
+
+@app.post("/api/sessions/{session_id}/suggest")
+def resuggest(session_id: str, schema: TargetSchema):
+    session = session_for(session_id)
+    return {"mappings": suggest_mappings([profile_dataset(dataset) for dataset in session["datasets"]], schema)}
+
+
+@app.post("/api/sessions/{session_id}/merge-suggest/{dataset_id}")
+def merge_suggest(session_id: str, dataset_id: str, schema: TargetSchema):
+    session = session_for(session_id)
+    dataset = next((d for d in session["datasets"] if d.id == dataset_id), None)
+    if dataset is None:
+        raise HTTPException(404, "Dataset was not found")
+    return {"mappings": suggest_mappings([profile_dataset(dataset)], schema)}
+
+
+def store_preview(session, result):
+    preview_id = uuid.uuid4().hex
+    with LOCK:
+        if session["importing"]:
+            raise HTTPException(409, "Wait for the current import before changing its preview")
+        session["previews"] = {preview_id: result}
+        session["comparisons"] = {}
+        if result.get("mode") == "merge" and session.get("pipeline_context"):
+            result["pipeline_context"] = dict(session["pipeline_context"])
+    payload = {"preview_id": preview_id, "summary": result["summary"], "schema": result["schema"],
+               "accepted": result["accepted"][:100], "rejected": result["rejected"][:100],
+               "duplicates": result["duplicates"][:100], "validator": result["validator"], "sample_limit": 100,
+               "mode": result.get("mode", "flat"), "unmatched": result.get("unmatched", [])[:100]}
+    # Unresolved conflicts take priority so large sessions can be reviewed in batches.
+    payload["conflicts"] = sorted(result.get("conflicts", []), key=lambda c: c["resolved"])[:100]
+    return json.loads(dumps(payload))
+
+
+@app.post("/api/sessions/{session_id}/preview")
+def preview(session_id: str, plan: ReviewPlan):
+    session = session_for(session_id)
+    try:
+        result = build_preview(session["datasets"], plan)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    return store_preview(session, result)
+
+
+@app.post("/api/sessions/{session_id}/merge-preview")
+def merge_preview(session_id: str, plan: MergePlan):
+    session = session_for(session_id)
+    try:
+        result = build_merge_preview(session["datasets"], plan)
+    except (ValueError, TypeError, OverflowError) as error:
+        raise HTTPException(400, str(error)) from error
+    return store_preview(session, result)
+
+
+def preview_for(session_id, preview_id):
+    session = session_for(session_id)
+    result = session["previews"].get(preview_id)
+    if result is None:
+        raise HTTPException(404, "Preview is stale or missing; validate again")
+    return result
+
+
+@app.get("/api/sessions/{session_id}/export/{preview_id}/{kind}")
+def export(session_id: str, preview_id: str, kind: str):
+    result = preview_for(session_id, preview_id)
+    if kind == "documents":
+        data = [extended(mongo_document(entry)) for entry in result["accepted"]]
+    elif kind in {"rejected", "duplicates", "schema", "validator", "unmatched", "conflicts", "merge_plan", "database_review"}:
+        if kind not in result:
+            raise HTTPException(404, "This export is only available for a merge preview")
+        data = result[kind]
+    elif kind == "audit":
+        data = result
+    else:
+        raise HTTPException(404, "Unknown export type")
+    return Response(dumps(data, indent=2), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="docify-{kind}.json"'})
+
+
+@app.post("/api/sessions/{session_id}/compare")
+def database_compare(session_id: str, request: CompareRequest):
+    session = session_for(session_id)
+    result = preview_for(session_id, request.preview_id)
+    uri = os.getenv("MONGODB_URI", "").strip()
+    if not uri:
+        raise HTTPException(409, "Configure MONGODB_URI before comparing the database; previews and exports work offline")
+    from pymongo import MongoClient
+    from pymongo.errors import PyMongoError
+    stage = "connection"
+    try:
+        with LOCK:
+            if session["importing"]:
+                raise HTTPException(409, "Wait for the current import before comparing again")
+            session["comparisons"] = {}
+            result.pop("database_review", None)
+        context = result.get("pipeline_context")
+        if context and get_pipeline(context["id"]).version != context["version"]:
+            raise PipelineConflict("Saved pipeline changed; reload it before reviewing database changes")
+        with MongoClient(uri, serverSelectionTimeoutMS=5000, connectTimeoutMS=5000, socketTimeoutMS=30000, tz_aware=True) as client:
+            client.admin.command("ping")
+            stage = "comparison"
+            review = compare_preview(result, client[request.destination.database][request.destination.collection])
+        comparison_id = uuid.uuid4().hex
+        from datetime import datetime, timezone, timedelta
+        report = {**review["report"], "comparison_id": comparison_id, "preview_id": request.preview_id,
+                  "destination": request.destination.model_dump(), "pipeline_context": context,
+                  "plan_hash": hashlib.sha256(dumps(result.get("merge_plan", result["schema"]), sort_keys=True).encode()).hexdigest(),
+                  "expires_at": (datetime.now(timezone.utc) + timedelta(seconds=REVIEW_SECONDS)).isoformat()}
+        review.update(preview_id=request.preview_id, destination=request.destination.model_dump(), report=report)
+        with LOCK:
+            if session["previews"].get(request.preview_id) is not result or session["importing"] or result.get("pipeline_context") != context:
+                raise HTTPException(409, "Preview changed during comparison; validate and compare again")
+            session["comparisons"] = {comparison_id: review}
+            result["database_review"] = report
+        return {**report, "changes": report["changes"][:100], "unchanged": report["unchanged"][:100], "sample_limit": 100}
+    except (PipelineConflict, ComparisonStale) as error:
+        raise HTTPException(409, str(error)) from error
+    except ValueError as error:
+        message = "Invalid MongoDB connection settings; check the URI and driver options" if stage == "connection" else str(error)
+        raise HTTPException(400, message) from error
+    except FileNotFoundError as error:
+        raise HTTPException(409, "Saved pipeline is unavailable; reload the workflow") from error
+    except PyMongoError as error:
+        message = mongo_failure_message(error, "comparison")
+        LOGGER.warning("%s", message)
+        raise HTTPException(503, message) from error
+
+
+@app.post("/api/sessions/{session_id}/import")
+def import_records(session_id: str, request: ImportRequest):
+    if not request.confirm_write:
+        raise HTTPException(400, "Explicitly confirm the MongoDB write")
+    uri = os.getenv("MONGODB_URI", "").strip()
+    if not uri:
+        raise HTTPException(409, "Set MONGODB_URI in your project .env or terminal, then restart Docify; preview and exports work without it")
+    session = session_for(session_id)
+    result = preview_for(session_id, request.preview_id)
+    if result["summary"].get("unresolved_conflicts", 0):
+        raise HTTPException(409, "Resolve or explicitly reject every conflict, then rebuild the merge preview before importing")
+    review = None
+    if request.comparison_id or result.get("mode") == "merge":
+        review = session.get("comparisons", {}).get(request.comparison_id)
+        if not request.confirm_changes or review is None or review["preview_id"] != request.preview_id:
+            raise HTTPException(409, "Compare the current preview with MongoDB and approve its database changes before importing")
+    with LOCK:
+        if session["importing"]:
+            raise HTTPException(409, "An import for this session is already running")
+        if review is not None and session["comparisons"].get(request.comparison_id) is not review:
+            raise HTTPException(409, "Database review is stale; compare again")
+        session["importing"] = True
+    from pymongo import MongoClient
+    from pymongo.errors import PyMongoError
+    stage = "connection"
+    try:
+        context = review["report"].get("pipeline_context") if review else None
+        if context and get_pipeline(context["id"]).version != context["version"]:
+            raise ComparisonStale("Saved pipeline changed since the review; reload it and compare again. No document writes were attempted.")
+        with MongoClient(uri, serverSelectionTimeoutMS=5000, connectTimeoutMS=5000, socketTimeoutMS=30000, tz_aware=True) as client:
+            # Separate connection/authentication failures from a possibly partial import.
+            client.admin.command("ping")
+            stage = "import"
+            if review is not None:
+                destination = review["destination"]
+                return import_comparison(result, client[destination["database"]][destination["collection"]], review, request.batch_size)
+            collection = client[os.getenv("DOCIFY_DATABASE", "docify_demo")][os.getenv("DOCIFY_COLLECTION", "students")]
+            return import_preview(result, collection, request.batch_size)
+    except ComparisonStale as error:
+        raise HTTPException(409, str(error)) from error
+    except FileNotFoundError as error:
+        raise HTTPException(409, "Saved pipeline is unavailable; reload the workflow. No document writes were attempted.") from error
+    except ValueError as error:
+        message = ("Invalid MongoDB connection settings; check the URI and database options. No document writes were attempted."
+                   if stage == "connection" else "Invalid import settings; check the record key and batch size.")
+        raise HTTPException(400, message) from error
+    except PyMongoError as error:
+        message = mongo_failure_message(error, stage)
+        LOGGER.warning("%s", message)
+        raise HTTPException(503, message) from error
+    finally:
+        with LOCK:
+            session["importing"] = False
+            if review is not None:
+                session["comparisons"] = {}

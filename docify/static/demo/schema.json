@@ -1,0 +1,13 @@
+{
+  "record_key": "student_id",
+  "reject_unmapped": false,
+  "fields": [
+    {"name": "student_id", "type": "string", "required": true, "nullable": false, "aliases": ["Student ID", "student_number", "studentId"]},
+    {"name": "first_name", "type": "string", "required": true, "nullable": false, "aliases": ["given_name"]},
+    {"name": "last_name", "type": "string", "required": true, "nullable": false, "aliases": ["surname"]},
+    {"name": "email", "type": "string", "aliases": ["Email Address"]},
+    {"name": "active", "type": "boolean", "aliases": ["Is Active", "enabled"]},
+    {"name": "gpa", "type": "number", "minimum": 0, "maximum": 4, "aliases": ["grade_point_average"]},
+    {"name": "postal_code", "type": "string", "aliases": ["ZIP"]}
+  ]
+}

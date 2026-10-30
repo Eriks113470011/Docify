@@ -1,0 +1,14 @@
+[
+  {
+    "studentId": "00101",
+    "street": "12 Maple Lane",
+    "city": "Smithtown",
+    "postalCode": "00501"
+  },
+  {
+    "studentId": "00102",
+    "street": "24 Oak Street",
+    "city": "Lake Grove",
+    "postalCode": "11755"
+  }
+]

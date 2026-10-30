@@ -1,0 +1,505 @@
+{
+  "id": "95dc51d699d9487eac845b90b9ec6ef9",
+  "name": "Student Enrollment Import",
+  "version": 1,
+  "destination": {
+    "database": "docify_demo",
+    "collection": "students_v03"
+  },
+  "plan": {
+    "main_dataset_id": "role_1",
+    "sources": [
+      {
+        "dataset_id": "role_1",
+        "schema": {
+          "fields": [
+            {
+              "name": "student_id",
+              "type": "string",
+              "required": true,
+              "nullable": false,
+              "aliases": [
+                "student id",
+                "student number",
+                "student_number",
+                "studentId",
+                "sid",
+                "student no"
+              ],
+              "date_format": "iso",
+              "minimum": null,
+              "maximum": null,
+              "choices": null,
+              "fields": null,
+              "items": null,
+              "min_items": null
+            },
+            {
+              "name": "enrollment_id",
+              "type": "string",
+              "required": false,
+              "nullable": true,
+              "aliases": [],
+              "date_format": "iso",
+              "minimum": null,
+              "maximum": null,
+              "choices": null,
+              "fields": null,
+              "items": null,
+              "min_items": null
+            },
+            {
+              "name": "course",
+              "type": "string",
+              "required": false,
+              "nullable": true,
+              "aliases": [],
+              "date_format": "iso",
+              "minimum": null,
+              "maximum": null,
+              "choices": null,
+              "fields": null,
+              "items": null,
+              "min_items": null
+            },
+            {
+              "name": "status",
+              "type": "string",
+              "required": false,
+              "nullable": true,
+              "aliases": [],
+              "date_format": "iso",
+              "minimum": null,
+              "maximum": null,
+              "choices": null,
+              "fields": null,
+              "items": null,
+              "min_items": null
+            },
+            {
+              "name": "started",
+              "type": "date",
+              "required": false,
+              "nullable": true,
+              "aliases": [],
+              "date_format": "iso",
+              "minimum": null,
+              "maximum": null,
+              "choices": null,
+              "fields": null,
+              "items": null,
+              "min_items": null
+            }
+          ],
+          "record_key": "student_id",
+          "reject_unmapped": false
+        },
+        "mappings": [
+          {
+            "dataset_id": "role_1",
+            "source": "Student ID",
+            "target": "student_id",
+            "confirmed": false
+          },
+          {
+            "dataset_id": "role_1",
+            "source": "Enrollment ID",
+            "target": "enrollment_id",
+            "confirmed": false
+          },
+          {
+            "dataset_id": "role_1",
+            "source": "Course",
+            "target": "course",
+            "confirmed": false
+          },
+          {
+            "dataset_id": "role_1",
+            "source": "Status",
+            "target": "status",
+            "confirmed": false
+          },
+          {
+            "dataset_id": "role_1",
+            "source": "Started",
+            "target": "started",
+            "confirmed": false
+          }
+        ]
+      },
+      {
+        "dataset_id": "role_2",
+        "schema": {
+          "fields": [
+            {
+              "name": "student_id",
+              "type": "string",
+              "required": true,
+              "nullable": false,
+              "aliases": [
+                "student id",
+                "student number",
+                "student_number",
+                "studentId",
+                "sid",
+                "student no"
+              ],
+              "date_format": "iso",
+              "minimum": null,
+              "maximum": null,
+              "choices": null,
+              "fields": null,
+              "items": null,
+              "min_items": null
+            },
+            {
+              "name": "first_name",
+              "type": "string",
+              "required": false,
+              "nullable": true,
+              "aliases": [
+                "firstName",
+                "first name",
+                "given name",
+                "given_name"
+              ],
+              "date_format": "iso",
+              "minimum": null,
+              "maximum": null,
+              "choices": null,
+              "fields": null,
+              "items": null,
+              "min_items": null
+            },
+            {
+              "name": "last_name",
+              "type": "string",
+              "required": false,
+              "nullable": true,
+              "aliases": [
+                "lastName",
+                "last name",
+                "surname",
+                "family name"
+              ],
+              "date_format": "iso",
+              "minimum": null,
+              "maximum": null,
+              "choices": null,
+              "fields": null,
+              "items": null,
+              "min_items": null
+            },
+            {
+              "name": "email",
+              "type": "string",
+              "required": false,
+              "nullable": true,
+              "aliases": [
+                "email address",
+                "email_address",
+                "emailAddress",
+                "e-mail"
+              ],
+              "date_format": "iso",
+              "minimum": null,
+              "maximum": null,
+              "choices": null,
+              "fields": null,
+              "items": null,
+              "min_items": null
+            },
+            {
+              "name": "gpa",
+              "type": "number",
+              "required": false,
+              "nullable": true,
+              "aliases": [
+                "grade point average",
+                "grade_point_average"
+              ],
+              "date_format": "iso",
+              "minimum": null,
+              "maximum": null,
+              "choices": null,
+              "fields": null,
+              "items": null,
+              "min_items": null
+            }
+          ],
+          "record_key": "student_id",
+          "reject_unmapped": false
+        },
+        "mappings": [
+          {
+            "dataset_id": "role_2",
+            "source": "Student ID",
+            "target": "student_id",
+            "confirmed": false
+          },
+          {
+            "dataset_id": "role_2",
+            "source": "First Name",
+            "target": "first_name",
+            "confirmed": false
+          },
+          {
+            "dataset_id": "role_2",
+            "source": "Last Name",
+            "target": "last_name",
+            "confirmed": false
+          },
+          {
+            "dataset_id": "role_2",
+            "source": "Email",
+            "target": "email",
+            "confirmed": false
+          },
+          {
+            "dataset_id": "role_2",
+            "source": "GPA",
+            "target": "gpa",
+            "confirmed": false
+          }
+        ]
+      },
+      {
+        "dataset_id": "role_3",
+        "schema": {
+          "fields": [
+            {
+              "name": "student_id",
+              "type": "string",
+              "required": true,
+              "nullable": false,
+              "aliases": [
+                "student id",
+                "student number",
+                "student_number",
+                "studentId",
+                "sid",
+                "student no"
+              ],
+              "date_format": "iso",
+              "minimum": null,
+              "maximum": null,
+              "choices": null,
+              "fields": null,
+              "items": null,
+              "min_items": null
+            },
+            {
+              "name": "street",
+              "type": "string",
+              "required": false,
+              "nullable": true,
+              "aliases": [],
+              "date_format": "iso",
+              "minimum": null,
+              "maximum": null,
+              "choices": null,
+              "fields": null,
+              "items": null,
+              "min_items": null
+            },
+            {
+              "name": "city",
+              "type": "string",
+              "required": false,
+              "nullable": true,
+              "aliases": [],
+              "date_format": "iso",
+              "minimum": null,
+              "maximum": null,
+              "choices": null,
+              "fields": null,
+              "items": null,
+              "min_items": null
+            },
+            {
+              "name": "postal_code",
+              "type": "string",
+              "required": false,
+              "nullable": true,
+              "aliases": [
+                "zip",
+                "zip code",
+                "zipcode",
+                "postal code",
+                "postalCode"
+              ],
+              "date_format": "iso",
+              "minimum": null,
+              "maximum": null,
+              "choices": null,
+              "fields": null,
+              "items": null,
+              "min_items": null
+            }
+          ],
+          "record_key": "student_id",
+          "reject_unmapped": false
+        },
+        "mappings": [
+          {
+            "dataset_id": "role_3",
+            "source": "studentId",
+            "target": "student_id",
+            "confirmed": false
+          },
+          {
+            "dataset_id": "role_3",
+            "source": "street",
+            "target": "street",
+            "confirmed": false
+          },
+          {
+            "dataset_id": "role_3",
+            "source": "city",
+            "target": "city",
+            "confirmed": false
+          },
+          {
+            "dataset_id": "role_3",
+            "source": "postalCode",
+            "target": "postal_code",
+            "confirmed": false
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "dataset_id": "role_2",
+        "foreign_key": "student_id",
+        "target": "students_october",
+        "cardinality": "one",
+        "required": false,
+        "child_key": null,
+        "duplicate_policy": "review"
+      },
+      {
+        "dataset_id": "role_3",
+        "foreign_key": "student_id",
+        "target": "address",
+        "cardinality": "one",
+        "required": false,
+        "child_key": null,
+        "duplicate_policy": "review"
+      }
+    ],
+    "ignored_datasets": [],
+    "main_duplicate_policy": "review",
+    "resolutions": [],
+    "reviewed": false
+  },
+  "roles": [
+    {
+      "role_id": "role_1",
+      "file_hint": "course_enrollments_october.xlsx",
+      "format": "xlsx",
+      "columns": [
+        {
+          "name": "Student ID",
+          "observed_types": [
+            "string"
+          ]
+        },
+        {
+          "name": "Enrollment ID",
+          "observed_types": [
+            "string"
+          ]
+        },
+        {
+          "name": "Course",
+          "observed_types": [
+            "string"
+          ]
+        },
+        {
+          "name": "Status",
+          "observed_types": [
+            "string"
+          ]
+        },
+        {
+          "name": "Started",
+          "observed_types": [
+            "date"
+          ]
+        }
+      ]
+    },
+    {
+      "role_id": "role_2",
+      "file_hint": "students_october.csv",
+      "format": "csv",
+      "columns": [
+        {
+          "name": "Student ID",
+          "observed_types": [
+            "string"
+          ]
+        },
+        {
+          "name": "First Name",
+          "observed_types": [
+            "string"
+          ]
+        },
+        {
+          "name": "Last Name",
+          "observed_types": [
+            "string"
+          ]
+        },
+        {
+          "name": "Email",
+          "observed_types": [
+            "string"
+          ]
+        },
+        {
+          "name": "GPA",
+          "observed_types": [
+            "number"
+          ]
+        }
+      ]
+    },
+    {
+      "role_id": "role_3",
+      "file_hint": "home_addresses_october.json",
+      "format": "json",
+      "columns": [
+        {
+          "name": "studentId",
+          "observed_types": [
+            "string"
+          ]
+        },
+        {
+          "name": "street",
+          "observed_types": [
+            "string"
+          ]
+        },
+        {
+          "name": "city",
+          "observed_types": [
+            "string"
+          ]
+        },
+        {
+          "name": "postalCode",
+          "observed_types": [
+            "string"
+          ]
+        }
+      ]
+    }
+  ],
+  "created_at": "2026-10-29T22:42:11.166132+00:00",
+  "updated_at": "2026-10-29T22:42:11.166132+00:00"
+}

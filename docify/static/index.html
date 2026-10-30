@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Docify | Data, with a shared language</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+  <script src="/static/merge-ui.js" defer></script>
+  <script src="/static/pipeline-ui.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Docify home"><span class="brand-icon">{d}</span> docify<span class="version">0.3</span></a>
+    <div class="top-meta"><span class="status-dot"></span><span id="connection">Checking connection</span><span class="local-badge">LOCAL WORKSPACE</span></div>
+  </header>
+  <div class="workspace">
+    <aside class="sidebar">
+      <p class="eyebrow">INGESTION WORKSPACE</p>
+      <nav aria-label="Workflow"><a href="#upload" class="step"><span>01</span> Add sources</a><a href="#review" class="step"><span>02</span> Review structure</a><a href="#preview" class="step"><span>03</span> Validate & export</a></nav>
+      <div class="sidebar-note"><span class="small-mark">{ }</span><strong>Every field has a story.</strong><p>Original values, source locations, and conversion decisions travel with your documents.</p></div>
+      <p class="sidebar-bottom">CSV · Excel · JSON<br>Saved pipelines · v0.3</p>
+    </aside>
+    <main>
+      <section class="hero"><div><p class="eyebrow">FROM SOURCE TO STRUCTURE</p><h1>Different files.<br>One shared language.</h1><p class="lead">Understand your data, review the matches, and bring validated documents into MongoDB.</p></div><div class="hero-glyph" aria-hidden="true"><span>CSV</span><span>XLSX</span><span>JSON</span><b>→</b><strong>{ }</strong></div></section>
+      <div id="notice" role="status" aria-live="polite" hidden></div>
+      <section class="panel" id="upload">
+        <div class="section-head"><div><p class="eyebrow">01 / ADD SOURCES</p><h2>Start with your data</h2></div><div class="demo-actions"><button type="button" class="button secondary" id="demo">Try the student demo</button><button type="button" class="button primary" id="merge-demo">Try the merge demo</button></div></div>
+        <label class="workflow-choice" for="workflow-mode">How should these files be used? <select id="workflow-mode"><option value="flat">Convert records to a shared schema (v0.1)</option><option value="merge">Join related records into nested documents (v0.2)</option></select></label>
+        <form id="upload-form">
+          <label class="dropzone" for="files"><span class="upload-symbol" aria-hidden="true">↑</span><strong>Choose CSV, Excel, or JSON files</strong><span>Select several files to reconcile their fields together.</span><input type="file" id="files" name="files" multiple accept=".csv,.tsv,.xlsx,.json,.jsonl,.ndjson"><small>10 MiB per file · 25 MiB total · 25,000 records per session</small></label>
+          <div id="file-list" class="file-list" aria-live="polite"></div>
+          <div class="upload-footer"><label class="schema-upload">Have a target schema? <input type="file" id="schema-file" accept=".json" aria-label="Optional Docify target schema file"></label><button type="submit" class="button primary" id="analyze">Analyze sources <span aria-hidden="true">→</span></button></div>
+        </form>
+      </section>
+      <section id="review" hidden>
+        <div class="section-head separated"><div><p class="eyebrow">02 / REVIEW STRUCTURE</p><h2>A common structure, with your approval.</h2></div><button type="button" class="button text-button" id="discard">Discard session</button></div>
+        <div class="stats" id="source-stats"></div>
+        <div class="panel" id="pipeline-workspace" hidden>
+          <p class="eyebrow">REUSE A REVIEWED WORKFLOW</p><h3>Saved import pipelines</h3>
+          <p class="muted">Save your validated merge rules, then match another batch to the same dataset roles. Saved definitions contain headers, schemas, and destination names. Credentials continue to come from your environment.</p>
+          <div class="relationship-controls"><label>Saved pipeline <select id="pipeline-list"><option value="">Choose a saved pipeline</option></select></label><button type="button" class="button secondary" id="pipeline-match">Match uploaded files</button><button type="button" class="button secondary" id="pipeline-next-demo">Load next batch demo</button></div>
+          <p id="pipeline-active" class="muted">No saved pipeline applied.</p>
+          <div id="pipeline-bindings-panel" hidden><h4>Review file roles and input changes</h4><div id="pipeline-bindings"></div><div id="pipeline-ignored"></div><button type="button" class="button secondary" id="pipeline-inspect">Check column and type changes</button><div id="pipeline-drift" aria-live="polite"></div><label class="review-check"><input type="checkbox" id="pipeline-ack"> I reviewed the dataset assignments, ignored files, and column/type changes.</label><button type="button" class="button primary" id="pipeline-apply">Apply saved workflow</button></div>
+          <div class="relationship-controls"><label>Pipeline name <input type="text" id="pipeline-name" maxlength="100" placeholder="Student Enrollment Import"></label><button type="button" class="button secondary" id="pipeline-save">Save validated workflow as new</button><button type="button" class="button secondary" id="pipeline-update">Save new version</button></div><p class="footnote">Validate the merge preview first. Data-specific conflict choices are not saved. Saved pipelines persist across server restarts.</p>
+        </div>
+        <div class="review-grid" id="flat-review">
+          <div class="panel mapping-panel"><div class="section-head"><div><h3>Field mappings</h3><p class="muted">Review the target and confirm each match. Unmapped fields are preserved in the audit.</p></div><span id="review-count" class="pill"></span></div><div id="mapping-list"></div></div>
+          <div class="panel schema-panel"><p class="eyebrow">THE SHARED CONTRACT</p><h3>Target schema</h3><p class="muted">Edit field types, required values, aliases, and the unique record key.</p><label for="schema-editor" class="sr-only">Target schema JSON</label><textarea id="schema-editor" spellcheck="false"></textarea><button type="button" class="button secondary full" id="resuggest">Apply schema & refresh matches</button><details><summary>How to review a date or ID</summary><p>Keep identifiers as strings to preserve leading zeros. For dates such as 03/04/2026, explicitly set the field type to <code>date</code> and <code>date_format</code> to <code>mdy</code> or <code>dmy</code>. Automatic matching scores are heuristics, not probabilities.</p></details><p class="footnote">Schemas use Docify's field specification. A MongoDB validator is generated after validation.</p></div>
+        </div>
+        <div id="merge-workspace" hidden>
+          <div class="panel"><h3>Connect your datasets</h3><p class="muted">Choose the main file and its unique key. Add one object or an array from each related file. Starting suggestions use field names and observed uniqueness; review the intended relationships. Keys use the reviewed field types; leading zeros remain significant.</p><div class="relationship-controls"><label>Main dataset <select id="merge-main"></select></label><label>Repeated main rows <select id="main-duplicates"><option value="review">Review each conflict</option><option value="drop_exact">Remove exact duplicates; review differences</option></select></label></div><p class="snapshot-note">Relationship snapshots: every included array replaces its previous contents. An absent optional object removes that destination field. Unrelated database fields remain unchanged. Use complete related-file exports for the main records you import.</p><p class="muted">Related rows that fail validation block their matching main document. Unmatched rows are reported separately. Relationships connect directly to the main dataset.</p></div>
+          <div id="merge-source-list"></div>
+          <div class="panel" id="merge-conflicts-panel" hidden><h3>Review conflicting records</h3><p class="muted">Choose the complete record to keep, or reject the affected main document. Then check the review approval and validate again. Up to 100 conflicts are shown at a time; rebuilding brings remaining unresolved conflicts forward.</p><div id="merge-conflicts"></div></div>
+        </div>
+        <div class="approval-bar"><label><input type="checkbox" id="approved"> I have reviewed the schemas, confirmed mappings, skipped fields/files, and any relationship snapshot rules.</label><button type="button" class="button primary" id="validate">Validate documents <span aria-hidden="true">→</span></button></div>
+      </section>
+      <section id="preview" hidden>
+        <div class="section-head separated"><div><p class="eyebrow">03 / VALIDATE & EXPORT</p><h2>See exactly what will arrive.</h2></div><span class="pill green">REVIEWED PREVIEW</span></div>
+        <div class="stats" id="result-stats"></div>
+        <div class="panel"><div class="tabs" role="tablist" aria-label="Preview results"><button id="accepted-tab" type="button" role="tab" aria-selected="true" aria-controls="results" data-tab="accepted">Accepted</button><button id="rejected-tab" type="button" role="tab" aria-selected="false" aria-controls="results" data-tab="rejected">Rejected</button><button id="duplicates-tab" type="button" role="tab" aria-selected="false" aria-controls="results" data-tab="duplicates">Duplicates</button><button id="unmatched-tab" type="button" role="tab" aria-selected="false" aria-controls="results" data-tab="unmatched">Unmatched</button><button id="validator-tab" type="button" role="tab" aria-selected="false" aria-controls="results" data-tab="validator">MongoDB validator</button></div><p class="muted preview-note" id="preview-note">The screen shows up to 100 records per category. Downloads include all records.</p><div id="results" role="tabpanel" aria-labelledby="accepted-tab" tabindex="0"></div></div>
+        <div class="export-row" id="exports"></div>
+        <div class="panel" id="database-comparison"><p class="eyebrow">REVIEW DATABASE CHANGES</p><h3>Compare before importing</h3><p class="muted">Comparison reads the destination without creating collections or indexes. New and changed documents will be written; unchanged business data is skipped. Imports from this interface require an approved comparison.</p><div class="relationship-controls"><label>Database <input type="text" id="compare-database" aria-label="Comparison database"></label><label>Collection <input type="text" id="compare-collection" aria-label="Comparison collection"></label><button type="button" class="button secondary" id="compare-button">Compare with MongoDB</button></div><div id="database-review-panel" hidden><div class="stats" id="database-change-stats"></div><p class="muted" id="comparison-note"></p><div id="database-change-list"></div><a class="button secondary" id="database-review-export">Download full change review</a><label class="review-check"><input type="checkbox" id="confirm-db-changes"> I reviewed the destination and database changes, including relationship removals.</label></div></div>
+        <div class="panel import-panel"><div><h3>Ready for MongoDB</h3><p class="muted" id="destination"></p><p class="footnote">Import uses the configured unique key and batches of 500. Flat imports leave absent optional fields intact. Merge imports replace the configured relationship snapshots and remove absent optional objects. New collections receive the validator; existing validators are preserved.</p></div><div class="import-controls"><label><input type="checkbox" id="confirm-import"> I approve writing these accepted documents.</label><button type="button" class="button primary" id="import-button" disabled>Import accepted documents</button></div><pre id="import-result" hidden></pre></div>
+      </section>
+      <footer>Docify / A reviewable path from unfamiliar data to MongoDB.<span>Originals preserved. Decisions recorded.</span></footer>
+    </main>
+  </div>
+</body>
+</html>

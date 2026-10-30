@@ -1,0 +1,126 @@
+"""The only module allowed to write to MongoDB. Preview never calls it."""
+from __future__ import annotations
+
+from .engine import mongo_document
+
+
+def import_preview(preview: dict, collection, batch_size: int = 500) -> dict:
+    from pymongo import UpdateOne
+    from pymongo.errors import BulkWriteError
+
+    key = preview["schema"].get("record_key")
+    if not key:
+        raise ValueError("Choose a required unique record key before importing")
+    if not 1 <= batch_size <= 1000:
+        raise ValueError("Batch size must be between 1 and 1000")
+    entries = preview["accepted"]
+    if not entries:
+        raise ValueError("There are no accepted documents to import")
+    if preview["summary"].get("unresolved_conflicts", 0):
+        raise ValueError("Resolve or reject every merge conflict before importing")
+    # Never replace a validator on an existing collection. Its owner controls it.
+    created = collection.name not in collection.database.list_collection_names()
+    if created:
+        collection.database.create_collection(collection.name, validator=preview["validator"],
+                                              validationLevel="strict", validationAction="error")
+    collection.create_index([(key, 1)], unique=True)
+    report = {"attempted": 0, "matched": 0, "modified": 0, "upserted": 0, "failed": [],
+              "validator_installed": created, "complete": True}
+    for offset in range(0, len(entries), batch_size):
+        chunk = entries[offset:offset + batch_size]
+        operations = []
+        for entry in chunk:
+            update = {"$set": mongo_document(entry)}
+            absent = {field: "" for field in preview.get("snapshot_fields", []) if field not in entry["document"]}
+            if absent:
+                update["$unset"] = absent
+            operations.append(UpdateOne({key: entry["document"][key]}, update, upsert=True))
+        report["attempted"] += len(chunk)
+        try:
+            result = collection.bulk_write(operations, ordered=False)
+            report["matched"] += result.matched_count
+            report["modified"] += result.modified_count
+            report["upserted"] += result.upserted_count
+        except BulkWriteError as error:
+            details = error.details
+            report["matched"] += details.get("nMatched", 0)
+            report["modified"] += details.get("nModified", 0)
+            report["upserted"] += details.get("nUpserted", 0)
+            for item in details.get("writeErrors", []):
+                report["failed"].append({"source": chunk[item["index"]]["source"], "code": item.get("code"),
+                                         "message": "MongoDB rejected this write; check collection validation and unique indexes"})
+            if details.get("writeConcernErrors"):
+                report["complete"] = False
+                report["message"] = "Write acknowledgement is uncertain; verify the collection before retrying"
+                break
+    report["complete"] = report["complete"] and not report["failed"]
+    return report
+
+
+def import_comparison(preview, collection, review, batch_size=500):
+    """Apply only reviewed changes; never upsert over an unexpected existing record."""
+    from pymongo import InsertOne, UpdateOne
+    from pymongo.errors import BulkWriteError
+    from .comparison import expected_filter, verify_comparison
+
+    if not 1 <= batch_size <= 1000:
+        raise ValueError("Batch size must be between 1 and 1000")
+    if preview["summary"].get("unresolved_conflicts", 0):
+        raise ValueError("Resolve every merge conflict before importing")
+    verify_comparison(preview, collection, review)
+    selected = [r for r in review["records"] if r["kind"] != "unchanged"]
+    report = {"compared": len(review["records"]), "attempted": 0, "inserted": 0, "matched": 0, "modified": 0,
+              "unchanged": len(review["records"]) - len(selected), "concurrent_conflicts": 0,
+              "failed": [], "validator_installed": False, "complete": True}
+    if not selected:
+        return report
+    key = preview["schema"]["record_key"]
+    created = collection.name not in collection.database.list_collection_names()
+    if created:
+        collection.database.create_collection(collection.name, validator=preview["validator"],
+                                              validationLevel="strict", validationAction="error")
+    report["validator_installed"] = created
+    collection.create_index([(key, 1)], unique=True)
+    for offset in range(0, len(selected), batch_size):
+        chunk = selected[offset:offset + batch_size]
+        operations = []
+        expected_updates = sum(r["kind"] == "changed" for r in chunk)
+        for record in chunk:
+            entry = preview["accepted"][record["entry_index"]]
+            document = mongo_document(entry)
+            if record["kind"] == "new":
+                operations.append(InsertOne(document))
+            else:
+                update = {"$set": document}
+                absent = {field: "" for field in preview.get("snapshot_fields", []) if field not in entry["document"]}
+                if absent:
+                    update["$unset"] = absent
+                operations.append(UpdateOne(expected_filter(record), update, upsert=False))
+        report["attempted"] += len(chunk)
+        try:
+            result = collection.bulk_write(operations, ordered=False)
+            report["inserted"] += result.inserted_count
+            report["matched"] += result.matched_count
+            report["modified"] += result.modified_count
+            report["concurrent_conflicts"] += expected_updates - result.matched_count
+        except BulkWriteError as error:
+            details = error.details
+            report["inserted"] += details.get("nInserted", 0)
+            report["matched"] += details.get("nMatched", 0)
+            report["modified"] += details.get("nModified", 0)
+            failed_updates = 0
+            for item in details.get("writeErrors", []):
+                record = chunk[item["index"]]
+                failed_updates += record["kind"] == "changed"
+                entry = preview["accepted"][record["entry_index"]]
+                report["failed"].append({"key": record["key"], "source": entry["source"], "code": item.get("code"),
+                                         "message": "MongoDB rejected a reviewed write; compare again and check validation and unique indexes"})
+            report["concurrent_conflicts"] += max(0, expected_updates - details.get("nMatched", 0) - failed_updates)
+            if details.get("writeConcernErrors"):
+                report["complete"] = False
+                report["message"] = "Write acknowledgement is uncertain; inspect the collection before comparing again"
+                break
+    report["complete"] = report["complete"] and not report["failed"] and not report["concurrent_conflicts"]
+    if report["concurrent_conflicts"]:
+        report["message"] = "A reviewed record changed during import and was not overwritten; compare again"
+    return report

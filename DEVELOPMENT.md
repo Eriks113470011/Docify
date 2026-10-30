@@ -1,0 +1,40 @@
+# Development path
+
+## Milestone 1: complete foundation
+
+The current implementation provides a real path from supported files to a reviewed import plan, validated documents, traceable rejection reports, and a PyMongo writer. The local review interface, CLI, synthetic fixtures, and tests make that path reproducible.
+
+Its architecture keeps parsers, inference, transformation, and database writes separate. Parsers retain original values; inference only suggests decisions; the transformation engine requires an approved schema and explicit mappings; only the MongoDB adapter writes. Import consumes the exact saved preview, rather than recalculating transformations after review.
+
+## Milestone 2: verify the database demonstration
+
+1. Start a local MongoDB instance or use a development Atlas database.
+2. Run the opt-in live integration test.
+3. Import the student demo through the review interface.
+4. Query all five accepted IDs, boolean active statuses, and numeric GPA values.
+5. Repeat the same import and verify the count stays five.
+6. Add a new source with an unknown header and a conflicting type; show how review and rejection prevent silent conversion.
+
+Live database verification requires a MongoDB server and is intentionally distinct from the contract test double. Never use a production collection for the classroom demo.
+
+## Milestone 3: strengthen the research contribution
+
+Create a manually labeled corpus from at least three distinct domains. Include typos, synonyms, unrelated fields with similar names, missing columns, dirty values, numeric identifiers, mixed date orders, nested inputs, and schema drift. Include real uncertainty; aliases already encoded in Docify should not dominate the evaluation.
+
+Split the corpus by source into development/tuning and frozen evaluation sets before tuning weights or thresholds. Compare normalized exact-name matching, name-only fuzzy matching, aliases plus names, and the full hybrid method. Keep target schemas, input files, and ground truth fixed across methods.
+
+Measure field mapping accuracy, unmapped-field accuracy, precision and coverage of high-score suggestions, human corrections, and type-inference accuracy. For conversion quality, label expected values and explicitly count silent conversion errors separately from safely rejected values. Report the actual numerator and denominator for every metric. An identity-preserving output can matter more than a high mapping score.
+
+Benchmark representative small, medium, and large datasets separately from the tiny regression fixture. Measure wall time, records per second, and process peak RSS, including parsing and conversion. The current `tracemalloc` figure only tracks Python allocations for a tiny test and does not substitute for process memory measurements.
+
+## Milestone 4: broaden ingestion and review
+
+- Read an existing MongoDB validator and sample collection profiles without changing data.
+- Add configurable conflict handling: reject, merge nonconflicting fields, or explicitly choose a source.
+- Support nested target documents, typed array elements, composite keys, and Decimal128.
+- Persist immutable review plans and audit records, with schema versions and resumable jobs.
+- Stream records and bound memory rather than retaining complete sessions.
+- Add authentication and destination access control before a shared deployment.
+- Evaluate an optional LLM only after the deterministic baseline is frozen; log its suggestions and require the same review gates.
+
+PDF/OCR, XML, and other adapters should follow after the core inference and reconciliation method has credible evaluation results.

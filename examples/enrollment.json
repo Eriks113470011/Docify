@@ -1,0 +1,6 @@
+[
+  {"student_number": "00102", "given_name": "Sam", "surname": "Chen", "email": "sam@example.test", "enabled": false, "grade_point_average": 3.2, "postal_code": "11720"},
+  {"student_number": "00105", "given_name": "Kai", "surname": "Morgan", "email": "kai@example.test", "enabled": true, "grade_point_average": 3.7, "postal_code": "00501"},
+  {"student_number": "00103", "given_name": "Jules", "surname": "Patel", "email": "jules@example.test", "enabled": true, "grade_point_average": 3.5, "postal_code": "11790"},
+  {"student_number": "00106", "given_name": "Lee", "surname": "Park", "email": "lee@example.test", "enabled": true, "grade_point_average": "not a number", "postal_code": "11720"}
+]

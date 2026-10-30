@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Docify API reference</title><link rel="stylesheet" href="/static/styles.css"></head>
+<body>
+<header class="topbar"><a class="brand" href="/"><span class="brand-icon">{d}</span> docify</a><a class="button secondary" href="/">Back to workspace</a></header>
+<main>
+<p class="eyebrow">LOCAL API / V0.3</p><h1>A reviewable ingestion API.</h1>
+<p class="lead">The API runs on the same local server as the workspace. <a href="/openapi.json">Download the full OpenAPI specification</a> for request and response schemas. This reference requires no external scripts.</p>
+<section class="panel separated"><h2>Workflow</h2><p class="muted">Analyze sources, review schema, mappings and relationships, then validate a preview. Save merge workflows for later batches. Compare accepted documents with MongoDB, review the differences and explicitly approve the write. Comparison is read-only and expires after ten minutes.</p>
+<table class="mapping-table"><thead><tr><th>Method and path</th><th>Purpose</th><th>Input</th><th>Output</th></tr></thead><tbody>
+<tr><td>GET /api/health</td><td>Inspect configuration without connecting to MongoDB.</td><td>None</td><td>Destination, limits, configured flag</td></tr>
+<tr><td>POST /api/analyze</td><td>Upload and profile source files.</td><td>Multipart files[], optional target_schema JSON string</td><td>Session ID, profiles, schema, mapping suggestions</td></tr>
+<tr><td>POST /api/demo</td><td>Analyze bundled synthetic student sources.</td><td>None</td><td>Same as analyze</td></tr>
+<tr><td>POST /api/merge-demo<br>POST /api/pipeline-demo</td><td>Load the baseline merge demo or renamed, reordered next batch.</td><td>None</td><td>Session and dataset analysis</td></tr>
+<tr><td>POST /api/sessions/{id}/suggest</td><td>Suggest mappings for an edited schema.</td><td>TargetSchema JSON</td><td>Mapping evidence</td></tr>
+<tr><td>POST /api/sessions/{id}/preview</td><td>Validate an approved review plan.</td><td>schema, mappings, reviewed=true</td><td>Preview ID, counts, first 100 records per category</td></tr>
+<tr><td>POST /api/sessions/{id}/merge-preview</td><td>Validate approved sources, exact-key relationships and conflict choices.</td><td>MergePlan; see OpenAPI</td><td>Nested preview, conflicts and unmatched reports</td></tr>
+<tr><td>GET /api/pipelines<br>GET /api/pipelines/{pipeline}</td><td>List saved pipelines or retrieve one definition.</td><td>Pipeline ID for one definition</td><td>Saved metadata or full configuration</td></tr>
+<tr><td>POST /api/sessions/{id}/pipelines</td><td>Save a validated merge workflow or replace its current version.</td><td>preview_id, name, destination; pipeline_id and expected_version for updates</td><td>Saved pipeline with ID and version</td></tr>
+<tr><td>GET /api/sessions/{id}/pipeline-match/{pipeline}</td><td>Suggest uploaded files for saved roles.</td><td>Pipeline ID</td><td>Assignments, scores and alternatives</td></tr>
+<tr><td>POST /api/sessions/{id}/pipeline-inspect/{pipeline}<br>POST /api/sessions/{id}/pipeline-apply/{pipeline}</td><td>Inspect input changes or apply an acknowledged workflow.</td><td>expected_version, bindings, ignored_datasets, column_replacements; confirmed_bindings and acknowledged_drift for apply</td><td>Input changes, rebound draft MergePlan, destination and pipeline version</td></tr>
+<tr><td>POST /api/sessions/{id}/compare</td><td>Read-only comparison of accepted documents with MongoDB.</td><td>preview_id, destination: {database, collection}</td><td>comparison_id, expiry, new/changed/unchanged counts and before/after values</td></tr>
+<tr><td>GET /api/sessions/{id}/export/{preview}/{kind}</td><td>Download a complete JSON export.</td><td>kind: documents, rejected, duplicates, schema, validator, audit, unmatched, conflicts, merge_plan, database_review (where available)</td><td>Attachment</td></tr>
+<tr><td>POST /api/sessions/{id}/import</td><td>Apply reviewed changes and skip unchanged documents.</td><td>preview_id, comparison_id, batch_size, confirm_changes=true, confirm_write=true</td><td>Write, skipped and concurrent-conflict counts; failures; complete flag</td></tr>
+<tr><td>DELETE /api/sessions/{id}</td><td>Discard in-memory data.</td><td>None</td><td>Discarded flag</td></tr>
+</tbody></table></section>
+<section class="panel separated"><h2>Import approval</h2><p class="muted">Merge imports require a current comparison and both approvals. The interface also requires comparison for flat imports. The legacy flat API path without a comparison token retains upsert behavior for compatibility. Imports consume the comparison; compare again before another attempt. Changed previews, saved pipeline versions, expired reviews, and changed relevant database values block stale writes. Conditional writes can still produce partial results under concurrency; check the complete flag and compare again after failures. Database credentials remain in the server environment.</p></section>
+<section class="panel separated"><h2>Review plan example</h2><pre>{
+  "schema": {
+    "record_key": "student_id",
+    "fields": [
+      {"name": "student_id", "type": "string", "required": true, "nullable": false}
+    ]
+  },
+  "reviewed": true,
+  "mappings": [
+    {"dataset_id": "source_1", "source": "Student ID", "target": "student_id", "confirmed": true}
+  ]
+}</pre><p class="muted">Every source field must have exactly one mapping or an explicit skip with target=null. Include all the analyzed fields, not just those shown in this example. A new preview replaces the previous preview for that session. Credentials are configured through server environment variables.</p></section>
+<footer>Docify / Local API reference</footer>
+</main></body></html>
