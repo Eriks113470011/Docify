@@ -58,13 +58,16 @@ $("validate").addEventListener("click",()=>busy(async()=>{if(!$("approved").chec
 document.querySelectorAll("[data-tab]").forEach(tab=>{tab.addEventListener("click",()=>renderResults(tab.dataset.tab));tab.addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();const tabs=Array.from(document.querySelectorAll("[data-tab]"));const index=e.key==="Home"?0:e.key==="End"?tabs.length-1:(tabs.indexOf(tab)+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length;tabs[index].focus();renderResults(tabs[index].dataset.tab);});});
 $("confirm-import").addEventListener("change",updateImport);
 $("import-button").addEventListener("click",()=>busy(async()=>{
+  let importRunId=null;
   try {
     const payload={preview_id:state.result.preview_id,batch_size:500,confirm_write:$("confirm-import").checked};
     if(state.comparison){payload.comparison_id=state.comparison.comparison_id;payload.confirm_changes=$("confirm-db-changes").checked;}
     const report=await api(`/api/sessions/${state.session.session_id}/import`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    importRunId=report.run_id;
     $("import-result").textContent=JSON.stringify(report,null,2);$("import-result").hidden=false;$("confirm-import").checked=false;
     state.comparison=null;$("confirm-db-changes").checked=false;
-    notice(report.complete?"MongoDB acknowledged the import. Compare again to verify the new state.":"Some writes failed or have uncertain acknowledgement. Review the report and compare again.",!report.complete);
+    notice(report.history_warning|| (report.complete?"MongoDB acknowledged the import. Compare again to verify the new state.":"Some writes failed or have uncertain acknowledgement. Open the history entry for details, then compare again."),!report.complete||!!report.history_warning);
   } catch(error) {if(typeof invalidateComparison === "function")invalidateComparison();throw error;}
+  finally{if(typeof refreshHistoryAfterImport === "function")await refreshHistoryAfterImport(importRunId);}
 }));
 api("/api/health").then(data=>{state.health=data;if(typeof fillDestinationDefaults === "function")fillDestinationDefaults();$("connection").textContent=data.mongodb_configured?"MongoDB configured":"Preview mode";$("destination").textContent=`${data.destination.database}.${data.destination.collection} · ${data.mongodb_configured?"MongoDB URI configured on the server":"Set MONGODB_URI in .env or your terminal, then restart Docify to enable imports"}`;updateImport();}).catch(error=>notice(error.message,true));

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .engine import mongo_document
+from .write_errors import write_failure
 
 
 def import_preview(preview: dict, collection, batch_size: int = 500) -> dict:
@@ -47,10 +48,10 @@ def import_preview(preview: dict, collection, batch_size: int = 500) -> dict:
             report["modified"] += details.get("nModified", 0)
             report["upserted"] += details.get("nUpserted", 0)
             for item in details.get("writeErrors", []):
-                report["failed"].append({"source": chunk[item["index"]]["source"], "code": item.get("code"),
-                                         "message": "MongoDB rejected this write; check collection validation and unique indexes"})
+                report["failed"].append(write_failure(item,chunk[item["index"]],key))
             if details.get("writeConcernErrors"):
                 report["complete"] = False
+                report["acknowledgement_uncertain"] = True
                 report["message"] = "Write acknowledgement is uncertain; verify the collection before retrying"
                 break
     report["complete"] = report["complete"] and not report["failed"]
@@ -113,11 +114,11 @@ def import_comparison(preview, collection, review, batch_size=500):
                 record = chunk[item["index"]]
                 failed_updates += record["kind"] == "changed"
                 entry = preview["accepted"][record["entry_index"]]
-                report["failed"].append({"key": record["key"], "source": entry["source"], "code": item.get("code"),
-                                         "message": "MongoDB rejected a reviewed write; compare again and check validation and unique indexes"})
+                report["failed"].append(write_failure(item,entry,key))
             report["concurrent_conflicts"] += max(0, expected_updates - details.get("nMatched", 0) - failed_updates)
             if details.get("writeConcernErrors"):
                 report["complete"] = False
+                report["acknowledgement_uncertain"] = True
                 report["message"] = "Write acknowledgement is uncertain; inspect the collection before comparing again"
                 break
     report["complete"] = report["complete"] and not report["failed"] and not report["concurrent_conflicts"]

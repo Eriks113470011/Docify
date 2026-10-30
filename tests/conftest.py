@@ -9,6 +9,11 @@ from docify.parsers import parse_file
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.fixture(autouse=True)
+def isolated_state(tmp_path,monkeypatch):
+    monkeypatch.setenv("DOCIFY_STATE_DIR",str(tmp_path/"state"))
+
+
 @pytest.fixture
 def demo_data():
     datasets = [parse_file(name, (ROOT / "examples" / name).read_bytes(), f"source_{i}")

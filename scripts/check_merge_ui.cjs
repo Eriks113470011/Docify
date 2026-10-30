@@ -17,10 +17,11 @@ class Element {
   getAttribute(key) { return this.attributes[key] ?? null; }
   addEventListener(event,handler) { (this.listeners[event] ||= []).push(handler); }
   scrollIntoView() {}
+  set innerHTML(value) { throw new Error("Use textContent for untrusted input"); }
 }
 const ids = {};
 const html = fs.readFileSync(path.join(root,"index.html"),"utf8");
-for (const match of html.matchAll(/<([a-z]+)\b([^>]*\bid="([^"]+)"[^>]*)>/g)) {
+for (const match of html.matchAll(/<([a-z][a-z0-9]*)\b([^>]*\bid="([^"]+)"[^>]*)>/g)) {
   assert(!ids[match[3]], "Duplicate DOM ID");
   const el = ids[match[3]] = new Element(match[1]);
   const tab = match[2].match(/data-tab="([^"]+)"/);
@@ -38,6 +39,7 @@ const context=vm.createContext({document,structuredClone,FormData,console,fetch:
 vm.runInContext(fs.readFileSync(path.join(root,"app.js"),"utf8"),context);
 vm.runInContext(fs.readFileSync(path.join(root,"merge-ui.js"),"utf8"),context);
 vm.runInContext(fs.readFileSync(path.join(root,"pipeline-ui.js"),"utf8"),context);
+vm.runInContext(fs.readFileSync(path.join(root,"history-ui.js"),"utf8"),context);
 const evaluate=code=>vm.runInContext(code,context);
 async function json(url,options) { const r=await fetch(base+url,options); const data=await r.json(); assert(r.ok,JSON.stringify(data));return data; }
 const post=body=>({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -101,6 +103,21 @@ const sessions=[];
     assert.equal(ids["merge-workspace"].hidden,true);
     assert.equal(ids["flat-review"].hidden,false);
     assert.equal(ids["unmatched-tab"].hidden,true);
-    console.log("PASS: real preview API, nested counts, database-review gating and invalidation, resolution retention, saved pipeline matching/application, next-batch counts, and flat-mode switching. No database writes.");
+    await evaluate('refreshHistory()');
+    assert.equal(evaluate('state.history.imports.length'),0);
+    context.historyFixture={run_id:"a".repeat(32),started_at:new Date().toISOString(),status:"partial",destination:{database:"docify_demo",collection:"students_v04"},pipeline:{name:"Students",version:1},
+      counts:{inserted:0,modified:1,unchanged:1,failed:1,known:true},sample_limit:100,
+      report:{failed:[{key:"<img src=x>",code:121,source:{file_name:"students.csv",location:"line 4"},message:"Validator rejected this document",issues:[{field:"gpa",expected:"minimum: 3.0",received_type:"double",received_value:2.9,value_available:true}]}]}};
+    evaluate('showHistoryRun(historyFixture)');
+    assert.equal(ids["history-detail"].hidden,false);
+    assert.equal(ids["history-failed-export"].href,"/api/imports/"+"a".repeat(32)+"/failed");
+    assert.equal(ids["history-failed-export"].hidden,false);
+    assert(nodes.some(n=>n.textContent==="gpa · Expected minimum: 3.0; received type double."));
+    evaluate('invalidate()');
+    assert.equal(ids["history-detail"].hidden,false);
+    evaluate('historyFixture.status="uncertain";historyFixture.counts.known=false;historyFixture.counts.failed=0;historyFixture.report.failed=[];showHistoryRun(historyFixture)');
+    assert.equal(ids["history-failed-export"].hidden,true);
+    assert(ids["history-detail-stats"].children.some(n=>n.children.some(c=>c.textContent==="Unknown")));
+    console.log("PASS: real preview and history APIs, merge and next-batch counts, review gating, resolution retention, saved pipelines, history failure details/downloads, uncertain outcomes, safe text rendering, and flat-mode switching. No MongoDB writes.");
   } finally { for (const sid of sessions) await fetch(`${base}/api/sessions/${sid}`,{method:"DELETE"}); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

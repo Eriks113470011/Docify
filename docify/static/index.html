@@ -8,18 +8,19 @@
   <script src="/static/app.js" defer></script>
   <script src="/static/merge-ui.js" defer></script>
   <script src="/static/pipeline-ui.js" defer></script>
+  <script src="/static/history-ui.js" defer></script>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/" aria-label="Docify home"><span class="brand-icon">{d}</span> docify<span class="version">0.3</span></a>
+    <a class="brand" href="/" aria-label="Docify home"><span class="brand-icon">{d}</span> docify<span class="version">0.4</span></a>
     <div class="top-meta"><span class="status-dot"></span><span id="connection">Checking connection</span><span class="local-badge">LOCAL WORKSPACE</span></div>
   </header>
   <div class="workspace">
     <aside class="sidebar">
       <p class="eyebrow">INGESTION WORKSPACE</p>
-      <nav aria-label="Workflow"><a href="#upload" class="step"><span>01</span> Add sources</a><a href="#review" class="step"><span>02</span> Review structure</a><a href="#preview" class="step"><span>03</span> Validate & export</a></nav>
+      <nav aria-label="Workflow"><a href="#upload" class="step"><span>01</span> Add sources</a><a href="#review" class="step"><span>02</span> Review structure</a><a href="#preview" class="step"><span>03</span> Validate & export</a><a href="#import-history" class="step"><span>04</span> Import history</a></nav>
       <div class="sidebar-note"><span class="small-mark">{ }</span><strong>Every field has a story.</strong><p>Original values, source locations, and conversion decisions travel with your documents.</p></div>
-      <p class="sidebar-bottom">CSV · Excel · JSON<br>Saved pipelines · v0.3</p>
+      <p class="sidebar-bottom">CSV · Excel · JSON<br>Import history · v0.4</p>
     </aside>
     <main>
       <section class="hero"><div><p class="eyebrow">FROM SOURCE TO STRUCTURE</p><h1>Different files.<br>One shared language.</h1><p class="lead">Understand your data, review the matches, and bring validated documents into MongoDB.</p></div><div class="hero-glyph" aria-hidden="true"><span>CSV</span><span>XLSX</span><span>JSON</span><b>→</b><strong>{ }</strong></div></section>
@@ -62,6 +63,13 @@
         <div class="export-row" id="exports"></div>
         <div class="panel" id="database-comparison"><p class="eyebrow">REVIEW DATABASE CHANGES</p><h3>Compare before importing</h3><p class="muted">Comparison reads the destination without creating collections or indexes. New and changed documents will be written; unchanged business data is skipped. Imports from this interface require an approved comparison.</p><div class="relationship-controls"><label>Database <input type="text" id="compare-database" aria-label="Comparison database"></label><label>Collection <input type="text" id="compare-collection" aria-label="Comparison collection"></label><button type="button" class="button secondary" id="compare-button">Compare with MongoDB</button></div><div id="database-review-panel" hidden><div class="stats" id="database-change-stats"></div><p class="muted" id="comparison-note"></p><div id="database-change-list"></div><a class="button secondary" id="database-review-export">Download full change review</a><label class="review-check"><input type="checkbox" id="confirm-db-changes"> I reviewed the destination and database changes, including relationship removals.</label></div></div>
         <div class="panel import-panel"><div><h3>Ready for MongoDB</h3><p class="muted" id="destination"></p><p class="footnote">Import uses the configured unique key and batches of 500. Flat imports leave absent optional fields intact. Merge imports replace the configured relationship snapshots and remove absent optional objects. New collections receive the validator; existing validators are preserved.</p></div><div class="import-controls"><label><input type="checkbox" id="confirm-import"> I approve writing these accepted documents.</label><button type="button" class="button primary" id="import-button" disabled>Import accepted documents</button></div><pre id="import-result" hidden></pre></div>
+      </section>
+      <section id="import-history" class="panel separated" aria-labelledby="history-heading">
+        <div class="section-head"><div><p class="eyebrow">04 / IMPORT HISTORY</p><h2 id="history-heading">Review previous imports</h2></div><button type="button" class="button secondary" id="history-refresh">Refresh history</button></div>
+        <p class="muted">History survives server restarts. Known rejected documents and their values are stored locally for download. Successful document values and server connection settings are not copied into this history.</p>
+        <p id="history-note" class="muted" role="status" aria-live="polite"></p><div id="history-list"></div>
+        <button type="button" class="button secondary" id="history-more" hidden>Load older imports</button>
+        <div id="history-detail" hidden><h3 id="history-detail-title"></h3><p id="history-detail-note" class="muted"></p><div id="history-detail-stats" class="stats"></div><div id="history-failures"></div><a id="history-failed-export" class="button secondary" hidden>Download failed database records</a><p class="footnote">The download contains known rejected writes and their reviewed documents. Correct the original sources, then validate and compare again before importing. Uncertain writes and concurrent conflicts require a fresh comparison; this screen does not replay imports.</p></div>
       </section>
       <footer>Docify / A reviewable path from unfamiliar data to MongoDB.<span>Originals preserved. Decisions recorded.</span></footer>
     </main>

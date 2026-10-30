@@ -5,3 +5,7 @@ __pycache__/
 .env
 output/
 data/
+docify_state/
+.DS_Store
+build/
+dist/

@@ -9,7 +9,7 @@ import time
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
@@ -27,6 +27,7 @@ from .comparison import ComparisonStale, REVIEW_SECONDS, compare_preview
 from .pipeline_models import ApplyPipelineRequest, CompareRequest, Destination, SavePipelineRequest
 from .pipelines import PipelineConflict, bind_pipeline, get_pipeline, list_pipelines, match_roles, save_pipeline
 from .parsers import MAX_BYTES, ParseError, parse_file
+from . import history
 
 load_configuration()
 
@@ -421,6 +422,44 @@ def database_compare(session_id: str, request: CompareRequest):
         raise HTTPException(503, message) from error
 
 
+def record_import_outcome(run_id,report,status=None):
+    if run_id is None:return False
+    try:
+        history.finish_run(run_id,report,status)
+        return True
+    except history.HistoryError:
+        LOGGER.warning("Import outcome could not be saved to local history; inspect the returned result and MongoDB")
+        return False
+
+
+@app.get("/api/imports")
+def import_history(limit: int=Query(50,ge=1,le=100),offset: int=Query(0,ge=0,le=1_000_000)):
+    try:return history.list_runs(limit,offset)
+    except history.HistoryError as error:raise HTTPException(503,str(error)) from error
+
+
+def history_entry(run_id,*,include_failures=False):
+    try:return history.get_run(run_id,include_failures=include_failures)
+    except FileNotFoundError as error:raise HTTPException(404,str(error)) from error
+    except ValueError as error:raise HTTPException(400,"Invalid import identifier") from error
+    except history.HistoryError as error:raise HTTPException(503,str(error)) from error
+
+
+@app.get("/api/imports/{run_id}")
+def import_history_detail(run_id: str):
+    return history_entry(run_id)
+
+
+@app.get("/api/imports/{run_id}/failed")
+def import_failed_export(run_id: str):
+    entry=history_entry(run_id,include_failures=True)
+    payload={"run_id":run_id,"status":entry["status"],"destination":entry["destination"],"pipeline":entry["pipeline"],
+             "failed_count":len(entry["failed_records"]),"records":entry["failed_records"],
+             "note":"Known rejected writes only. Correct the original sources and create a fresh preview/comparison before retrying. Concurrent conflicts and uncertain writes are not assigned guessed record outcomes."}
+    return Response(dumps(payload,indent=2),media_type="application/json",
+                    headers={"Content-Disposition":f'attachment; filename="docify-failed-{run_id}.json"'})
+
+
 @app.post("/api/sessions/{session_id}/import")
 def import_records(session_id: str, request: ImportRequest):
     if not request.confirm_write:
@@ -446,8 +485,15 @@ def import_records(session_id: str, request: ImportRequest):
     from pymongo import MongoClient
     from pymongo.errors import PyMongoError
     stage = "connection"
+    run_id = None
     try:
         context = review["report"].get("pipeline_context") if review else None
+        destination = review["destination"] if review else {"database":os.getenv("DOCIFY_DATABASE","docify_demo"),
+                                                          "collection":os.getenv("DOCIFY_COLLECTION","students")}
+        run_id=history.start_run({"destination":destination,"pipeline":context,"preview_id":request.preview_id,
+                                 "mode":result.get("mode","flat"),"record_key":result["schema"]["record_key"],
+                                 "accepted":len(result["accepted"]),
+                                 "plan_hash":hashlib.sha256(dumps(result.get("merge_plan",result["schema"]),sort_keys=True).encode()).hexdigest()})
         if context and get_pipeline(context["id"]).version != context["version"]:
             raise ComparisonStale("Saved pipeline changed since the review; reload it and compare again. No document writes were attempted.")
         with MongoClient(uri, serverSelectionTimeoutMS=5000, connectTimeoutMS=5000, socketTimeoutMS=30000, tz_aware=True) as client:
@@ -455,22 +501,42 @@ def import_records(session_id: str, request: ImportRequest):
             client.admin.command("ping")
             stage = "import"
             if review is not None:
-                destination = review["destination"]
-                return import_comparison(result, client[destination["database"]][destination["collection"]], review, request.batch_size)
-            collection = client[os.getenv("DOCIFY_DATABASE", "docify_demo")][os.getenv("DOCIFY_COLLECTION", "students")]
-            return import_preview(result, collection, request.batch_size)
+                report=import_comparison(result,client[destination["database"]][destination["collection"]],review,request.batch_size)
+            else:
+                report=import_preview(result,client[destination["database"]][destination["collection"]],request.batch_size)
+        saved=record_import_outcome(run_id,report)
+        public=history.public_report(report)
+        public["failed_total"]=len(public["failed"])
+        public["failed"]=public["failed"][:100]
+        public.update(run_id=run_id,history_saved=saved)
+        if not saved:public["history_warning"]="The import result is available, but its final history entry could not be saved. Inspect MongoDB before retrying."
+        return public
+    except history.HistoryError as error:
+        raise HTTPException(503,"Import history could not be started. No document writes were attempted. Check the local state directory and disk space.") from error
     except ComparisonStale as error:
+        record_import_outcome(run_id,{"complete":False,"message":str(error)},"blocked")
         raise HTTPException(409, str(error)) from error
     except FileNotFoundError as error:
+        record_import_outcome(run_id,{"complete":False,"message":"Saved pipeline is unavailable. No document writes were attempted."},"blocked")
         raise HTTPException(409, "Saved pipeline is unavailable; reload the workflow. No document writes were attempted.") from error
     except ValueError as error:
         message = ("Invalid MongoDB connection settings; check the URI and database options. No document writes were attempted."
                    if stage == "connection" else "Invalid import settings; check the record key and batch size.")
+        record_import_outcome(run_id,{"complete":False,"message":message,"counts_known":stage=="connection",
+                                     "acknowledgement_uncertain":stage!="connection"},"failed" if stage=="connection" else "uncertain")
         raise HTTPException(400, message) from error
     except PyMongoError as error:
         message = mongo_failure_message(error, stage)
         LOGGER.warning("%s", message)
+        record_import_outcome(run_id,{"complete":False,"message":message,"counts_known":stage=="connection",
+                                     "acknowledgement_uncertain":stage!="connection"},"failed" if stage=="connection" else "uncertain")
         raise HTTPException(503, message) from error
+    except Exception as error:
+        message="An unexpected import error occurred. Inspect import history and compare with MongoDB before retrying."
+        record_import_outcome(run_id,{"complete":False,"message":message,"counts_known":False,
+                                     "acknowledgement_uncertain":stage!="connection"},"failed" if stage=="connection" else "uncertain")
+        LOGGER.warning("Unexpected import error; raw exception details were omitted")
+        raise HTTPException(500,message) from error
     finally:
         with LOCK:
             session["importing"] = False
