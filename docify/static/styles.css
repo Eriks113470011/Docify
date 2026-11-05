@@ -12,3 +12,6 @@
 
 /* v0.4 durable history and validation explanations */
 #import-history{margin-top:30px}.history-card,.failure-card{border:1px solid var(--line);border-radius:10px;padding:18px;margin:14px 0;overflow-wrap:anywhere}.history-card p{margin:10px 0 0}.history-card button{white-space:normal;text-align:left}#history-detail{border-top:1px solid var(--line);margin-top:24px;padding-top:20px}.failure-card{border-left:4px solid #aa3f28}.failure-card pre{max-height:180px;overflow:auto}.validation-issue{font-weight:600;line-height:1.6}#history-more{margin-top:12px}
+
+/* v0.5 read-only destination validation */
+.validation-panel{border-top:1px solid var(--line);padding-top:18px;margin-top:24px}.validation-blocked{color:#94311e;font-weight:700}.validation-summary{font-weight:600}.validation-panel h4{margin-top:0}.validation-panel .failure-card{margin-top:14px}

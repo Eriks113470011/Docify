@@ -40,6 +40,7 @@ vm.runInContext(fs.readFileSync(path.join(root,"app.js"),"utf8"),context);
 vm.runInContext(fs.readFileSync(path.join(root,"merge-ui.js"),"utf8"),context);
 vm.runInContext(fs.readFileSync(path.join(root,"pipeline-ui.js"),"utf8"),context);
 vm.runInContext(fs.readFileSync(path.join(root,"history-ui.js"),"utf8"),context);
+vm.runInContext(fs.readFileSync(path.join(root,"preflight-ui.js"),"utf8"),context);
 const evaluate=code=>vm.runInContext(code,context);
 async function json(url,options) { const r=await fetch(base+url,options); const data=await r.json(); assert(r.ok,JSON.stringify(data));return data; }
 const post=body=>({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -61,10 +62,20 @@ const sessions=[];
     context.review={comparison_id:"contract-only",preview_id:context.preview.preview_id,expires_at:new Date(Date.now()+600000).toISOString(),
       destination:{database:"docify_demo",collection:"students_v03"},summary:{new:1,changed:1,unchanged:1,relationship_removals:0},
       changes:[{kind:"changed",key:"00102",fields:[{path:"gpa",before_exists:true,before:3.2,after_exists:true,after:3.6}]}],note:"Synthetic UI fixture; no MongoDB connection."};
+    context.review.destination_validation={status:"passed",checked:2,passed:2,failed:0,warnings:0,skipped_existing:0,unchanged_skipped:1,can_import:true,requires_unchecked_confirmation:false,issues:[],note:"Synthetic schema check",rule_source:"existing_collection",validation_level:"strict",validation_action:"error"};
     evaluate('showDatabaseReview(review);$("confirm-db-changes").checked=true;$("confirm-import").checked=true;updateImport();');
+    assert.equal(ids["import-button"].disabled,false);
+    evaluate('review.destination_validation.status="blocked";review.destination_validation.failed=1;review.destination_validation.can_import=false;showDatabaseReview(review);$("confirm-db-changes").checked=true;$("confirm-import").checked=true;$("confirm-unchecked-validation").checked=true;updateImport();');
+    assert.equal(ids["import-button"].disabled,true);
+    assert.equal(ids["confirm-unchecked-validation-wrap"].hidden,true);
+    evaluate('review.destination_validation.status="unavailable";review.destination_validation.requires_unchecked_confirmation=true;showDatabaseReview(review);$("confirm-db-changes").checked=true;$("confirm-import").checked=true;updateImport();');
+    assert.equal(ids["import-button"].disabled,true);
+    assert.equal(ids["confirm-unchecked-validation-wrap"].hidden,false);
+    evaluate('$("confirm-unchecked-validation").checked=true;updateImport();');
     assert.equal(ids["import-button"].disabled,false);
     ids["compare-collection"].listeners.input[0]();
     assert.equal(ids["import-button"].disabled,true);
+    assert.equal(ids["confirm-unchecked-validation"].checked,false);
     assert.equal(ids["database-review-panel"].hidden,true);
     evaluate('invalidate();');
     assert.equal(ids["import-button"].disabled,true);
@@ -118,6 +129,6 @@ const sessions=[];
     evaluate('historyFixture.status="uncertain";historyFixture.counts.known=false;historyFixture.counts.failed=0;historyFixture.report.failed=[];showHistoryRun(historyFixture)');
     assert.equal(ids["history-failed-export"].hidden,true);
     assert(ids["history-detail-stats"].children.some(n=>n.children.some(c=>c.textContent==="Unknown")));
-    console.log("PASS: real preview and history APIs, merge and next-batch counts, review gating, resolution retention, saved pipelines, history failure details/downloads, uncertain outcomes, safe text rendering, and flat-mode switching. No MongoDB writes.");
+    console.log("PASS: real preview/history APIs, merge counts, destination check gates, explicit unchecked acknowledgement/reset, saved pipelines, history details, uncertain outcomes, safe text rendering, and flat-mode switching. No MongoDB writes.");
   } finally { for (const sid of sessions) await fetch(`${base}/api/sessions/${sid}`,{method:"DELETE"}); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

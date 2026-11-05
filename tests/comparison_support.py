@@ -4,7 +4,8 @@ from types import SimpleNamespace
 
 from bson import ObjectId
 from pymongo import InsertOne
-from pymongo.errors import BulkWriteError
+from pymongo.errors import BulkWriteError,OperationFailure
+from schema_support import aggregate
 
 
 class Cursor:
@@ -17,12 +18,27 @@ class ReviewCollection:
     name="students_v03"
     def __init__(self,documents=(),exists=True):
         self.documents=deepcopy(list(documents));self.exists=exists;self.database=self;self.writes=[];self.indexes=[];self.creates=[];self.before_bulk=None
+        self.validator={};self.validation_level="strict";self.validation_action="error";self.collation={};self.collection_uuid=ObjectId();self.reads=[]
+        self.metadata_available=True;self.aggregation_available=True
         for document in self.documents:document.setdefault("_id",ObjectId())
-    def find(self,query,projection):
+    def with_options(self,**kwargs):
+        self.reads.append(("options",kwargs));return self
+    def list_collections(self,**kwargs):
+        self.reads.append(("metadata",kwargs))
+        if not self.metadata_available:raise OperationFailure("private server text",code=13)
+        return Cursor([{"name":self.name,"type":"collection","info":{"uuid":self.collection_uuid},"options":{
+            "validator":deepcopy(self.validator),"validationLevel":self.validation_level,"validationAction":self.validation_action,"collation":deepcopy(self.collation)}}] if self.exists else [])
+    def aggregate(self,pipeline,**kwargs):
+        self.reads.append(("aggregate",deepcopy(pipeline),kwargs))
+        if not self.aggregation_available:raise OperationFailure("private server text",code=40324)
+        assert set(pipeline[0])=={"$documents"} and set(pipeline[0]["$documents"])=={"$literal"}
+        return Cursor(aggregate(deepcopy(pipeline[0]["$documents"]["$literal"]),pipeline[1:]))
+    def find(self,query,projection=None,**kwargs):
         key=next(iter(query));values=query[key]["$in"]
-        return Cursor([deepcopy({k:v for k,v in d.items() if projection.get(k)}) for d in self.documents if d.get(key) in values])
+        self.reads.append(("find",query,projection))
+        return Cursor([deepcopy({k:v for k,v in d.items() if projection is None or projection.get(k)}) for d in self.documents if d.get(key) in values])
     def list_collection_names(self):return [self.name] if self.exists else []
-    def create_collection(self,name,**kwargs):self.exists=True;self.creates.append(kwargs)
+    def create_collection(self,name,**kwargs):self.exists=True;self.creates.append(kwargs);self.validator=deepcopy(kwargs.get("validator",{}))
     def create_index(self,*args,**kwargs):self.indexes.append((args,kwargs))
     def bulk_write(self,operations,ordered):
         assert ordered is False
@@ -38,7 +54,8 @@ class ReviewCollection:
                 document.setdefault("_id",ObjectId());self.documents.append(document);counts["nInserted"]+=1
             else:
                 assert operation._upsert is False
-                match=next((d for d in self.documents if d["_id"]==operation._filter["_id"] and all(self._matches(d,c) for c in operation._filter["$and"])),None)
+                match=next((d for d in self.documents if d["_id"]==operation._filter["_id"] and
+                            (d==operation._filter["$expr"]["$eq"][1]["$literal"] if "$expr" in operation._filter else all(self._matches(d,c) for c in operation._filter["$and"]))),None)
                 if match is None:continue
                 counts["nMatched"]+=1;before=deepcopy(match);match.update(deepcopy(operation._doc["$set"]))
                 for field in operation._doc.get("$unset",{}):match.pop(field,None)

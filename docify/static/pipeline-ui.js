@@ -8,7 +8,7 @@ function fillDestinationDefaults() {
   if(!$("compare-collection").value)$("compare-collection").value=state.health.destination.collection;
 }
 function runDestination(){return {database:$("compare-database").value.trim(),collection:$("compare-collection").value.trim()};}
-function invalidateComparison(){state.comparison=null;$("confirm-db-changes").checked=false;$("database-review-panel").hidden=true;}
+function invalidateComparison(){state.comparison=null;$("confirm-db-changes").checked=false;$("database-review-panel").hidden=true;if(typeof invalidateDestinationValidation==="function")invalidateDestinationValidation();}
 function renderPipelineVisibility(){$("pipeline-workspace").hidden=!state.session||state.mode!=="merge";}
 function onPipelineAnalysis(){
   state.pipeline.active=null;state.pipeline.loaded=null;state.pipeline.inspection=null;state.pipeline.bindings={};state.pipeline.replacements={};state.pipeline.ignored=new Set();
@@ -127,6 +127,7 @@ function showDatabaseReview(data){
   $("database-review-export").href=`/api/sessions/${state.session.session_id}/export/${state.result.preview_id}/database_review`;
   $("database-review-export").download="docify-database-review.json";
   $("destination").textContent=`Reviewed destination: ${data.destination.database}.${data.destination.collection}`;
+  if(typeof renderDestinationValidation==="function")renderDestinationValidation(data.destination_validation);
   updateImport();
 }
 $("pipeline-list").addEventListener("change",()=>{state.pipeline.selected=$("pipeline-list").value;state.pipeline.loaded=null;state.pipeline.inspection=null;$("pipeline-bindings-panel").hidden=true;updatePipelineControls();});
@@ -138,6 +139,6 @@ $("pipeline-save").addEventListener("click",()=>busy(()=>saveCurrentPipeline(fal
 $("pipeline-update").addEventListener("click",()=>busy(()=>saveCurrentPipeline(true)));
 $("pipeline-next-demo").addEventListener("click",()=>busy(async()=>{await discard();$("workflow-mode").value="merge";loadAnalysis(await api("/api/pipeline-demo",{method:"POST"}));notice("Next batch loaded in a different file order. Choose the saved student pipeline, match the files, and review input changes.");}));
 for(const id of ["compare-database","compare-collection"])$(id).addEventListener("input",()=>{invalidateComparison();updateImport();});
-$("compare-button").addEventListener("click",()=>busy(async()=>{invalidateComparison();const data=await api(`/api/sessions/${state.session.session_id}/compare`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({preview_id:state.result.preview_id,destination:runDestination()})});showDatabaseReview(data);notice(`Database comparison: ${data.summary.new} new, ${data.summary.changed} changed, ${data.summary.unchanged} unchanged. Review before approving the import.`);}));
+$("compare-button").addEventListener("click",()=>busy(async()=>{invalidateComparison();const data=await api(`/api/sessions/${state.session.session_id}/compare`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({preview_id:state.result.preview_id,destination:runDestination()})});showDatabaseReview(data);const check=data.destination_validation;notice(check?.status==="blocked"?"Destination validation blocked this batch. Correct the source records and compare again before importing.":check?.status==="unavailable"?"Destination validation is unavailable. Review the reason before choosing whether to continue unchecked.":`Database comparison: ${data.summary.new} new, ${data.summary.changed} changed, ${data.summary.unchanged} unchanged. Review the changes and destination check before approving the import.`,check?.status==="blocked");}));
 $("confirm-db-changes").addEventListener("change",updateImport);
 fillDestinationDefaults();refreshPipelines().catch(error=>notice(error.message,true));

@@ -84,6 +84,7 @@ class ImportRequest(BaseModel):
     confirm_write: bool = False
     comparison_id: str | None = None
     confirm_changes: bool = False
+    confirm_unchecked_validation: bool = False
 
 
 class MergeSource(BaseModel):

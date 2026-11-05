@@ -31,7 +31,8 @@ function countReview() { const count=state.mappings.filter(m=>m.target&&!m.confi
 function updateImport() {
   const reviewed = state.comparison && state.comparison.preview_id === state.result?.preview_id && Date.parse(state.comparison.expires_at) > Date.now();
   const needsReview = !!state.result;
-  $("import-button").disabled = state.busy || !state.health?.mongodb_configured || !state.result || !state.schema?.record_key || !$("confirm-import").checked || state.result.summary.accepted===0 || !!state.result.summary.unresolved_conflicts || (needsReview && (!reviewed || !$("confirm-db-changes").checked));
+  const validationReady=typeof destinationValidationReady==="function"&&destinationValidationReady();
+  $("import-button").disabled = state.busy || !state.health?.mongodb_configured || !state.result || !state.schema?.record_key || !$("confirm-import").checked || state.result.summary.accepted===0 || !!state.result.summary.unresolved_conflicts || (needsReview && (!reviewed || !$("confirm-db-changes").checked||!validationReady));
   if(typeof updatePipelineControls === "function") updatePipelineControls();
 }
 function renderResults(kind="accepted") {
@@ -60,7 +61,7 @@ $("confirm-import").addEventListener("change",updateImport);
 $("import-button").addEventListener("click",()=>busy(async()=>{
   let importRunId=null;
   try {
-    const payload={preview_id:state.result.preview_id,batch_size:500,confirm_write:$("confirm-import").checked};
+    const payload={preview_id:state.result.preview_id,batch_size:500,confirm_write:$("confirm-import").checked,confirm_unchecked_validation:$("confirm-unchecked-validation").checked};
     if(state.comparison){payload.comparison_id=state.comparison.comparison_id;payload.confirm_changes=$("confirm-db-changes").checked;}
     const report=await api(`/api/sessions/${state.session.session_id}/import`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
     importRunId=report.run_id;

@@ -58,18 +58,21 @@ def import_preview(preview: dict, collection, batch_size: int = 500) -> dict:
     return report
 
 
-def import_comparison(preview, collection, review, batch_size=500):
+def import_comparison(preview, collection, review, batch_size=500, *, allow_unchecked_validation=False):
     """Apply only reviewed changes; never upsert over an unexpected existing record."""
     from pymongo import InsertOne, UpdateOne
     from pymongo.errors import BulkWriteError
     from .comparison import expected_filter, verify_comparison
+    from .preflight import verify_preflight
 
     if not 1 <= batch_size <= 1000:
         raise ValueError("Batch size must be between 1 and 1000")
     if preview["summary"].get("unresolved_conflicts", 0):
         raise ValueError("Resolve every merge conflict before importing")
     verify_comparison(preview, collection, review)
+    verify_preflight(preview,collection,review,allow_unchecked_validation)
     selected = [r for r in review["records"] if r["kind"] != "unchanged"]
+    prepared={write["entry_index"]:write for write in review.get("preflight",{}).get("writes",[])}
     report = {"compared": len(review["records"]), "attempted": 0, "inserted": 0, "matched": 0, "modified": 0,
               "unchanged": len(review["records"]) - len(selected), "concurrent_conflicts": 0,
               "failed": [], "validator_installed": False, "complete": True}
@@ -88,7 +91,8 @@ def import_comparison(preview, collection, review, batch_size=500):
         expected_updates = sum(r["kind"] == "changed" for r in chunk)
         for record in chunk:
             entry = preview["accepted"][record["entry_index"]]
-            document = mongo_document(entry)
+            ready=prepared.get(record["entry_index"])
+            document = ready["write"] if ready else mongo_document(entry)
             if record["kind"] == "new":
                 operations.append(InsertOne(document))
             else:
@@ -96,7 +100,9 @@ def import_comparison(preview, collection, review, batch_size=500):
                 absent = {field: "" for field in preview.get("snapshot_fields", []) if field not in entry["document"]}
                 if absent:
                     update["$unset"] = absent
-                operations.append(UpdateOne(expected_filter(record), update, upsert=False))
+                condition=({"_id":ready["before"]["_id"],"$expr":{"$eq":["$$ROOT",{"$literal":ready["before"]}]}}
+                           if ready and ready["before"] is not None else expected_filter(record))
+                operations.append(UpdateOne(condition, update, upsert=False))
         report["attempted"] += len(chunk)
         try:
             result = collection.bulk_write(operations, ordered=False)

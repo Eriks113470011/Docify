@@ -1,5 +1,7 @@
 # Upgrade and test Docify V0.4
 
+This is the historical V0.4 walkthrough. On V0.5, supported destination schema violations are blocked during comparison, before writes. Use `UPGRADE-v0.5.md` to test that behavior.
+
 V0.4 adds persistent import history, interpreted MongoDB validation errors and complete downloads of known rejected database writes. It is based on the application pushed at commit `4c645c97a97ba48186749057fc82ae718d97f859`.
 
 ## Install the update
