@@ -36,6 +36,7 @@ function showHistoryRun(run){
   $("history-detail-title").textContent=`${historyStatus(run.status)} · ${historyTime(run.started_at)}`;
   let text=`${run.destination.database}.${run.destination.collection} · ${historyPipeline(run)}. ${run.report.message||""}`;
   if(run.destination_validation){const check=run.destination_validation;text+=` Destination check: ${check.status}; ${check.checked} checked, ${check.failed} blocking, ${check.warnings} warning(s).`;if(run.unchecked_validation_confirmed)text+=" Import was explicitly approved with destination validation unchecked.";}
+  if(run.unique_validation){const check=run.unique_validation;text+=` Unique-index check: ${check.status}; ${check.checked_indexes} index(es) checked, ${check.conflicts} conflict(s).`;if(run.unchecked_indexes_confirmed)text+=" Import was explicitly approved with unique indexes unchecked.";}
   if(["uncertain","interrupted"].includes(run.status))text+=" Some writes may have succeeded. Compare with MongoDB before retrying.";
   if(run.status==="running")text+=" Refresh after the import finishes.";
   $("history-detail-note").textContent=text;

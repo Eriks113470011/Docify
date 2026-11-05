@@ -58,12 +58,13 @@ def import_preview(preview: dict, collection, batch_size: int = 500) -> dict:
     return report
 
 
-def import_comparison(preview, collection, review, batch_size=500, *, allow_unchecked_validation=False):
+def import_comparison(preview, collection, review, batch_size=500, *, allow_unchecked_validation=False, allow_unchecked_indexes=False):
     """Apply only reviewed changes; never upsert over an unexpected existing record."""
     from pymongo import InsertOne, UpdateOne
     from pymongo.errors import BulkWriteError
     from .comparison import expected_filter, verify_comparison
     from .preflight import verify_preflight
+    from .unique_check import verify_unique_check, has_required_index
 
     if not 1 <= batch_size <= 1000:
         raise ValueError("Batch size must be between 1 and 1000")
@@ -71,8 +72,9 @@ def import_comparison(preview, collection, review, batch_size=500, *, allow_unch
         raise ValueError("Resolve every merge conflict before importing")
     verify_comparison(preview, collection, review)
     verify_preflight(preview,collection,review,allow_unchecked_validation)
+    verify_unique_check(preview,collection,review,allow_unchecked_indexes)
     selected = [r for r in review["records"] if r["kind"] != "unchanged"]
-    prepared={write["entry_index"]:write for write in review.get("preflight",{}).get("writes",[])}
+    prepared={write["entry_index"]:write for write in (review.get("unique_check",{}).get("writes") or review.get("preflight",{}).get("writes",[]))}
     report = {"compared": len(review["records"]), "attempted": 0, "inserted": 0, "matched": 0, "modified": 0,
               "unchanged": len(review["records"]) - len(selected), "concurrent_conflicts": 0,
               "failed": [], "validator_installed": False, "complete": True}
@@ -84,7 +86,8 @@ def import_comparison(preview, collection, review, batch_size=500, *, allow_unch
         collection.database.create_collection(collection.name, validator=preview["validator"],
                                               validationLevel="strict", validationAction="error")
     report["validator_installed"] = created
-    collection.create_index([(key, 1)], unique=True)
+    if not has_required_index(preview,review):
+        collection.create_index([(key, 1)], unique=True)
     for offset in range(0, len(selected), batch_size):
         chunk = selected[offset:offset + batch_size]
         operations = []

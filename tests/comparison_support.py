@@ -6,6 +6,7 @@ from bson import ObjectId
 from pymongo import InsertOne
 from pymongo.errors import BulkWriteError,OperationFailure
 from schema_support import aggregate
+from unique_support import aggregate as unique_aggregate
 
 
 class Cursor:
@@ -20,6 +21,8 @@ class ReviewCollection:
         self.documents=deepcopy(list(documents));self.exists=exists;self.database=self;self.writes=[];self.indexes=[];self.creates=[];self.before_bulk=None
         self.validator={};self.validation_level="strict";self.validation_action="error";self.collation={};self.collection_uuid=ObjectId();self.reads=[]
         self.metadata_available=True;self.aggregation_available=True
+        self.index_metadata_available=True
+        self.index_specs=[{"name":"_id_","key":{"_id":1}}, {"name":"student_id_1","key":{"student_id":1},"unique":True}] if exists else []
         for document in self.documents:document.setdefault("_id",ObjectId())
     def with_options(self,**kwargs):
         self.reads.append(("options",kwargs));return self
@@ -31,8 +34,15 @@ class ReviewCollection:
     def aggregate(self,pipeline,**kwargs):
         self.reads.append(("aggregate",deepcopy(pipeline),kwargs))
         if not self.aggregation_available:raise OperationFailure("private server text",code=40324)
-        assert set(pipeline[0])=={"$documents"} and set(pipeline[0]["$documents"])=={"$literal"}
-        return Cursor(aggregate(deepcopy(pipeline[0]["$documents"]["$literal"]),pipeline[1:]))
+        if "$documents" in pipeline[0]:
+            assert set(pipeline[0]["$documents"])=={"$literal"}
+            rows=deepcopy(pipeline[0]["$documents"]["$literal"]);stages=pipeline[1:]
+            return Cursor(unique_aggregate(rows,stages) if stages and "$group" in stages[0] else aggregate(rows,stages))
+        return Cursor(unique_aggregate(deepcopy(self.documents),pipeline))
+    def list_indexes(self):
+        self.reads.append(("indexes",))
+        if not self.index_metadata_available:raise OperationFailure("private server text",code=13)
+        return Cursor(deepcopy(self.index_specs))
     def find(self,query,projection=None,**kwargs):
         key=next(iter(query));values=query[key]["$in"]
         self.reads.append(("find",query,projection))
