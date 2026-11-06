@@ -1,59 +1,12 @@
 """Local pipeline definitions contain schemas and headers, never rows or URIs."""
 from __future__ import annotations
 
-import json
-import os
-import re
-import tempfile
-import threading
-import uuid
-from datetime import datetime, timezone
 from functools import lru_cache
-from pathlib import Path
 
 from .inference import canonical, profile_dataset
 from .models import MergePlan
-from .pipeline_models import ApplyPipelineRequest, Destination, Pipeline, RoleSignature, ColumnSignature
-
-STORE_LOCK = threading.RLock()
-
-
-class PipelineConflict(ValueError):
-    pass
-
-
-def state_directory():
-    return Path(os.getenv("DOCIFY_STATE_DIR", str(Path.cwd() / "docify_state"))).expanduser().resolve() / "pipelines"
-
-
-def _path(pipeline_id):
-    if not re.fullmatch(r"[a-f0-9]{32}", pipeline_id):
-        raise ValueError("Invalid pipeline identifier")
-    return state_directory() / (pipeline_id + ".json")
-
-
-def get_pipeline(pipeline_id):
-    with STORE_LOCK:
-        path = _path(pipeline_id)
-        if not path.is_file():
-            raise FileNotFoundError("Saved pipeline was not found")
-        return Pipeline.model_validate_json(path.read_text(encoding="utf-8"))
-
-
-def list_pipelines():
-    root = state_directory()
-    if not root.is_dir():
-        return []
-    result = []
-    with STORE_LOCK:
-        for path in sorted(root.glob("*.json")):
-            if not re.fullmatch(r"[a-f0-9]{32}\.json", path.name):
-                continue
-            pipeline = Pipeline.model_validate_json(path.read_text(encoding="utf-8"))
-            result.append({"id": pipeline.id, "name": pipeline.name, "version": pipeline.version,
-                           "destination": pipeline.destination.model_dump(), "updated_at": pipeline.updated_at})
-    return sorted(result, key=lambda p: (p["name"].casefold(), p["id"]))
-
+from .pipeline_models import ApplyPipelineRequest, RoleSignature, ColumnSignature
+from .pipeline_store import PipelineConflict, get_pipeline, list_pipelines, save_definition, state_directory
 
 def save_pipeline(preview, datasets, name, destination, pipeline_id=None, expected_version=None):
     if preview.get("mode") != "merge" or "merge_plan" not in preview:
@@ -83,33 +36,7 @@ def save_pipeline(preview, datasets, name, destination, pipeline_id=None, expect
             mapping["confirmed"] = False
     for relation in data["relationships"]:
         relation["dataset_id"] = role_ids[relation["dataset_id"]]
-    now = datetime.now(timezone.utc).isoformat()
-    with STORE_LOCK:
-        if pipeline_id:
-            previous = get_pipeline(pipeline_id)
-            if expected_version != previous.version:
-                raise PipelineConflict("Pipeline changed since it was loaded; reload it before saving a new version")
-            version, created = previous.version + 1, previous.created_at
-        else:
-            if expected_version is not None:
-                raise ValueError("expected_version requires an existing pipeline_id")
-            if len(list_pipelines()) >= 100:
-                raise ValueError("At most 100 saved pipelines are supported")
-            pipeline_id, version, created = uuid.uuid4().hex, 1, now
-        pipeline = Pipeline(id=pipeline_id, name=name, version=version, destination=Destination.model_validate(destination),
-                            plan=MergePlan.model_validate(data), roles=roles, created_at=created, updated_at=now)
-        path = _path(pipeline_id)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        descriptor, temporary = tempfile.mkstemp(prefix=".pipeline-", dir=path.parent)
-        try:
-            with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-                stream.write(pipeline.model_dump_json(by_alias=True, indent=2))
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(temporary, path)
-        finally:
-            Path(temporary).unlink(missing_ok=True)
-    return pipeline
+    return save_definition(name, destination, MergePlan.model_validate(data), roles, pipeline_id, expected_version)
 
 
 def _score(role, profile):

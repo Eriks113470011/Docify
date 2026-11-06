@@ -1,4 +1,5 @@
 import json
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -34,8 +35,8 @@ def bind_request(pipeline, datasets, **kwargs):
 
 
 def test_persisted_pipeline_contains_no_rows_credentials_or_conflict_choices(saved_pipeline, tmp_path):
-    path=tmp_path/"pipelines"/(saved_pipeline.id+".json")
-    text=path.read_text()
+    with sqlite3.connect(tmp_path/"pipelines.sqlite3") as db:
+        text=db.execute("SELECT document FROM pipeline_versions WHERE pipeline_id=?",(saved_pipeline.id,)).fetchone()[0]
     assert "ana@example.test" not in text
     assert "12 Maple Lane" not in text
     assert "mongodb://" not in text

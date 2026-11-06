@@ -11,18 +11,19 @@
   <script src="/static/history-ui.js" defer></script>
   <script src="/static/preflight-ui.js" defer></script>
   <script src="/static/unique-ui.js" defer></script>
+  <script src="/static/pipeline-history-ui.js" defer></script>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/" aria-label="Docify home"><span class="brand-icon">{d}</span> docify<span class="version">0.6</span></a>
+    <a class="brand" href="/" aria-label="Docify home"><span class="brand-icon">{d}</span> docify<span class="version">0.7</span></a>
     <div class="top-meta"><span class="status-dot"></span><span id="connection">Checking connection</span><span class="local-badge">LOCAL WORKSPACE</span></div>
   </header>
   <div class="workspace">
     <aside class="sidebar">
       <p class="eyebrow">INGESTION WORKSPACE</p>
-      <nav aria-label="Workflow"><a href="#upload" class="step"><span>01</span> Add sources</a><a href="#review" class="step"><span>02</span> Review structure</a><a href="#preview" class="step"><span>03</span> Validate & export</a><a href="#import-history" class="step"><span>04</span> Import history</a></nav>
+      <nav aria-label="Workflow"><a href="#upload" class="step"><span>01</span> Add sources</a><a href="#review" class="step"><span>02</span> Review structure</a><a href="#preview" class="step"><span>03</span> Validate & export</a><a href="#import-history" class="step"><span>04</span> Import history</a><a href="#pipeline-history" class="step"><span>05</span> Pipeline versions</a></nav>
       <div class="sidebar-note"><span class="small-mark">{ }</span><strong>Every field has a story.</strong><p>Original values, source locations, and conversion decisions travel with your documents.</p></div>
-      <p class="sidebar-bottom">CSV · Excel · JSON<br>Destination checks · v0.5</p>
+      <p class="sidebar-bottom">CSV · Excel · JSON<br>Pipeline versions · v0.7</p>
     </aside>
     <main>
       <section class="hero"><div><p class="eyebrow">FROM SOURCE TO STRUCTURE</p><h1>Different files.<br>One shared language.</h1><p class="lead">Understand your data, review the matches, and bring validated documents into MongoDB.</p></div><div class="hero-glyph" aria-hidden="true"><span>CSV</span><span>XLSX</span><span>JSON</span><b>→</b><strong>{ }</strong></div></section>
@@ -45,7 +46,7 @@
           <div class="relationship-controls"><label>Saved pipeline <select id="pipeline-list"><option value="">Choose a saved pipeline</option></select></label><button type="button" class="button secondary" id="pipeline-match">Match uploaded files</button><button type="button" class="button secondary" id="pipeline-next-demo">Load next batch demo</button></div>
           <p id="pipeline-active" class="muted">No saved pipeline applied.</p>
           <div id="pipeline-bindings-panel" hidden><h4>Review file roles and input changes</h4><div id="pipeline-bindings"></div><div id="pipeline-ignored"></div><button type="button" class="button secondary" id="pipeline-inspect">Check column and type changes</button><div id="pipeline-drift" aria-live="polite"></div><label class="review-check"><input type="checkbox" id="pipeline-ack"> I reviewed the dataset assignments, ignored files, and column/type changes.</label><button type="button" class="button primary" id="pipeline-apply">Apply saved workflow</button></div>
-          <div class="relationship-controls"><label>Pipeline name <input type="text" id="pipeline-name" maxlength="100" placeholder="Student Enrollment Import"></label><button type="button" class="button secondary" id="pipeline-save">Save validated workflow as new</button><button type="button" class="button secondary" id="pipeline-update">Save new version</button></div><p class="footnote">Validate the merge preview first. Data-specific conflict choices are not saved. Saved pipelines persist across server restarts.</p>
+          <div class="relationship-controls"><label>Pipeline name <input type="text" id="pipeline-name" maxlength="100" placeholder="Student Enrollment Import"></label><button type="button" class="button secondary" id="pipeline-save">Save validated workflow as new</button><button type="button" class="button secondary" id="pipeline-update">Save new version</button></div><p class="footnote">Validate the merge preview first. Data-specific conflict choices are not saved. Saved pipelines and retained versions persist across server restarts. Review or restore them in Pipeline versions below.</p>
         </div>
         <div class="review-grid" id="flat-review">
           <div class="panel mapping-panel"><div class="section-head"><div><h3>Field mappings</h3><p class="muted">Review the target and confirm each match. Unmapped fields are preserved in the audit.</p></div><span id="review-count" class="pill"></span></div><div id="mapping-list"></div></div>
@@ -71,7 +72,14 @@
         <p class="muted">History survives server restarts. Known rejected documents and their values are stored locally for download. Successful document values and server connection settings are not copied into this history.</p>
         <p id="history-note" class="muted" role="status" aria-live="polite"></p><div id="history-list"></div>
         <button type="button" class="button secondary" id="history-more" hidden>Load older imports</button>
-        <div id="history-detail" hidden><h3 id="history-detail-title"></h3><p id="history-detail-note" class="muted"></p><div id="history-detail-stats" class="stats"></div><div id="history-failures"></div><a id="history-failed-export" class="button secondary" hidden>Download failed database records</a><p class="footnote">The download contains known rejected writes and their reviewed documents. Correct the original sources, then validate and compare again before importing. Uncertain writes and concurrent conflicts require a fresh comparison; this screen does not replay imports.</p></div>
+        <div id="history-detail" hidden><h3 id="history-detail-title"></h3><p id="history-detail-note" class="muted"></p><div id="history-detail-stats" class="stats"></div><div id="history-failures"></div><a id="history-pipeline-version" class="button secondary" hidden>Download pipeline rules used</a><a id="history-failed-export" class="button secondary" hidden>Download failed database records</a><p class="footnote">The download contains known rejected writes and their reviewed documents. Correct the original sources, then validate and compare again before importing. Uncertain writes and concurrent conflicts require a fresh comparison; this screen does not replay imports.</p></div>
+      </section>
+      <section id="pipeline-history" class="panel separated" aria-labelledby="pipeline-history-heading">
+        <div class="section-head"><div><p class="eyebrow">05 / PIPELINE VERSIONS</p><h2 id="pipeline-history-heading">Review and restore saved rules</h2></div><button type="button" class="button secondary" id="pipeline-versions-refresh">Refresh pipelines</button></div>
+        <p class="muted">Inspect previous schemas, mappings, relationships and destinations. Restore an earlier configuration as a new version. MongoDB documents are not changed by restoration.</p>
+        <div class="relationship-controls"><label>Pipeline <select id="pipeline-history-list"><option value="">Choose a saved pipeline</option></select></label><label>Retained version <select id="pipeline-version-list" disabled><option value="">Choose a retained version</option></select></label></div>
+        <p id="pipeline-history-note" class="muted" role="status" aria-live="polite"></p>
+        <div id="pipeline-version-detail" hidden><h3 id="pipeline-version-heading"></h3><p id="pipeline-version-note" class="muted"></p><div id="pipeline-version-changes"></div><div class="export-row"><a id="pipeline-version-export" class="button secondary">Download selected rules</a><a id="pipeline-version-diff-export" class="button secondary">Download full comparison</a></div><div id="pipeline-restore-wrap" hidden><label class="review-check"><input type="checkbox" id="pipeline-restore-ack"> I reviewed the selected rules and destination. Restore this configuration as a new version.</label><button type="button" class="button primary" id="pipeline-restore" disabled>Restore as new version</button><p class="footnote">Existing snapshots stay available. Match files, review, validate and compare again before importing with restored rules.</p></div></div>
       </section>
       <footer>Docify / A reviewable path from unfamiliar data to MongoDB.<span>Originals preserved. Decisions recorded.</span></footer>
     </main>

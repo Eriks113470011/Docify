@@ -38,3 +38,7 @@ Benchmark representative small, medium, and large datasets separately from the t
 - Evaluate an optional LLM only after the deterministic baseline is frozen; log its suggestions and require the same review gates.
 
 PDF/OCR, XML, and other adapters should follow after the core inference and reconciliation method has credible evaluation results.
+
+## V0.7: configuration history
+
+Pipeline saves now retain immutable application snapshots, expose configuration diffs, and restore earlier rules as new versions. Local SQLite transactions protect version increments and legacy-head migration. This covers saved workflow configuration; upload previews and approval tokens remain in memory. Persisting complete immutable review plans, resumable jobs and broader evaluation remain future work. Restoration does not undo database writes.

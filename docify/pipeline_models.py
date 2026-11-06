@@ -60,3 +60,9 @@ class CompareRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     preview_id: str
     destination: Destination
+
+
+class RestorePipelineRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_version: int = Field(ge=1)
+    confirm_restore: bool = False
