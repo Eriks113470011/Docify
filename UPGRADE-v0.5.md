@@ -1,5 +1,7 @@
 # Docify V0.5: validate the destination before writing
 
+Historical V0.5 instructions. For the current unique-index checks and separate approval controls, use [UPGRADE-v0.6.md](UPGRADE-v0.6.md).
+
 V0.5 adds a read-only destination schema check to the existing comparison/review workflow. The update is based on merged V0.4 commit `7cf51ebe062aac35708bbaa24a32c504ce2ea6cd`.
 
 ## Install and start

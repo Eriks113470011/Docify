@@ -1,6 +1,6 @@
 # Docify
 
-**V0.5: check destination schemas before importing, with persistent history and reviewed writes.**
+**V0.6: check destination schemas and unique indexes before reviewed imports.**
 
 Docify profiles CSV, Excel and JSON sources, suggests schemas and mappings, and lets you review conversions before assembling MongoDB documents. Its merge workflow supports one-to-one objects, one-to-many arrays, exact-key joins, conflict review and lineage. Saved pipelines can be reused on renamed or reordered files. A read-only database comparison shows new, changed and unchanged documents before approved imports.
 
@@ -29,6 +29,20 @@ DOCIFY_COLLECTION=students
 
 Restart with `python3 -m docify.cli serve --env-file .env`. The explicit file overrides stale exported settings and a missing file is an error. Normal startup automatically reads `.env`, with existing exported environment variables taking priority. Values are loaded without dollar-sign interpolation. Connection credentials remain on the server. Keep your existing working `.env` when upgrading; `.env.example` is only a template. `compose.yaml` provides an optional local MongoDB service for Docker users.
 
+## Unique-index checks in V0.6
+
+Comparison now checks unique values among planned new/changed documents and against existing destination records, including records outside the upload. The review shows the incoming key/source row, index and fields without exporting unrelated destination values or IDs. Known conflicts block the whole batch in the UI and API. The download and full audit retain all results; the screen samples 100 issues. History stores a compact check summary and any explicit unchecked-index choice.
+
+MongoDB performs grouping and destination equality matching. V0.6 supports ascending/descending single or compound unique indexes on identifier-style top-level scalar fields with simple collation, including ordinary sparse membership and missing/null semantics. Updates can retain their own unique values. Existing full unique record-key indexes with custom names are reused. When the required index must be created, the check also inspects unrelated existing record keys and detects conflicting index names before writes.
+
+Partial unique indexes, non-simple collations, dotted index fields, planned arrays/objects, uncommon BSON types, missing permissions and exceeded budgets are explicitly **unavailable**, with reasons. Continuing requires a separate unchecked-index acknowledgment. It cannot bypass conflicts already detected in supported indexes. The schema acknowledgment and index acknowledgment are independent. Values currently held by another record must be released in a separate import, even if that record would release them in this same unordered batch.
+
+Index definitions and native conflict queries are rechecked before index/document writes. Complete update images checked for uniqueness are also re-read and guarded, including when no schema validator exists. Concurrent changes after that recheck can still cause error 11000; MongoDB remains the final authority and existing partial/uncertain reporting still applies. A passing check does not prove write permissions or transaction guarantees.
+
+Index-check limits: 1,000 planned writes, 32 unique/proposed indexes, 128 total index definitions/1 MiB metadata, 14 MiB commands, 64 MiB full update-image reads and a 30-second budget with bounded operations and no disk spilling. A proposed record-key index may require a full collection scan. These read-only checks require MongoDB 6.0+ and collection/index inspection plus data-read permissions. Comparison creates or modifies no collections, indexes, validators or documents.
+
+See [UPGRADE-v0.6.md](UPGRADE-v0.6.md) for installation and a duplicate-email acceptance test. Comparison adds `unique_validation`; its full export is `/api/sessions/{session_id}/export/{preview_id}/unique_validation`. Reviewed import accepts `confirm_unchecked_indexes` independently of `confirm_unchecked_validation`. The legacy flat API import without comparison remains compatible and runs neither preflight check.
+
 ## Destination schema checks in V0.5
 
 Comparison sends complete planned post-images to MongoDB for read-only schema matching. Existing fields preserved by an update, Docify metadata, generated IDs for inserts, relationship replacements and configured unsets are included. Only new/changed documents are checked; unchanged documents receive no writes and are not revalidated.
@@ -44,7 +58,7 @@ The interface shows the first 100 affected documents; **Download destination che
 
 Before any approved document writes, Docify rechecks the collection identity, validator/settings/collation, preview and relevant data. Schema-checked changed records also re-read their complete prior image and use MongoDB whole-document equality in conditional updates. This broadens conflict detection to preserved fields; it uses MongoDB comparison semantics rather than a byte-level lock or a transaction. Insert IDs checked in preflight are reused in the actual insert. The ten-minute approval period starts when the checks finish.
 
-A passing schema check does not establish unique-index compatibility, write permissions, network reliability or immunity to later rule/data changes. V0.4 partial/uncertain outcome reporting remains necessary. The compatible legacy flat API path without a comparison remains available; V0.5 preflight applies to reviewed imports and both workflows in the interface.
+The schema check alone does not establish unique-index compatibility. V0.6 adds the separate index check described above; write permissions, network reliability and later rule/data changes remain possible failure sources. V0.4 partial/uncertain outcome reporting remains necessary. The compatible legacy flat API path without a comparison remains available; preflight applies to reviewed imports and both workflows in the interface.
 
 Read-only budgets: 100 candidate documents per aggregation command, 14 MiB command/protected-update budget, 64 MiB of full existing update images and a 30-second check budget. Each server operation is bounded. Exceeded budgets produce an explicit unavailable result; use smaller documents/batches or consciously choose unchecked behavior.
 
@@ -53,8 +67,8 @@ Read-only budgets: 100 candidate documents per aggregation command, 14 MiB comma
 1. Upload sources or load **Try the student demo** / **Try the merge demo**.
 2. Review target schemas, each mapping or explicit skip, and the main dataset/relationships. Confirm the review and validate documents.
 3. Resolve or explicitly reject merge conflicts and validate again until no conflicts remain.
-4. Choose the database and collection, then **Compare with MongoDB**. This reads accepted incoming keys and relevant fields without creating a collection or index.
-5. Review new/changed/unchanged counts, before/after values, relationship removals and the destination schema check. Fix blocking violations; explicitly acknowledge an unavailable check if choosing to continue unchecked. Download the reports if needed.
+4. Choose the database and collection, then **Compare with MongoDB**. This reads relevant fields and destination constraints without creating a collection or index; a proposed record-key index can require checking the full collection.
+5. Review new/changed/unchanged counts, before/after values, relationship removals and both destination checks. Fix blocking violations/conflicts; explicitly acknowledge each unavailable check if choosing to continue unchecked. Download the reports if needed.
 6. Approve both the database changes and the MongoDB write, then import.
 7. Open **Import history** to inspect the outcome, known rejection details and downloads. Compare again before another attempt.
 
@@ -128,9 +142,9 @@ The flat student demo expects **5 accepted documents, 5 rejected records and 2 e
 
 This is a local development tool with no accounts. It binds to `127.0.0.1`, checks host headers and blocks cross-origin writes. Do not expose it publicly. Limits: 10 files, 10 MiB/file, 25 MiB/session, 25,000 source records, 500 fields, five concurrent upload sessions, 100 saved pipelines and a 64 MiB projected database-read budget per comparison. It is not an end-to-end streaming system or a background-job service.
 
-## Verification and V0.5 walkthrough
+## Verification and V0.6 walkthrough
 
-See `UPGRADE-v0.5.md` for installation and the block-before-writing/corrected-source walkthrough. `UPGRADE-v0.4.md` describes the earlier partial-failure behavior. See `VERIFICATION.md` for actual test results and limits.
+See `UPGRADE-v0.6.md` for installation and the duplicate-email/corrected-source walkthrough. `UPGRADE-v0.5.md` covers schema checks. `UPGRADE-v0.4.md` describes the earlier partial-failure behavior. See `VERIFICATION.md` for actual test results and limits.
 
 ```bash
 python3 -m pytest -q
@@ -139,6 +153,7 @@ node --check docify/static/merge-ui.js
 node --check docify/static/pipeline-ui.js
 node --check docify/static/history-ui.js
 node --check docify/static/preflight-ui.js
+node --check docify/static/unique-ui.js
 ```
 
 With a running local server, `node scripts/check_merge_ui.cjs` checks the real frontend scripts in a minimal DOM-contract harness against local APIs. It saves only synthetic workflow configuration and never imports into MongoDB. It is not a rendered-browser or visual-layout test.
@@ -146,15 +161,18 @@ With a running local server, `node scripts/check_merge_ui.cjs` checks the real f
 Live integration tests are opt-in, require a separate development URI and create/drop only fresh `docify_test_<random id>` databases:
 
 ```bash
-DOCIFY_TEST_MONGODB_URI='mongodb://127.0.0.1:27017' python3 -m pytest tests/test_mongo_integration.py tests/test_comparison_integration.py tests/test_history_integration.py tests/test_preflight_integration.py -q
+DOCIFY_TEST_MONGODB_URI='mongodb://127.0.0.1:27017' python3 -m pytest tests/test_mongo_integration.py tests/test_comparison_integration.py tests/test_history_integration.py tests/test_preflight_integration.py tests/test_unique_integration.py -q
 ```
 
-The native V0.5 tests require MongoDB 6.0+ and cover the read-only checker, unchanged documents, complete update images, literal values, changed rules and corrected-source imports. The history integration test deliberately uses a combined validator with explicit unchecked acknowledgement to exercise late rejection reporting. Ordinary tests use contract doubles and do not prove Atlas connectivity, permissions or server behavior. The small matching benchmark in `scripts/evaluate.py` is a synthetic regression aid, not a held-out accuracy result or representative throughput benchmark.
+The native V0.5/V0.6 tests require MongoDB 6.0+ and cover scalar unique-index conflicts, compound sparse/null keys, proposed-index builds, competing writers, the read-only schema checker, unchanged documents, complete update images, literal values, changed rules and corrected-source imports. The history integration test deliberately uses a combined validator with explicit unchecked acknowledgement to exercise late rejection reporting. Ordinary tests use contract doubles and do not prove Atlas connectivity, permissions or server behavior. The small matching benchmark in `scripts/evaluate.py` is a synthetic regression aid, not a held-out accuracy result or representative throughput benchmark.
 
 The existing CLI analyze/review/preview workflow remains available and does not write to MongoDB. `DEVELOPMENT.md` describes the research evaluation still needed.
 
 ## Primary references
 
+- [MongoDB unique-index semantics](https://www.mongodb.com/docs/manual/core/index-unique/)
+- [MongoDB sparse-index membership](https://www.mongodb.com/docs/manual/core/index-sparse/)
+- [PyMongo collection API](https://pymongo.readthedocs.io/en/stable/api/pymongo/collection.html)
 - [MongoDB literal-document aggregation](https://www.mongodb.com/docs/manual/reference/operator/aggregation/documents/)
 - [MongoDB schema query matching](https://www.mongodb.com/docs/manual/core/schema-validation/use-json-schema-query-conditions/)
 - [MongoDB validation levels](https://www.mongodb.com/docs/manual/core/schema-validation/specify-validation-level/)

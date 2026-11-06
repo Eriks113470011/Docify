@@ -58,7 +58,7 @@ def _identifier(run_id):
 def start_run(metadata):
     run_id=uuid.uuid4().hex
     # Only named metadata fields are accepted; never persist a session or request object.
-    allowed={key:metadata.get(key) for key in ("destination","pipeline","preview_id","mode","record_key","accepted","plan_hash","destination_validation","unchecked_validation_confirmed")}
+    allowed={key:metadata.get(key) for key in ("destination","pipeline","preview_id","mode","record_key","accepted","plan_hash","destination_validation","unchecked_validation_confirmed","unique_validation","unchecked_indexes_confirmed")}
     with _connection() as db,db:
         db.execute("INSERT INTO imports(run_id,owner,started_at,status,metadata) VALUES(?,?,?,?,?)",
                    (run_id,OWNER,_now(),"running",json.dumps(allowed,ensure_ascii=False,allow_nan=False)))

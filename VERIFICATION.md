@@ -1,40 +1,44 @@
-# Verification for Docify 0.5.0
+# Verification for Docify 0.6.0
 
-Based on merged V0.4 commit `7cf51ebe062aac35708bbaa24a32c504ce2ea6cd` in `Eriks113470011/Docify`. The 68 relevant local source files were verified against the current GitHub tree's Git blob hashes before the V0.5 worktree was created. The unchanged V0.4 baseline passed 123 tests with 3 opt-in live tests skipped in this environment.
+Based on merged V0.5 commit `f5fb91b105c41a109d3f9eed6faf59d0001bc1db` in `Eriks113470011/Docify`. All 76 relevant baseline files were checked against the merged GitHub tree's Git blob hashes before implementation. Existing tracked Finder/state files were left unchanged.
 
 | Check | Result |
 | --- | --- |
-| Python suite | 158 passed |
-| Opt-in live MongoDB tests | 5 skipped; no dedicated test URI supplied |
-| JavaScript syntax | All five application scripts passed `node --check` |
+| Python suite | 198 passed |
+| Opt-in live MongoDB tests | 8 skipped; no dedicated test URI supplied |
+| JavaScript syntax | All six application scripts passed `node --check` |
 | Frontend DOM-contract check against local APIs | Passed; no MongoDB document writes |
-| V0.5 block-before-writing/corrected-source acceptance | Passed with contract doubles |
-| Wheel build | Passed; version 0.5.0 |
-| New wheel modules/assets | Verified byte-for-byte against the tested source |
+| Duplicate-email block/corrected-source acceptance | Passed through the API with contract doubles |
+| Wheel build | Passed; version 0.6.0 |
+| Wheel application modules/assets | Verified byte-for-byte against the tested source |
 | Git whitespace check | Passed |
 
-## New checks
+## Unique-index checks
 
-The native-check orchestration tests cover full proposed documents, generated insert IDs reused in writes, existing validators, no test-collection/index/document writes during comparison, retaining fields outside Docify's mappings, configured relationship removals/unsets, full-schema alternatives without misleading field explanations, reserved metadata, literal values, collation forwarding and primary reads. Diagnostic schemas are evaluated through the generated aggregation contract; application code does not implement an approximate Python validator.
+The new tests exercise duplicates among incoming writes, conflicts against unrelated destination records, retaining a record's own unique value, compound combinations, numeric versus string keys, boolean/numeric distinction, null/missing fields, sparse membership and conservative existing array-element matches. A value held by another record is blocked even when that record would release it in the same batch, avoiding unordered-write dependencies.
 
-Policy checks cover changed validators, level/action, collation and collection identity. Data guards cover edits to preserved fields before import and a full-document conditional-update miss after preflight. Resource checks cover command/protected-update size, full-image read limits, batching and deadline exhaustion. Unsupported metadata/aggregation/combined validators require explicit unchecked acknowledgement; known violations cannot be overridden. Operational authentication/network errors do not silently become a pass. Prepared writes are rechecked before use.
+Index creation tests inspect all existing record keys, including unrelated duplicate/missing keys outside the uploaded batch, and detect required-index name collisions. An equivalent full unique record-key index with a custom name is reused. Index metadata fingerprints preserve compound field order. Changed definitions invalidate the review before writes.
 
-Validation-mode checks cover `warn`, `moderate` updates to already invalid versus previously valid documents, disabled validation, absent validators and unchanged-only batches. Full native schema matching determines the result even when diagnostic probes cannot isolate a field. Display values are taken from reviewed business documents, not raw server errors or private destination images.
+Unsupported partial filters, non-simple collations, dotted fields, planned arrays/objects and unavailable index metadata require an independent unchecked-index acknowledgment. Known conflicts remain blocking even when another index is unsupported. Bounded commands, planned-write/index counts, deadlines and MongoDB memory-limit failures become explicit unavailable outcomes. Private driver errors and unrelated stored values/IDs are not included in the public conflict report.
 
-The API acceptance test loads the saved student pipeline and exposes a destination GPA minimum of 3.0. Comparison reports Jules as blocking, and even a forged unchecked acknowledgement cannot import that review. Sam's GPA remains 3.2 and no index/collection/document writes occur. A corrected CSV is uploaded through the actual multipart endpoint, then matched/applied, validated and compared afresh. The import inserts Jules, updates Sam and skips Ana. History retains compact passed/blocked summaries and the unchecked decision when applicable. Comparison alone creates no history entry.
+Complete planned post-images include preserved destination fields and relationship unsets. Native conflict queries run again before writing, catching an unrelated writer that claims a reviewed key after comparison. Full prior images are re-read and guarded even when the collection has no schema validator. Generated IDs used during checking are reused by the actual inserts. Primary read preferences, literal values, simple collation, bounded operation times and disabled disk spilling are checked in the generated command contract.
 
-Additional API tests cover changed rules before import, unavailable checks and explicit continuation, private error handling, invalidating an old approval after a comparison failure, full downloads/audits beyond the first 100 displayed affected documents, failed protected-image rereads, flat workflow checks and clearing stale reports/approvals after saving a workflow.
+## API, history and interface
 
-`scripts/check_merge_ui.cjs` loads all five real frontend scripts in a minimal DOM and calls the running local FastAPI API. It verifies saved roles, baseline/next-batch counts, history, blocked destination checks, unavailable-check acknowledgement and reset, approval gates, safe text rendering and flat-mode switching. It saves only synthetic local pipeline configuration and never imports MongoDB documents.
+The API acceptance test uploads synthetic CSV data through the real multipart/analyze/preview endpoints. A duplicate-email comparison reports source rows, disables the reviewed import and produces full downloadable conflicts. A forged unchecked flag cannot bypass the known conflicts. A corrected upload/preview/comparison imports successfully. Compact passed/blocked summaries and the separate unchecked-index decision persist in local history, without copying successful business documents or native destination images into history.
 
-## Native integration tests and limits
+Additional API tests cover independent schema/index approvals, missing native reviews, changed indexes before import, full exports/audits beyond the first 100 displayed conflicts, and invalidating prior approvals/exports when comparison fails. All existing V0.5 schema checks and V0.4 history/outcome tests remain. The older API test for unavailable aggregation now explicitly acknowledges both unavailable checks.
 
-The ordinary suite uses contract doubles. The small test-only schema matcher exists only to exercise orchestration and generated command shapes; it is not equivalent to MongoDB and is never imported by application code. Passing these tests does not prove that a live MongoDB server accepts every command or document.
+`scripts/check_merge_ui.cjs` loads all six real frontend scripts in a minimal DOM and calls a running local FastAPI server. It verifies saved roles, baseline/next-batch counts, history, both blocked/unavailable check gates, independent acknowledgments and destination reset, safe text rendering and flat-mode switching. It saves only synthetic local workflow configuration and never imports MongoDB documents.
 
-Five live checks require `DOCIFY_TEST_MONGODB_URI` and create/drop only fresh `docify_test_<random id>` databases. Two new MongoDB 6.0+ checks exercise the real `$documents`/`$jsonSchema` pipelines, no collection creation during comparison, block-before-writing, changed policies, corrected-source imports, complete retained-field images, literal values and moderate semantics. The retained history integration test uses an explicitly acknowledged combined validator to keep testing late server rejection reporting. No live tests were run and no user Atlas cluster was written during generation.
+## Native tests and limits
 
-A rendered-browser/visual walkthrough was not performed. The DOM harness does not prove layout or all browser events. `UPGRADE-v0.5.md` supplies the manual browser/Compass acceptance steps.
+The ordinary suite uses synthetic contract doubles. Its small test-only schema/aggregation helpers are never imported by application code and do not establish real MongoDB semantics or Atlas connectivity. Application code delegates grouping, equality matching and JSON-schema matching to MongoDB.
 
-Preflight supports standalone `$jsonSchema` validators with explicit resource limits. Other unique indexes, write permissions, network failures and changes after rechecking can still affect writes. Whole-document conditions use MongoDB comparison semantics, not a byte-level lock. Imports remain batches rather than a transaction. Unsupported checks must be acknowledged explicitly; known blocking failures cannot be bypassed. The compatible legacy flat API path without comparison remains outside the reviewed preflight flow.
+Three new opt-in MongoDB 6.0+ integration tests cover actual scalar/compound sparse/null uniqueness, corrected imports, literal values, reuse of owner-named indexes, proposed-index duplicate detection and competing writers. They and the five retained live tests require `DOCIFY_TEST_MONGODB_URI`, create/drop only fresh `docify_test_<random id>` databases, and were skipped here. No user Atlas deployment was written during this update.
 
-All existing V0.4 tests remain, including persistence, interrupted/uncertain outcomes, safe late rejection reporting, full known-rejection exports and the corrected-source retry. One upstream Starlette/HTTPX deprecation warning remains; it does not affect the passing tests. The existing synthetic matching benchmark is unchanged and remains a regression aid rather than held-out accuracy or throughput evidence.
+A rendered-browser/visual walkthrough was not performed. The DOM harness does not prove layout or every browser event. `UPGRADE-v0.6.md` supplies the browser/Compass acceptance walkthrough.
+
+V0.6 supports a bounded subset of unique-index semantics. Unsupported checks require explicit acknowledgment and never count as passed. Subsequent index/data changes, write permissions and network failures can still affect imports. Full-document conditions use MongoDB comparison semantics rather than byte-level locks. Imports remain batches, not transactions, and late/uncertain outcome reporting remains necessary. The compatible legacy flat API import without a comparison runs neither preflight check.
+
+One upstream Starlette/HTTPX deprecation warning remains. The existing synthetic matching benchmark is unchanged; it is a regression aid rather than held-out accuracy or representative throughput evidence.

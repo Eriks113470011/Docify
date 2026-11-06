@@ -29,6 +29,7 @@ from .pipelines import PipelineConflict, bind_pipeline, get_pipeline, list_pipel
 from .parsers import MAX_BYTES, ParseError, parse_file
 from . import history
 from .preflight import attach_preflight
+from .unique_check import attach_unique_check
 
 load_configuration()
 
@@ -236,6 +237,7 @@ def pipeline_save(session_id: str, request: SavePipelineRequest):
             session["comparisons"] = {}
             result.pop("database_review", None)
             result.pop("destination_validation",None)
+            result.pop("unique_validation",None)
         return pipeline.model_dump(by_alias=True)
     except PipelineConflict as error:
         raise HTTPException(409, str(error)) from error
@@ -363,7 +365,7 @@ def export(session_id: str, preview_id: str, kind: str):
     result = preview_for(session_id, preview_id)
     if kind == "documents":
         data = [extended(mongo_document(entry)) for entry in result["accepted"]]
-    elif kind in {"rejected", "duplicates", "schema", "validator", "unmatched", "conflicts", "merge_plan", "database_review", "destination_validation"}:
+    elif kind in {"rejected", "duplicates", "schema", "validator", "unmatched", "conflicts", "merge_plan", "database_review", "destination_validation", "unique_validation"}:
         if kind not in result:
             raise HTTPException(404, "This export is only available for a merge preview")
         data = result[kind]
@@ -392,6 +394,7 @@ def database_compare(session_id: str, request: CompareRequest):
             session["comparisons"] = {}
             result.pop("database_review", None)
             result.pop("destination_validation",None)
+            result.pop("unique_validation",None)
         context = result.get("pipeline_context")
         if context and get_pipeline(context["id"]).version != context["version"]:
             raise PipelineConflict("Saved pipeline changed; reload it before reviewing database changes")
@@ -401,6 +404,7 @@ def database_compare(session_id: str, request: CompareRequest):
             collection=client[request.destination.database][request.destination.collection].with_options(read_preference=ReadPreference.PRIMARY)
             review = compare_preview(result,collection)
             attach_preflight(result,collection,review)
+            attach_unique_check(result,collection,review)
         comparison_id = uuid.uuid4().hex
         from datetime import datetime, timezone, timedelta
         report = {**review["report"], "comparison_id": comparison_id, "preview_id": request.preview_id,
@@ -414,8 +418,11 @@ def database_compare(session_id: str, request: CompareRequest):
             session["comparisons"] = {comparison_id: review}
             result["database_review"] = report
             result["destination_validation"]=report["destination_validation"]
+            result["unique_validation"]=report["unique_validation"]
         validation=report["destination_validation"]
+        unique=report["unique_validation"]
         return {**report, "changes": report["changes"][:100], "unchanged": report["unchanged"][:100], "sample_limit": 100,
+                "unique_validation":{**unique,"issues":unique["issues"][:100],"issue_count":len(unique["issues"]),"sample_limit":100},
                 "destination_validation":{**validation,"issues":validation["issues"][:100],"issue_count":len(validation["issues"]),"sample_limit":100}}
     except (PipelineConflict, ComparisonStale) as error:
         raise HTTPException(409, str(error)) from error
@@ -486,6 +493,8 @@ def import_records(session_id: str, request: ImportRequest):
             raise HTTPException(409, "Compare the current preview with MongoDB and approve its database changes before importing")
         if "preflight" not in review:
             raise HTTPException(409,"Destination validation review is missing; compare again before importing")
+        if "unique_check" not in review:
+            raise HTTPException(409,"Unique-index review is missing; compare again before importing")
     with LOCK:
         if session["importing"]:
             raise HTTPException(409, "An import for this session is already running")
@@ -505,6 +514,8 @@ def import_records(session_id: str, request: ImportRequest):
                                  "accepted":len(result["accepted"]),
                                  "destination_validation":({key:value for key,value in review["report"]["destination_validation"].items() if key!="issues"} if review else None),
                                  "unchecked_validation_confirmed":bool(review and review["report"]["destination_validation"]["requires_unchecked_confirmation"] and request.confirm_unchecked_validation),
+                                 "unique_validation":({key:value for key,value in review["report"]["unique_validation"].items() if key!="issues"} if review else None),
+                                 "unchecked_indexes_confirmed":bool(review and review["report"]["unique_validation"]["requires_unchecked_confirmation"] and request.confirm_unchecked_indexes),
                                  "plan_hash":hashlib.sha256(dumps(result.get("merge_plan",result["schema"]),sort_keys=True).encode()).hexdigest()})
         if context and get_pipeline(context["id"]).version != context["version"]:
             raise ComparisonStale("Saved pipeline changed since the review; reload it and compare again. No document writes were attempted.")
@@ -515,6 +526,7 @@ def import_records(session_id: str, request: ImportRequest):
             if review is not None:
                 collection=client[destination["database"]][destination["collection"]].with_options(read_preference=ReadPreference.PRIMARY)
                 report=import_comparison(result,collection,review,request.batch_size,
+                                         allow_unchecked_indexes=request.confirm_unchecked_indexes,
                                          allow_unchecked_validation=request.confirm_unchecked_validation)
             else:
                 report=import_preview(result,client[destination["database"]][destination["collection"]],request.batch_size)

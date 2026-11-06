@@ -71,6 +71,7 @@ def test_unavailable_check_requires_acknowledgement_and_records_choice(client,da
     assert response.status_code==409 and not collection.writes and not collection.indexes
     review=compare(client,sid,preview)
     payload=import_payload(preview,review);payload["confirm_unchecked_validation"]=True
+    payload["confirm_unchecked_indexes"]=True
     imported=client.post(f"/api/sessions/{sid}/import",json=payload)
     assert imported.status_code==200,imported.text
     result=imported.json();run=client.get(f"/api/imports/{result['run_id']}").json()
