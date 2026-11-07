@@ -1,5 +1,7 @@
 # Docify V0.7: retain, compare and restore pipeline rules
 
+Historical V0.7 walkthrough. V0.8 adds portable files and accepts these retained-rule downloads through **Transfer pipelines**. Use [UPGRADE-v0.8.md](UPGRADE-v0.8.md) for current upgrade steps.
+
 V0.7 is based on merged V0.6 commit `f3b933807decd065ff569c493408dcf58c7346f6`. Saving a new pipeline version now retains earlier snapshots. You can inspect changes, download the rules used for a historical import, and restore an earlier configuration as a new version.
 
 Restoration changes saved schemas, mappings, relationships and the destination. It does not roll back or write MongoDB documents. Uploads still require review, validation, comparison and the existing write approvals.

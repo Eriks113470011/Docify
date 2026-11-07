@@ -1,49 +1,49 @@
-# Verification for Docify 0.7.0
+# Verification for Docify 0.8.0
 
-Based on merged V0.6 commit `f3b933807decd065ff569c493408dcf58c7346f6` in `Eriks113470011/Docify`. All 83 relevant baseline files were verified against the merged GitHub tree's Git blob hashes before implementation. Existing tracked Finder/state files were left unchanged.
+Based on merged V0.7 commit `07fcc4a448d47e24f13cbf1b06bd0432b792b982` in `Eriks113470011/Docify`. All 88 relevant baseline files were verified against the merged GitHub tree's Git blob hashes before implementation. Existing tracked Finder/state files were left unchanged.
 
 | Check | Result |
 | --- | --- |
-| Python suite | 218 passed |
+| Python suite | 253 passed |
 | Opt-in live MongoDB tests | 8 skipped; no dedicated test URI supplied |
-| JavaScript syntax | All seven application scripts passed `node --check` |
+| JavaScript syntax | All eight application scripts passed `node --check` |
 | Frontend DOM-contract check against local APIs | Passed; no MongoDB deployment writes |
-| Pipeline storage tests | Real local SQLite; retention, rollback, independent connections, fresh-process persistence |
-| API restore acceptance | v1 → v2 → restored v3, retained snapshots, stale reviews and fresh approved import with contract doubles |
-| Wheel build | Passed; version 0.7.0 |
-| Wheel application modules/assets | Verified byte-for-byte against the tested source |
+| Transfer into empty workspace | Passed through multipart/API with MongoDB client construction forbidden |
+| Pipeline storage | Real SQLite; original history preserved, new copies at v1, failed-save rollback/retry |
+| Wheel build | Passed; version 0.8.0 |
+| Wheel application modules/assets | All 43 matched tested source byte-for-byte |
 | Git whitespace check | Passed |
 
-## Real SQLite persistence
+## Transfer contract and validation
 
-The new tests use actual SQLite files and separate connections. Saving v2 retains v1; restoring v1 creates v3 and leaves both earlier snapshots unchanged. Canonical serialized snapshots have SHA-256 checksums. A corrupted snapshot blocks its read/restore without advancing the current head. Configuration comparison excludes identity/version/timestamps while reporting changed names, destinations and field rules.
+Portable bundles round-trip schemas, mappings, relationships and role/header signatures while omitting local pipeline IDs/timestamps/history and runtime connection credentials. The reader accepts current bundles and retained V0.7 rule snapshots, explicitly labeling snapshots without transfer checksums. Saving always creates a new identity at v1 and preserves the source definition/history.
 
-Existing JSON heads remain readable without creating a SQLite database or rewriting their files. The first update inserts the legacy head and new snapshot in one transaction. A simulated I/O failure between the inserts rolls both back, leaving the legacy file and current version usable. Old overwritten versions are reported as unavailable rather than reconstructed. Listing combines migrated and legacy pipelines without duplicate IDs.
+Structural validation reuses the existing merge engine with header-only, zero-row dataset objects. Tests reject inconsistent roles, duplicate headers, wrong mapping ownership, missing mapped headers/foreign keys, relationship destinations that overwrite main fields and unsupported source formats. Arbitrary file hints are metadata only; a test forbids file opening during preparation. Earlier approvals, ignored-upload references and record-specific conflict choices are reset, and role IDs are consistently canonicalized.
 
-Independent concurrent connections compete to restore from the same expected current version: exactly one creates the next version and the others receive a stale-version conflict. A fresh Python process reads the retained head and complete version count from disk. Limits reject additional snapshots without discarding existing ones. Pagination, invalid identifiers, missing versions and private corruption/storage errors are exercised.
+Strict file tests cover empty/invalid UTF-8/JSON, duplicate property names, non-finite/overflowed numbers, deep nesting, excessive file size, unexpected fields, unsupported format versions and checksum mismatches. Error responses do not echo raw file contents or injected private host/password strings. The checksum checks accidental configuration changes, not the file author's identity. A boundary test verifies the compact portable export fits the same byte limit enforced by its reader.
 
-These are application-level retained snapshots, not a tamper-proof audit database. Checksums detect accidental snapshot changes; an owner with direct database access can modify both payloads and checksums.
+Pending reviews are bounded, expire after ten minutes and can be discarded. The oldest review is evicted when the cache is full. Matching fingerprints and explicit confirmation are required. Independent concurrent confirmation attempts produce one copy, with the others rejected as consumed; replay does not create additional copies. A failed save leaves the review retryable and rolls back the new snapshot.
 
 ## API acceptance
 
-Real FastAPI endpoints save, inspect, compare, export and restore configurations. The standalone history/restore test clears all upload sessions and makes any attempt to construct a MongoDB client fail; the complete workflow still succeeds. Restoration restores the earlier destination and requires an explicit acknowledgment and expected current version.
+An exported bundle is moved into a fresh state directory with upload sessions cleared, MONGODB_URI removed and MongoDB client construction forbidden. Preview creates no pipeline database. Unconfirmed saving is rejected. Explicit local name/destination confirmation creates a new pipeline at v1, and switching back to the source directory shows its original definition unchanged.
 
-Restoring invalidates all affected in-memory comparison tokens and their schema/index/change exports. Old previews require reapplication of the restored current workflow; an unrelated pipeline's comparison remains usable. An active import using the pipeline in the same server blocks rule changes. A fresh application/validation/comparison then imports using the restored version through the existing MongoDB contract double, and import history references that retained version. The preexisting stale-pipeline test still passes.
+Other API tests import a V0.7 v2 snapshot as a separate v1, preserve source history, validate explicit destination/request fields, reject attempts to pass an existing pipeline ID, enforce review expiry/discard/fingerprints, and verify safe storage-failure rollback/retry. Configuration copying does not invalidate unrelated active database comparisons.
 
-A configuration with more than 100 changed field aliases exercises sampled API responses and full comparison downloads. Snapshot exports contain saved configuration without uploaded student rows or runtime MongoDB credentials. Integrity failures return safe 503 responses. Missing versions, invalid requests, unconfirmed restores and stale version numbers have explicit error statuses.
+A copied pipeline is matched/applied to the next-batch uploads through the existing endpoints. Direct document import without comparison is blocked. Normal validation/comparison and approvals then import through the MongoDB contract double, and import history references the copied pipeline's new identity at v1 with a retained rules export.
 
-## Interface and packaging
+## Interface and package
 
-`scripts/check_merge_ui.cjs` loads all seven real frontend scripts in a minimal DOM and calls a running local API. It saves v1 and v2, displays the selected-version diff, verifies the restore acknowledgment gate, restores v1 as v3, checks rule exports and clears old approvals. It also retains the earlier pipeline matching, merge counts, schema/unique gates, independent unchecked acknowledgments, import history, safe text rendering and flat-mode checks. It writes synthetic local configuration only.
+The DOM-contract harness loads all eight real frontend scripts and calls a running local FastAPI server. It retains the previous schema/unique gates, pipeline version restore, history, safe text rendering and flat-mode tests. New checks download a portable file, upload/preview it, require initially empty local destination inputs and an acknowledgment, create a separate v1, reuse its roles on the next batch, and clear a stale transfer review after a 409 response. No real MongoDB documents are written.
 
-The 0.7.0 wheel includes the new pipeline store and history script; all packaged application files/assets are checked against their source bytes. Local API documentation, the README and `UPGRADE-v0.7.md` describe the actual version/restore contracts, storage migration and manual acceptance steps.
+The 0.8.0 wheel includes the transfer module and UI asset. All 43 packaged application files/assets match the tested source, and metadata reports version 0.8.0. The local API reference, README and upgrade guide describe the implemented transfer workflow, format, byte/review limits and manual acceptance steps.
 
 ## Limits and unperformed checks
 
-A rendered-browser/visual walkthrough was not performed. The DOM harness does not establish layout or every browser event. Use the upgrade guide for the manual browser walkthrough.
+A rendered-browser/visual walkthrough was not performed. The DOM harness does not prove layout or every browser event. Use `UPGRADE-v0.8.md` for the manual walkthrough.
 
-All eight retained live MongoDB tests were skipped because no dedicated test URI was configured. This update makes no MongoDB schema/index/preflight changes, and no user Atlas deployment was written. The ordinary MongoDB tests still use contract doubles; they do not prove actual server semantics, connectivity or permissions.
+All eight retained live MongoDB tests were skipped because no dedicated test URI was configured. No user Atlas deployment was written. The ordinary MongoDB checks use contract doubles and do not prove actual server semantics, connectivity or permissions. This update changes configuration transfer rather than MongoDB preflight/write semantics.
 
-Upload previews and approval tokens remain in memory; complete immutable review-plan storage and resumable imports are not added. Restoration changes saved configuration, including its destination, and never rolls back MongoDB data. Cross-connection snapshot increments are transactional; active-import coordination remains local to a server process. Use one server per state directory during imports. Legacy flat API imports without comparison retain their prior behavior. Later concurrent database writes, partial outcomes and uncertain acknowledgments still require a fresh comparison.
+File previews remain in memory and disappear on restart; portable files contain one selected configuration, not full history or business data. Actual input drift, row validity, destination validators/indexes, write permissions and concurrent database changes still require the normal review/import path. Imported bundles do not authenticate an author, grant write approval or configure runtime connection credentials. Existing snapshot limits and local-server coordination constraints remain. Legacy flat API imports without comparison retain their previous behavior.
 
-One upstream Starlette/HTTPX deprecation warning remains. Existing synthetic matching benchmarks are unchanged and remain regression aids rather than held-out accuracy or representative throughput evidence.
+One upstream Starlette/HTTPX deprecation warning remains. Existing matching benchmarks are unchanged and remain synthetic regression aids rather than held-out accuracy or representative throughput evidence.

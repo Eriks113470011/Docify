@@ -51,6 +51,7 @@ async function loadPipelineVersion(){
     card.append(node("pre",shortConfiguration({selected_exists:change.before_exists,selected:change.before,current_exists:change.after_exists,current:change.after})));root.append(card);
   }
   const link=$("pipeline-version-export");link.href=`/api/pipelines/${p.selected}/versions/${version}/export`;link.download=`docify-pipeline-v${version}.json`;
+  const bundle=$("pipeline-bundle-export");bundle.href=`/api/pipelines/${p.selected}/versions/${version}/bundle`;bundle.download=`docify-pipeline-v${version}.bundle.json`;
   const diffLink=$("pipeline-version-diff-export");diffLink.href=`/api/pipelines/${p.selected}/diff?from_version=${version}&to_version=${p.listing.current_version}&download=true`;diffLink.download="docify-pipeline-comparison.json";
   $("pipeline-restore-wrap").hidden=snapshot.version===p.listing.current_version;
   updatePipelineHistoryControls();
