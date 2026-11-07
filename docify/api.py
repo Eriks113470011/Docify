@@ -9,7 +9,7 @@ import time
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Path as ApiPath, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
@@ -24,7 +24,8 @@ from .merge import build_merge_preview
 from .mongo import import_preview
 from .mongo import import_comparison
 from .comparison import ComparisonStale, REVIEW_SECONDS, compare_preview
-from .pipeline_models import ApplyPipelineRequest, CompareRequest, Destination, SavePipelineRequest
+from .pipeline_models import ApplyPipelineRequest, CompareRequest, Destination, SavePipelineRequest, RestorePipelineRequest
+from .pipeline_store import PipelineStoreError, compare_versions, get_pipeline_version, list_versions, restore_version
 from .pipelines import PipelineConflict, bind_pipeline, get_pipeline, list_pipelines, match_roles, save_pipeline
 from .parsers import MAX_BYTES, ParseError, parse_file
 from . import history
@@ -207,6 +208,8 @@ def pipeline_demo():
 def pipelines_list():
     try:
         return {"pipelines": list_pipelines()}
+    except PipelineStoreError as error:
+        raise HTTPException(503, str(error)) from error
     except (OSError, ValueError) as error:
         raise HTTPException(500, "Saved pipelines could not be read; check the configured state directory") from error
 
@@ -215,10 +218,78 @@ def pipelines_list():
 def pipeline_get(pipeline_id: str):
     try:
         return get_pipeline(pipeline_id).model_dump(by_alias=True)
+    except PipelineStoreError as error:
+        raise HTTPException(503, str(error)) from error
     except FileNotFoundError as error:
         raise HTTPException(404, str(error)) from error
     except ValueError as error:
         raise HTTPException(400, "Invalid saved pipeline") from error
+
+
+def pipeline_version_call(callback):
+    try: return callback()
+    except PipelineStoreError as error: raise HTTPException(503, str(error)) from error
+    except PipelineConflict as error: raise HTTPException(409, str(error)) from error
+    except FileNotFoundError as error: raise HTTPException(404, str(error)) from error
+    except ValueError as error: raise HTTPException(400, str(error)) from error
+
+
+@app.get("/api/pipelines/{pipeline_id}/versions")
+def pipeline_versions(pipeline_id: str, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=1_000_000)):
+    return pipeline_version_call(lambda: list_versions(pipeline_id, limit, offset))
+
+
+@app.get("/api/pipelines/{pipeline_id}/versions/{version}")
+def pipeline_version(pipeline_id: str, version: int = ApiPath(ge=1)):
+    return pipeline_version_call(lambda: get_pipeline_version(pipeline_id, version).model_dump(by_alias=True))
+
+
+@app.get("/api/pipelines/{pipeline_id}/versions/{version}/export")
+def pipeline_version_export(pipeline_id: str, version: int = ApiPath(ge=1)):
+    pipeline = pipeline_version_call(lambda: get_pipeline_version(pipeline_id, version))
+    return Response(pipeline.model_dump_json(by_alias=True, indent=2), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="docify-pipeline-{pipeline.id}-v{version}.json"'})
+
+
+@app.get("/api/pipelines/{pipeline_id}/diff")
+def pipeline_version_diff(pipeline_id: str, from_version: int = Query(ge=1), to_version: int = Query(ge=1), download: bool = False):
+    result = pipeline_version_call(lambda: compare_versions(pipeline_id, from_version, to_version))
+    if download:
+        return Response(dumps(result, indent=2), media_type="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="docify-pipeline-diff-{pipeline_id}-v{from_version}-v{to_version}.json"'})
+    return {**result, "changes": result["changes"][:100], "sample_limit": 100}
+
+
+def session_uses_pipeline(session, pipeline_id):
+    return (session.get("pipeline_context") or {}).get("id") == pipeline_id or any(
+        (preview.get("pipeline_context") or {}).get("id") == pipeline_id for preview in session["previews"].values())
+
+
+def pipeline_idle(pipeline_id):
+    if pipeline_id and any(s["importing"] and session_uses_pipeline(s, pipeline_id) for s in SESSIONS.values()):
+        raise HTTPException(409, "Wait for imports using this pipeline before changing its saved rules")
+
+
+def invalidate_pipeline_reviews(pipeline_id):
+    # Call with LOCK held. Other sessions keep their old context and must reload.
+    for session in SESSIONS.values():
+        session["comparisons"] = {key: value for key, value in session["comparisons"].items()
+                                  if (value["report"].get("pipeline_context") or {}).get("id") != pipeline_id}
+        for result in session["previews"].values():
+            if (result.get("pipeline_context") or {}).get("id") == pipeline_id:
+                for key in ("database_review", "destination_validation", "unique_validation"): result.pop(key, None)
+
+
+@app.post("/api/pipelines/{pipeline_id}/versions/{version}/restore")
+def pipeline_version_restore(pipeline_id: str, request: RestorePipelineRequest, version: int = ApiPath(ge=1)):
+    def restore():
+        with LOCK:
+            pipeline_idle(pipeline_id)
+            pipeline = restore_version(pipeline_id, version, request.expected_version, request.confirm_restore)
+            invalidate_pipeline_reviews(pipeline_id)
+        return {"pipeline": pipeline.model_dump(by_alias=True), "restored_from": version,
+                "message": "Rules and destination restored as a new version. Match files, review and validate the workflow, then compare again before importing. MongoDB documents were not changed."}
+    return pipeline_version_call(restore)
 
 
 @app.post("/api/sessions/{session_id}/pipelines")
@@ -229,6 +300,7 @@ def pipeline_save(session_id: str, request: SavePipelineRequest):
         with LOCK:
             if session["importing"]:
                 raise HTTPException(409, "Wait for the import before saving its workflow")
+            pipeline_idle(request.pipeline_id)
             pipeline = save_pipeline(result, session["datasets"], request.name, request.destination.model_dump(),
                                      request.pipeline_id, request.expected_version)
             context = {"id": pipeline.id, "name": pipeline.name, "version": pipeline.version}
@@ -238,9 +310,12 @@ def pipeline_save(session_id: str, request: SavePipelineRequest):
             result.pop("database_review", None)
             result.pop("destination_validation",None)
             result.pop("unique_validation",None)
+            invalidate_pipeline_reviews(pipeline.id)
         return pipeline.model_dump(by_alias=True)
     except PipelineConflict as error:
         raise HTTPException(409, str(error)) from error
+    except PipelineStoreError as error:
+        raise HTTPException(503, str(error)) from error
     except FileNotFoundError as error:
         raise HTTPException(404, str(error)) from error
     except ValueError as error:
@@ -283,6 +358,8 @@ def _bind_pipeline(session_id, pipeline_id, request, *, apply):
         return result
     except PipelineConflict as error:
         raise HTTPException(409, str(error)) from error
+    except PipelineStoreError as error:
+        raise HTTPException(503, str(error)) from error
     except FileNotFoundError as error:
         raise HTTPException(404, str(error)) from error
     except ValueError as error:
@@ -426,6 +503,8 @@ def database_compare(session_id: str, request: CompareRequest):
                 "destination_validation":{**validation,"issues":validation["issues"][:100],"issue_count":len(validation["issues"]),"sample_limit":100}}
     except (PipelineConflict, ComparisonStale) as error:
         raise HTTPException(409, str(error)) from error
+    except PipelineStoreError as error:
+        raise HTTPException(503, str(error)) from error
     except ValueError as error:
         message = "Invalid MongoDB connection settings; check the URI and driver options" if stage == "connection" else str(error)
         raise HTTPException(400, message) from error
@@ -489,6 +568,9 @@ def import_records(session_id: str, request: ImportRequest):
     review = None
     if request.comparison_id or result.get("mode") == "merge":
         review = session.get("comparisons", {}).get(request.comparison_id)
+        context = result.get("pipeline_context")
+        if review is None and context and pipeline_get(context["id"])["version"] != context["version"]:
+            raise HTTPException(409,"Saved pipeline changed; reload its rules, validate and compare again before importing")
         if not request.confirm_changes or review is None or review["preview_id"] != request.preview_id:
             raise HTTPException(409, "Compare the current preview with MongoDB and approve its database changes before importing")
         if "preflight" not in review:
@@ -545,6 +627,10 @@ def import_records(session_id: str, request: ImportRequest):
     except FileNotFoundError as error:
         record_import_outcome(run_id,{"complete":False,"message":"Saved pipeline is unavailable. No document writes were attempted."},"blocked")
         raise HTTPException(409, "Saved pipeline is unavailable; reload the workflow. No document writes were attempted.") from error
+    except PipelineStoreError as error:
+        message="Saved pipeline history is unavailable. No document writes were attempted; check the state directory and backups."
+        record_import_outcome(run_id,{"complete":False,"message":message},"blocked")
+        raise HTTPException(503, message) from error
     except ValueError as error:
         message = ("Invalid MongoDB connection settings; check the URI and database options. No document writes were attempted."
                    if stage == "connection" else "Invalid import settings; check the record key and batch size.")

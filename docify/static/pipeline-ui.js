@@ -22,11 +22,13 @@ function updatePipelineControls(){
   $("pipeline-inspect").disabled=state.busy||!state.pipeline.loaded;
   $("pipeline-apply").disabled=state.busy||!state.pipeline.inspection||state.pipeline.inspection.drift.some(d=>d.blocking)||!$("pipeline-ack").checked;
   $("compare-button").disabled=state.busy||!usable||!state.health?.mongodb_configured||!state.schema?.record_key;
+  if(typeof updatePipelineHistoryControls==="function")updatePipelineHistoryControls();
 }
 async function refreshPipelines(selected=state.pipeline.selected){
   const data=await api("/api/pipelines");state.pipeline.list=data.pipelines;
   state.pipeline.selected=data.pipelines.some(p=>p.id===selected)?selected:"";
   options($("pipeline-list"),[["","Choose a saved pipeline"],...data.pipelines.map(p=>[p.id,`${p.name} (v${p.version})`])],state.pipeline.selected);
+  if(typeof syncPipelineHistoryOptions==="function")syncPipelineHistoryOptions();
   updatePipelineControls();
 }
 function unassignedUploads(){const used=new Set(Object.values(state.pipeline.bindings));return state.session.datasets.filter(d=>!used.has(d.id));}

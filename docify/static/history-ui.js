@@ -34,6 +34,9 @@ async function refreshHistory(append=false){
 function showHistoryRun(run){
   state.history.selected=run.run_id;$("history-detail").hidden=false;
   $("history-detail-title").textContent=`${historyStatus(run.status)} · ${historyTime(run.started_at)}`;
+  const rules=$("history-pipeline-version");
+  rules.hidden=!(typeof run.pipeline?.id==="string"&&/^[a-f0-9]{32}$/.test(run.pipeline.id)&&Number.isInteger(run.pipeline.version)&&run.pipeline.version>0);
+  if(!rules.hidden){rules.href=`/api/pipelines/${run.pipeline.id}/versions/${run.pipeline.version}/export`;rules.download=`docify-pipeline-v${run.pipeline.version}.json`;}
   let text=`${run.destination.database}.${run.destination.collection} · ${historyPipeline(run)}. ${run.report.message||""}`;
   if(run.destination_validation){const check=run.destination_validation;text+=` Destination check: ${check.status}; ${check.checked} checked, ${check.failed} blocking, ${check.warnings} warning(s).`;if(run.unchecked_validation_confirmed)text+=" Import was explicitly approved with destination validation unchecked.";}
   if(run.unique_validation){const check=run.unique_validation;text+=` Unique-index check: ${check.status}; ${check.checked_indexes} index(es) checked, ${check.conflicts} conflict(s).`;if(run.unchecked_indexes_confirmed)text+=" Import was explicitly approved with unique indexes unchecked.";}

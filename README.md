@@ -1,6 +1,6 @@
 # Docify
 
-**V0.6: check destination schemas and unique indexes before reviewed imports.**
+**V0.7: retain, compare and restore saved pipeline versions, with reviewed MongoDB imports.**
 
 Docify profiles CSV, Excel and JSON sources, suggests schemas and mappings, and lets you review conversions before assembling MongoDB documents. Its merge workflow supports one-to-one objects, one-to-many arrays, exact-key joins, conflict review and lineage. Saved pipelines can be reused on renamed or reordered files. A read-only database comparison shows new, changed and unchanged documents before approved imports.
 
@@ -28,6 +28,16 @@ DOCIFY_COLLECTION=students
 ```
 
 Restart with `python3 -m docify.cli serve --env-file .env`. The explicit file overrides stale exported settings and a missing file is an error. Normal startup automatically reads `.env`, with existing exported environment variables taking priority. Values are loaded without dollar-sign interpolation. Connection credentials remain on the server. Keep your existing working `.env` when upgrading; `.env.example` is only a template. `compose.yaml` provides an optional local MongoDB service for Docker users.
+
+## Pipeline version history in V0.7
+
+**Save new version** now retains the prior configuration instead of overwriting it. Open **Pipeline versions** to inspect schemas, mappings, conversion rules, relationships, source-role signatures and destinations. Compare any retained version with the current one, download the selected rules or full comparison, and restore an earlier configuration as a new version. Restoring v1 after v2 creates v3 and keeps both earlier snapshots.
+
+Restoration changes saved rules and destination names; it does not write or undo MongoDB documents. Affected database reviews/exports are invalidated, and the restored current workflow must be matched to files, applied, reviewed, validated and compared before importing. Import-history details link to the retained pipeline rules used for that attempt. Viewing/restoring versions works without an upload session or MongoDB connection.
+
+New snapshots live in local SQLite, with atomic version increments, expected-version checks and checksums for accidental snapshot corruption. The application appends versions and never rewrites prior snapshot rows. Existing JSON pipelines are read without rewriting their files; their current definition is retained on the first subsequent save/restore. Versions overwritten before V0.7 cannot be recovered. Checksums are not an externally signed/tamper-proof audit mechanism.
+
+Limits: 100 pipelines, 100 retained snapshots per pipeline, 2 MiB per snapshot and 100 displayed diff paths. Full downloads retain every reported change. Stable role/field lists have individual changes when their identifiers and order match; reordered/resized lists are shown as whole changed values. New saves fail at the limit without pruning history. See [UPGRADE-v0.7.md](UPGRADE-v0.7.md) for the v1 → v2 → v3 restoration walkthrough and API routes.
 
 ## Unique-index checks in V0.6
 
@@ -80,7 +90,7 @@ The interface requires comparison for both workflows. The legacy flat API path w
 
 ## Saved pipelines and the next-batch demo
 
-After validating the merge demo, enter a pipeline name and select **Save validated workflow as new**. A definition stores schemas, mappings, conversion rules, duplicate policies, direct relationships, dataset-role signatures and destination names. Uploaded rows, samples, the MongoDB URI and per-run conflict choices are not saved. **Save new version** replaces the current definition and increments its version; it does not archive older definitions.
+After validating the merge demo, enter a pipeline name and select **Save validated workflow as new**. A definition stores schemas, mappings, conversion rules, duplicate policies, direct relationships, dataset-role signatures and destination names. Uploaded rows, samples, the MongoDB URI and per-run conflict choices are not saved. **Save new version** increments the current version and retains the previous definition. Open **Pipeline versions** to compare or restore retained rules.
 
 For the baseline merge demo, expect **2 accepted main documents, 5 attached related rows and 1 unmatched enrollment**. On an empty collection, comparison shows 2 new records; import inserts 2.
 
@@ -116,15 +126,19 @@ Start the server from the same project directory, or set an absolute `DOCIFY_STA
 DOCIFY_STATE_DIR=/absolute/path/to/docify-state
 ```
 
-Defaults are `docify_state/pipelines/` for definitions and `docify_state/history.sqlite3` for history. New history database files are created with owner-only permissions. Back up this directory if you need the definitions or reports. Known rejected document values are retained locally for downloads; there is no automatic retention cleanup in this milestone. Stop the server before replacing/restoring the journal. The state directory and `.env` should stay out of Git. Adding an ignore rule does not untrack files already committed.
+Defaults are `docify_state/pipelines.sqlite3` for retained pipeline snapshots and `docify_state/history.sqlite3` for import history. Existing `docify_state/pipelines/<id>.json` files remain unchanged legacy backups; SQLite becomes authoritative for each updated pipeline. New database files use owner-only permissions. Older releases cannot read new SQLite pipeline versions. Back up this directory if you need the definitions or reports. Known rejected document values are retained locally for downloads; there is no automatic retention cleanup in this milestone. Stop the server before replacing/restoring the journal. The state directory and `.env` should stay out of Git. Adding an ignore rule does not untrack files already committed.
 
-Upload sessions and database comparisons remain in memory, expire after one hour/ten minutes respectively, and disappear on restart. History and definitions survive. History is available without a configured MongoDB connection.
+Upload sessions and database comparisons remain in memory, expire after one hour/ten minutes respectively, and disappear on restart. History and definitions survive. Import history and pipeline versions are available without a configured MongoDB connection. Run one server per state directory during imports; active-import coordination is local to the process.
 
 ## API additions
 
 | Method and path | Purpose |
 | --- | --- |
-| `POST /api/sessions/{session_id}/compare` | Review counts and a sampled `destination_validation` report |
+| `POST /api/sessions/{session_id}/compare` | Review changes and sampled schema/unique-index reports |
+| `GET /api/pipelines/{id}/versions` | List retained pipeline versions |
+| `GET /api/pipelines/{id}/versions/{version}/export` | Download the rules used for a version |
+| `GET /api/pipelines/{id}/diff?from_version=1&to_version=2` | Compare rules; add `download=true` for the full report |
+| `POST /api/pipelines/{id}/versions/{version}/restore` | Restore earlier rules as a new current version |
 | `GET /api/sessions/{session_id}/export/{preview_id}/destination_validation` | Complete destination-check report |
 | `GET /api/imports?limit=50&offset=0` | Newest-first summary page; limit 1–100; returns total and next offset |
 | `GET /api/imports/{run_id}` | Persisted metadata, counts and first 100 known rejection explanations |
@@ -140,11 +154,11 @@ Identifiers and keys retain leading zeros. Keys must be required, non-nullable s
 
 The flat student demo expects **5 accepted documents, 5 rejected records and 2 exact duplicates**. Flat mode retains the first valid document for a differing repeated key; merge mode requires explicit conflict choices. Related rows with conversion errors reject their matching assembled main document, preventing an incomplete relationship snapshot. Full audits retain source lineage, transformation decisions, conflicts and unmatched rows.
 
-This is a local development tool with no accounts. It binds to `127.0.0.1`, checks host headers and blocks cross-origin writes. Do not expose it publicly. Limits: 10 files, 10 MiB/file, 25 MiB/session, 25,000 source records, 500 fields, five concurrent upload sessions, 100 saved pipelines and a 64 MiB projected database-read budget per comparison. It is not an end-to-end streaming system or a background-job service.
+This is a local development tool with no accounts. It binds to `127.0.0.1`, checks host headers and blocks cross-origin writes. Do not expose it publicly. Limits: 10 files, 10 MiB/file, 25 MiB/session, 25,000 source records, 500 fields, five concurrent upload sessions, 100 saved pipelines, 100 retained snapshots per pipeline (2 MiB each) and a 64 MiB projected database-read budget per comparison. It is not an end-to-end streaming system or a background-job service.
 
-## Verification and V0.6 walkthrough
+## Verification and V0.7 walkthrough
 
-See `UPGRADE-v0.6.md` for installation and the duplicate-email/corrected-source walkthrough. `UPGRADE-v0.5.md` covers schema checks. `UPGRADE-v0.4.md` describes the earlier partial-failure behavior. See `VERIFICATION.md` for actual test results and limits.
+See `UPGRADE-v0.7.md` for installation and the pipeline-version restoration walkthrough. `UPGRADE-v0.6.md` covers duplicate-email checks. `UPGRADE-v0.5.md` covers schema checks. `UPGRADE-v0.4.md` describes the earlier partial-failure behavior. See `VERIFICATION.md` for actual test results and limits.
 
 ```bash
 python3 -m pytest -q
@@ -154,7 +168,10 @@ node --check docify/static/pipeline-ui.js
 node --check docify/static/history-ui.js
 node --check docify/static/preflight-ui.js
 node --check docify/static/unique-ui.js
+node --check docify/static/pipeline-history-ui.js
 ```
+
+V0.7 storage tests use real local SQLite for snapshot retention, rollback, concurrent connections and fresh-process persistence.
 
 With a running local server, `node scripts/check_merge_ui.cjs` checks the real frontend scripts in a minimal DOM-contract harness against local APIs. It saves only synthetic workflow configuration and never imports into MongoDB. It is not a rendered-browser or visual-layout test.
 
@@ -170,6 +187,8 @@ The existing CLI analyze/review/preview workflow remains available and does not 
 
 ## Primary references
 
+- [SQLite transaction isolation](https://www.sqlite.org/isolation.html)
+- [SQLite atomic commits](https://www.sqlite.org/atomiccommit.html)
 - [MongoDB unique-index semantics](https://www.mongodb.com/docs/manual/core/index-unique/)
 - [MongoDB sparse-index membership](https://www.mongodb.com/docs/manual/core/index-sparse/)
 - [PyMongo collection API](https://pymongo.readthedocs.io/en/stable/api/pymongo/collection.html)

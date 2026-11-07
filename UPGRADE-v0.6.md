@@ -1,5 +1,7 @@
 # Docify V0.6: check unique indexes before importing
 
+Historical V0.6 instructions. For retained pipeline versions and current upgrade steps, use [UPGRADE-v0.7.md](UPGRADE-v0.7.md).
+
 V0.5 is merged into `main` at `f5fb91b105c41a109d3f9eed6faf59d0001bc1db`. V0.6 adds a separate read-only unique-index check to the existing schema check and reviewed import workflow.
 
 ## Install and start
