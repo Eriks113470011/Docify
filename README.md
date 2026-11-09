@@ -1,6 +1,6 @@
 # Docify
 
-**V0.7: retain, compare and restore saved pipeline versions, with reviewed MongoDB imports.**
+**V0.8: move saved pipeline rules between installations, with retained versions and reviewed imports.**
 
 Docify profiles CSV, Excel and JSON sources, suggests schemas and mappings, and lets you review conversions before assembling MongoDB documents. Its merge workflow supports one-to-one objects, one-to-many arrays, exact-key joins, conflict review and lineage. Saved pipelines can be reused on renamed or reordered files. A read-only database comparison shows new, changed and unchanged documents before approved imports.
 
@@ -28,6 +28,16 @@ DOCIFY_COLLECTION=students
 ```
 
 Restart with `python3 -m docify.cli serve --env-file .env`. The explicit file overrides stale exported settings and a missing file is an error. Normal startup automatically reads `.env`, with existing exported environment variables taking priority. Values are loaded without dollar-sign interpolation. Connection credentials remain on the server. Keep your existing working `.env` when upgrading; `.env.example` is only a template. `compose.yaml` provides an optional local MongoDB service for Docker users.
+
+## Portable pipeline files in V0.8
+
+Open a retained version in **Pipeline versions** and choose **Download portable pipeline**. In the receiving installation, use **Transfer pipelines** to preview the JSON, inspect its rules and source-role signatures, enter a local name/database/collection, acknowledge the review, and save a separate pipeline at v1. The source pipeline and its history are preserved. Existing V0.7 rule snapshots are accepted too, with an explicit no-transfer-checksum label.
+
+Portable bundles contain configuration rather than source records, runtime MongoDB credentials or local identity/history. They use a versioned format and SHA-256 accidental-change check; the checksum does not authenticate the author. Strict JSON/model and header/relationship checks run with zero source rows. File hints never open paths or URLs. Past approvals, ignored-upload references and record-specific conflict decisions are reset.
+
+File review and configuration copying require neither upload sessions nor MongoDB. After saving, match source files to the new pipeline, review/validate and compare before approved document writes. A transfer does not grant MongoDB write approval or automatically apply a workflow. The receiving environment supplies its own connection settings.
+
+Files and normalized definitions are limited to 2 MiB. Five pending reviews are kept in memory for ten minutes each; the oldest is evicted when another is added. Successful confirmation consumes the review so replay cannot create extra copies. Failed storage transactions leave no partial copy and can be retried. See [UPGRADE-v0.8.md](UPGRADE-v0.8.md) for transfer/copy/reuse acceptance steps and API contracts.
 
 ## Pipeline version history in V0.7
 
@@ -128,7 +138,7 @@ DOCIFY_STATE_DIR=/absolute/path/to/docify-state
 
 Defaults are `docify_state/pipelines.sqlite3` for retained pipeline snapshots and `docify_state/history.sqlite3` for import history. Existing `docify_state/pipelines/<id>.json` files remain unchanged legacy backups; SQLite becomes authoritative for each updated pipeline. New database files use owner-only permissions. Older releases cannot read new SQLite pipeline versions. Back up this directory if you need the definitions or reports. Known rejected document values are retained locally for downloads; there is no automatic retention cleanup in this milestone. Stop the server before replacing/restoring the journal. The state directory and `.env` should stay out of Git. Adding an ignore rule does not untrack files already committed.
 
-Upload sessions and database comparisons remain in memory, expire after one hour/ten minutes respectively, and disappear on restart. History and definitions survive. Import history and pipeline versions are available without a configured MongoDB connection. Run one server per state directory during imports; active-import coordination is local to the process.
+Pending pipeline-file reviews remain in memory for ten minutes and do not survive restart. Upload sessions and database comparisons remain in memory, expire after one hour/ten minutes respectively, and disappear on restart. History and definitions survive. Import history and pipeline versions are available without a configured MongoDB connection. Run one server per state directory during imports; active-import coordination is local to the process.
 
 ## API additions
 
@@ -136,6 +146,9 @@ Upload sessions and database comparisons remain in memory, expire after one hour
 | --- | --- |
 | `POST /api/sessions/{session_id}/compare` | Review changes and sampled schema/unique-index reports |
 | `GET /api/pipelines/{id}/versions` | List retained pipeline versions |
+| `GET /api/pipelines/{id}/versions/{version}/bundle` | Download a portable configuration |
+| `POST /api/pipeline-imports/preview` | Validate/stage a pipeline JSON file for review |
+| `POST /api/pipeline-imports/{review_id}/confirm` | Save a new pipeline from reviewed rules |
 | `GET /api/pipelines/{id}/versions/{version}/export` | Download the rules used for a version |
 | `GET /api/pipelines/{id}/diff?from_version=1&to_version=2` | Compare rules; add `download=true` for the full report |
 | `POST /api/pipelines/{id}/versions/{version}/restore` | Restore earlier rules as a new current version |
@@ -156,9 +169,9 @@ The flat student demo expects **5 accepted documents, 5 rejected records and 2 e
 
 This is a local development tool with no accounts. It binds to `127.0.0.1`, checks host headers and blocks cross-origin writes. Do not expose it publicly. Limits: 10 files, 10 MiB/file, 25 MiB/session, 25,000 source records, 500 fields, five concurrent upload sessions, 100 saved pipelines, 100 retained snapshots per pipeline (2 MiB each) and a 64 MiB projected database-read budget per comparison. It is not an end-to-end streaming system or a background-job service.
 
-## Verification and V0.7 walkthrough
+## Verification and V0.8 walkthrough
 
-See `UPGRADE-v0.7.md` for installation and the pipeline-version restoration walkthrough. `UPGRADE-v0.6.md` covers duplicate-email checks. `UPGRADE-v0.5.md` covers schema checks. `UPGRADE-v0.4.md` describes the earlier partial-failure behavior. See `VERIFICATION.md` for actual test results and limits.
+See `UPGRADE-v0.8.md` for installation and the portable-pipeline walkthrough. `UPGRADE-v0.7.md` covers version restoration. `UPGRADE-v0.6.md` covers duplicate-email checks. `UPGRADE-v0.5.md` covers schema checks. `UPGRADE-v0.4.md` describes the earlier partial-failure behavior. See `VERIFICATION.md` for actual test results and limits.
 
 ```bash
 python3 -m pytest -q
@@ -169,6 +182,7 @@ node --check docify/static/history-ui.js
 node --check docify/static/preflight-ui.js
 node --check docify/static/unique-ui.js
 node --check docify/static/pipeline-history-ui.js
+node --check docify/static/pipeline-transfer-ui.js
 ```
 
 V0.7 storage tests use real local SQLite for snapshot retention, rollback, concurrent connections and fresh-process persistence.

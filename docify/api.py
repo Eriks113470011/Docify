@@ -24,7 +24,8 @@ from .merge import build_merge_preview
 from .mongo import import_preview
 from .mongo import import_comparison
 from .comparison import ComparisonStale, REVIEW_SECONDS, compare_preview
-from .pipeline_models import ApplyPipelineRequest, CompareRequest, Destination, SavePipelineRequest, RestorePipelineRequest
+from .pipeline_models import ApplyPipelineRequest, CompareRequest, Destination, SavePipelineRequest, RestorePipelineRequest, ImportPipelineFileRequest
+from .pipeline_transfer import MAX_FILE_BYTES, TransferReviewStale, TransferReviews, bundle_bytes, export_bundle, read_pipeline_file
 from .pipeline_store import PipelineStoreError, compare_versions, get_pipeline_version, list_versions, restore_version
 from .pipelines import PipelineConflict, bind_pipeline, get_pipeline, list_pipelines, match_roles, save_pipeline
 from .parsers import MAX_BYTES, ParseError, parse_file
@@ -44,6 +45,7 @@ TTL = 3600
 MAX_SESSIONS = 5
 MAX_TOTAL_BYTES = 25 * 1024 * 1024
 LOGGER = logging.getLogger("uvicorn.error")
+PIPELINE_TRANSFERS = TransferReviews()
 
 
 def mongo_failure_message(error, stage: str) -> str:
@@ -249,6 +251,48 @@ def pipeline_version_export(pipeline_id: str, version: int = ApiPath(ge=1)):
     pipeline = pipeline_version_call(lambda: get_pipeline_version(pipeline_id, version))
     return Response(pipeline.model_dump_json(by_alias=True, indent=2), media_type="application/json",
                     headers={"Content-Disposition": f'attachment; filename="docify-pipeline-{pipeline.id}-v{version}.json"'})
+
+
+@app.get("/api/pipelines/{pipeline_id}/versions/{version}/bundle")
+def pipeline_bundle_export(pipeline_id: str, version: int = ApiPath(ge=1)):
+    bundle = pipeline_version_call(lambda: export_bundle(get_pipeline_version(pipeline_id, version)))
+    return Response(pipeline_version_call(lambda: bundle_bytes(bundle)), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="docify-pipeline-{pipeline_id}-v{version}.bundle.json"'})
+
+
+def pipeline_transfer_call(callback):
+    try: return callback()
+    except TransferReviewStale as error: raise HTTPException(409, str(error)) from error
+    except PipelineStoreError as error: raise HTTPException(503, str(error)) from error
+    except ValueError as error: raise HTTPException(400, str(error)) from error
+
+
+@app.post("/api/pipeline-imports/preview")
+def pipeline_file_preview(file: UploadFile = File(...)):
+    try: raw = file.file.read(MAX_FILE_BYTES + 1)
+    except OSError as error: raise HTTPException(400, "The pipeline JSON file could not be read; choose it again") from error
+    finally: file.file.close()
+    return pipeline_transfer_call(lambda: PIPELINE_TRANSFERS.stage(read_pipeline_file(raw)))
+
+
+@app.get("/api/pipeline-imports/{review_id}/export")
+def pipeline_file_review_export(review_id: str):
+    bundle = pipeline_transfer_call(lambda: PIPELINE_TRANSFERS.bundle(review_id))
+    return Response(pipeline_transfer_call(lambda: bundle_bytes(bundle)), media_type="application/json",
+                    headers={"Content-Disposition": 'attachment; filename="docify-reviewed-pipeline.bundle.json"'})
+
+
+@app.delete("/api/pipeline-imports/{review_id}")
+def pipeline_file_discard(review_id: str):
+    PIPELINE_TRANSFERS.discard(review_id)
+    return {"discarded": True}
+
+
+@app.post("/api/pipeline-imports/{review_id}/confirm")
+def pipeline_file_confirm(review_id: str, request: ImportPipelineFileRequest):
+    pipeline = pipeline_transfer_call(lambda: PIPELINE_TRANSFERS.confirm(review_id, request))
+    return {"pipeline": pipeline.model_dump(by_alias=True),
+            "message": "Pipeline saved with a new identity at v1. Match files to its roles, review the rules, validate and compare before importing documents."}
 
 
 @app.get("/api/pipelines/{pipeline_id}/diff")

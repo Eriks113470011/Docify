@@ -66,3 +66,11 @@ class RestorePipelineRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_version: int = Field(ge=1)
     confirm_restore: bool = False
+
+
+class ImportPipelineFileRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=100)
+    destination: Destination
+    fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+    confirm_rules: bool = False

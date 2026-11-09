@@ -12,18 +12,19 @@
   <script src="/static/preflight-ui.js" defer></script>
   <script src="/static/unique-ui.js" defer></script>
   <script src="/static/pipeline-history-ui.js" defer></script>
+  <script src="/static/pipeline-transfer-ui.js" defer></script>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/" aria-label="Docify home"><span class="brand-icon">{d}</span> docify<span class="version">0.7</span></a>
+    <a class="brand" href="/" aria-label="Docify home"><span class="brand-icon">{d}</span> docify<span class="version">0.8</span></a>
     <div class="top-meta"><span class="status-dot"></span><span id="connection">Checking connection</span><span class="local-badge">LOCAL WORKSPACE</span></div>
   </header>
   <div class="workspace">
     <aside class="sidebar">
       <p class="eyebrow">INGESTION WORKSPACE</p>
-      <nav aria-label="Workflow"><a href="#upload" class="step"><span>01</span> Add sources</a><a href="#review" class="step"><span>02</span> Review structure</a><a href="#preview" class="step"><span>03</span> Validate & export</a><a href="#import-history" class="step"><span>04</span> Import history</a><a href="#pipeline-history" class="step"><span>05</span> Pipeline versions</a></nav>
+      <nav aria-label="Workflow"><a href="#upload" class="step"><span>01</span> Add sources</a><a href="#review" class="step"><span>02</span> Review structure</a><a href="#preview" class="step"><span>03</span> Validate & export</a><a href="#import-history" class="step"><span>04</span> Import history</a><a href="#pipeline-history" class="step"><span>05</span> Pipeline versions</a><a href="#pipeline-transfer" class="step"><span>06</span> Transfer pipelines</a></nav>
       <div class="sidebar-note"><span class="small-mark">{ }</span><strong>Every field has a story.</strong><p>Original values, source locations, and conversion decisions travel with your documents.</p></div>
-      <p class="sidebar-bottom">CSV · Excel · JSON<br>Pipeline versions · v0.7</p>
+      <p class="sidebar-bottom">CSV · Excel · JSON<br>Portable pipelines · v0.8</p>
     </aside>
     <main>
       <section class="hero"><div><p class="eyebrow">FROM SOURCE TO STRUCTURE</p><h1>Different files.<br>One shared language.</h1><p class="lead">Understand your data, review the matches, and bring validated documents into MongoDB.</p></div><div class="hero-glyph" aria-hidden="true"><span>CSV</span><span>XLSX</span><span>JSON</span><b>→</b><strong>{ }</strong></div></section>
@@ -79,7 +80,17 @@
         <p class="muted">Inspect previous schemas, mappings, relationships and destinations. Restore an earlier configuration as a new version. MongoDB documents are not changed by restoration.</p>
         <div class="relationship-controls"><label>Pipeline <select id="pipeline-history-list"><option value="">Choose a saved pipeline</option></select></label><label>Retained version <select id="pipeline-version-list" disabled><option value="">Choose a retained version</option></select></label></div>
         <p id="pipeline-history-note" class="muted" role="status" aria-live="polite"></p>
-        <div id="pipeline-version-detail" hidden><h3 id="pipeline-version-heading"></h3><p id="pipeline-version-note" class="muted"></p><div id="pipeline-version-changes"></div><div class="export-row"><a id="pipeline-version-export" class="button secondary">Download selected rules</a><a id="pipeline-version-diff-export" class="button secondary">Download full comparison</a></div><div id="pipeline-restore-wrap" hidden><label class="review-check"><input type="checkbox" id="pipeline-restore-ack"> I reviewed the selected rules and destination. Restore this configuration as a new version.</label><button type="button" class="button primary" id="pipeline-restore" disabled>Restore as new version</button><p class="footnote">Existing snapshots stay available. Match files, review, validate and compare again before importing with restored rules.</p></div></div>
+        <div id="pipeline-version-detail" hidden><h3 id="pipeline-version-heading"></h3><p id="pipeline-version-note" class="muted"></p><div id="pipeline-version-changes"></div><div class="export-row"><a id="pipeline-version-export" class="button secondary">Download selected rules</a><a id="pipeline-bundle-export" class="button secondary">Download portable pipeline</a><a id="pipeline-version-diff-export" class="button secondary">Download full comparison</a></div><div id="pipeline-restore-wrap" hidden><label class="review-check"><input type="checkbox" id="pipeline-restore-ack"> I reviewed the selected rules and destination. Restore this configuration as a new version.</label><button type="button" class="button primary" id="pipeline-restore" disabled>Restore as new version</button><p class="footnote">Existing snapshots stay available. Match files, review, validate and compare again before importing with restored rules.</p></div></div>
+      </section>
+      <section id="pipeline-transfer" class="panel separated" aria-labelledby="pipeline-transfer-heading">
+        <div class="section-head"><div><p class="eyebrow">06 / TRANSFER PIPELINES</p><h2 id="pipeline-transfer-heading">Bring saved rules to this workspace</h2></div></div>
+        <p class="muted">Download a portable pipeline from a retained version above, then open it on another Docify installation. V0.7 rule snapshots are also supported. Review the configuration and choose a destination to save a new pipeline at v1.</p>
+        <div class="relationship-controls"><label>Pipeline JSON file <input type="file" id="pipeline-file" accept=".json,application/json"></label><button type="button" class="button secondary" id="pipeline-file-preview" disabled>Preview pipeline file</button></div>
+        <p class="footnote">Portable files carry rules and header signatures. Connection credentials come from this installation’s environment. Files are limited to 2 MiB. Review checks expire after 10 minutes and are cleared on restart.</p>
+        <div id="pipeline-file-detail" hidden><p id="pipeline-file-note" class="muted"></p><div id="pipeline-file-summary"></div><details><summary>Inspect the complete normalized rules</summary><pre id="pipeline-file-rules"></pre></details><a id="pipeline-file-export" class="button secondary">Download reviewed rules</a>
+          <div class="relationship-controls"><label>New pipeline name <input type="text" id="pipeline-file-name" maxlength="100"></label><label>Local database <input type="text" id="pipeline-file-database" placeholder="Enter database"></label><label>Local collection <input type="text" id="pipeline-file-collection" placeholder="Enter collection"></label></div>
+          <label class="review-check"><input type="checkbox" id="pipeline-file-ack"> I reviewed these rules and the local destination. Save them as a new pipeline.</label><div class="demo-actions"><button type="button" class="button primary" id="pipeline-file-save" disabled>Save as new pipeline</button><button type="button" class="button secondary" id="pipeline-file-discard" disabled>Discard file review</button></div><p class="footnote">Next, match uploaded source files to the new pipeline, review, validate and compare before importing documents.</p>
+        </div>
       </section>
       <footer>Docify / A reviewable path from unfamiliar data to MongoDB.<span>Originals preserved. Decisions recorded.</span></footer>
     </main>

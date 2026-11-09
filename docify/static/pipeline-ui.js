@@ -23,6 +23,7 @@ function updatePipelineControls(){
   $("pipeline-apply").disabled=state.busy||!state.pipeline.inspection||state.pipeline.inspection.drift.some(d=>d.blocking)||!$("pipeline-ack").checked;
   $("compare-button").disabled=state.busy||!usable||!state.health?.mongodb_configured||!state.schema?.record_key;
   if(typeof updatePipelineHistoryControls==="function")updatePipelineHistoryControls();
+  if(typeof updatePipelineTransferControls==="function")updatePipelineTransferControls();
 }
 async function refreshPipelines(selected=state.pipeline.selected){
   const data=await api("/api/pipelines");state.pipeline.list=data.pipelines;
