@@ -46,3 +46,7 @@ Pipeline saves now retain immutable application snapshots, expose configuration 
 ## V0.8: portable configurations
 
 Retained configurations can be exported as versioned JSON bundles and reviewed/copied into a fresh local identity. Existing rule snapshots are accepted without claiming a transfer checksum. Header-only validation reuses the merge engine, while real input drift, row conversion and destination compatibility still require the normal review path. Copying rules neither transfers source data/history nor authorizes document writes.
+
+## V0.9: inspect complete preview categories
+
+Stored preview categories expose read-only search/filter/pagination and full matching-entry downloads. Rejection diagnostics and a synthetic large demo make batch issues inspectable beyond the initial 100-entry sample. Filters never select writes, mutate accepted documents or consume database approvals. Pagination does not change the in-memory architecture or ingestion/preflight limits; streaming, persistent review plans and broader evaluation remain future work.

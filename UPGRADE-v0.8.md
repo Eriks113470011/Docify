@@ -1,5 +1,7 @@
 # Docify V0.8: move pipeline rules between installations
 
+Historical V0.8 walkthrough. For searchable/paginated previews and current upgrade commands, see [UPGRADE-v0.9.md](UPGRADE-v0.9.md).
+
 V0.7 is merged into `main` at `07fcc4a448d47e24f13cbf1b06bd0432b792b982`. V0.8 adds portable pipeline files and a review-before-saving transfer workflow. A selected retained configuration can be downloaded on one installation and copied to another as a new pipeline at v1.
 
 Portable files carry schemas, mappings, relationships, role/header signatures and a suggested destination. Runtime MongoDB credentials, uploaded records, local pipeline identity and version history are not transferred. The receiving installation uses its own environment and requires an explicit local destination.

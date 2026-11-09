@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "docify-ingest"
-version = "0.8.0"
+version = "0.9.0"
 description = "Reviewable schema inference and data ingestion for MongoDB"
 requires-python = ">=3.11"
 dependencies = [
@@ -22,7 +22,7 @@ docify = "docify.cli:main"
 include = ["docify*"]
 
 [tool.setuptools.package-data]
-docify = ["static/*", "static/demo/*", "static/merge_demo/*", "static/pipeline_demo/*"]
+docify = ["static/*", "static/demo/*", "static/merge_demo/*", "static/pipeline_demo/*", "static/review_demo/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
