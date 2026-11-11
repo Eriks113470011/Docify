@@ -1,6 +1,6 @@
 # Docify
 
-**V0.9: search, filter and page through full record previews, with reviewed MongoDB imports.**
+**V1.0: reviewed MongoDB ingestion with reproducible offline evaluation and labeled candidate exports.**
 
 Docify profiles CSV, Excel and JSON sources, suggests schemas and mappings, and lets you review conversions before assembling MongoDB documents. Its merge workflow supports one-to-one objects, one-to-many arrays, exact-key joins, conflict review and lineage. Saved pipelines can be reused on renamed or reordered files. A read-only database comparison shows new, changed and unchanged documents before approved imports.
 
@@ -28,6 +28,20 @@ DOCIFY_COLLECTION=students
 ```
 
 Restart with `python3 -m docify.cli serve --env-file .env`. The explicit file overrides stale exported settings and a missing file is an error. Normal startup automatically reads `.env`, with existing exported environment variables taking priority. Values are loaded without dollar-sign interpolation. Connection credentials remain on the server. Keep your existing working `.env` when upgrading; `.env.example` is only a template. `compose.yaml` provides an optional local MongoDB service for Docker users.
+
+## Offline evaluation in V1.0
+
+Run a pinned, labeled corpus through the actual parsers, field matchers and conversion engine without connecting to MongoDB:
+
+```bash
+python3 -m docify.cli evaluate --manifest evaluation/smoke/manifest.json --split smoke --output evaluation-runs/smoke-001
+```
+
+Open the new run's `report.md`. The runner compares exact names, fuzzy names, aliases and the current hybrid; reports mapping/type accuracy with numerators and denominators; checks complete expected document types/values, safe rejections and duplicates; and exports labeled candidate features for later model work. Conversion uses independently labeled oracle mappings, so its score is separate from mapping quality. Input/code hashes, dependency versions, stage timing and fresh-worker process peak RSS make runs traceable. Prior output directories are never overwritten.
+
+The bundled three-domain corpus has 18 fields and 16 rows and is entirely synthetic. Use it to check the evaluator. Real-data accuracy, representative performance, live MongoDB behavior and model training require separate work. Source-family groups and identical source bytes cannot cross `smoke`, `train`, `development` and `test` splits. Candidate exports omit raw values but retain potentially sensitive field names/labels; keep real corpora/reports local. The existing interface, review gates, database adapters and persistence formats are preserved.
+
+See [UPGRADE-v1.0.md](UPGRADE-v1.0.md) for installation, labels, metrics, limits and dataset preparation, and [RESEARCH.md](RESEARCH.md) for real-data/database testing and the subsequent model sequence. The earlier `scripts/evaluate.py` remains a tiny legacy regression aid.
 
 ## Searchable record previews in V0.9
 
@@ -181,9 +195,9 @@ The flat student demo expects **5 accepted documents, 5 rejected records and 2 e
 
 This is a local development tool with no accounts. It binds to `127.0.0.1`, checks host headers and blocks cross-origin writes. Do not expose it publicly. Limits: 10 files, 10 MiB/file, 25 MiB/session, 25,000 source records, 500 fields, five concurrent upload sessions, 100 saved pipelines, 100 retained snapshots per pipeline (2 MiB each) and a 64 MiB projected database-read budget per comparison. It is not an end-to-end streaming system or a background-job service.
 
-## Verification and V0.9 walkthrough
+## Verification and V1.0 walkthrough
 
-See `UPGRADE-v0.9.md` for installation and the searchable-preview walkthrough. `UPGRADE-v0.8.md` covers portable pipelines. `UPGRADE-v0.7.md` covers version restoration. `UPGRADE-v0.6.md` covers duplicate-email checks. `UPGRADE-v0.5.md` covers schema checks. `UPGRADE-v0.4.md` describes the earlier partial-failure behavior. See `VERIFICATION.md` for actual test results and limits.
+See `UPGRADE-v1.0.md` for installation and the evaluation walkthrough. `UPGRADE-v0.9.md` covers searchable previews. `UPGRADE-v0.8.md` covers portable pipelines. `UPGRADE-v0.7.md` covers version restoration. `UPGRADE-v0.6.md` covers duplicate-email checks. `UPGRADE-v0.5.md` covers schema checks. `UPGRADE-v0.4.md` describes the earlier partial-failure behavior. See `VERIFICATION.md` for actual test results and limits.
 
 ```bash
 python3 -m pytest -q
@@ -210,7 +224,7 @@ DOCIFY_TEST_MONGODB_URI='mongodb://127.0.0.1:27017' python3 -m pytest tests/test
 
 The native V0.5/V0.6 tests require MongoDB 6.0+ and cover scalar unique-index conflicts, compound sparse/null keys, proposed-index builds, competing writers, the read-only schema checker, unchanged documents, complete update images, literal values, changed rules and corrected-source imports. The history integration test deliberately uses a combined validator with explicit unchecked acknowledgement to exercise late rejection reporting. Ordinary tests use contract doubles and do not prove Atlas connectivity, permissions or server behavior. The small matching benchmark in `scripts/evaluate.py` is a synthetic regression aid, not a held-out accuracy result or representative throughput benchmark.
 
-The existing CLI analyze/review/preview workflow remains available and does not write to MongoDB. `DEVELOPMENT.md` describes the research evaluation still needed.
+The existing CLI analyze/review/preview workflow remains available and does not write to MongoDB. `DEVELOPMENT.md` and `RESEARCH.md` describe the real-data evidence and model work still needed.
 
 ## Primary references
 

@@ -1,0 +1,82 @@
+{
+  "fields": [
+    {
+      "source": "event",
+      "target": "event_id",
+      "inferred_type": "string"
+    },
+    {
+      "source": "device.id",
+      "target": "device_id",
+      "inferred_type": "string"
+    },
+    {
+      "source": "reading",
+      "target": "reading",
+      "inferred_type": "number"
+    },
+    {
+      "source": "enabled",
+      "target": "active",
+      "inferred_type": "boolean"
+    },
+    {
+      "source": "observed",
+      "target": "observed_at",
+      "inferred_type": "date"
+    },
+    {
+      "source": "debug",
+      "target": null,
+      "inferred_type": "string"
+    }
+  ],
+  "rows": [
+    {
+      "row": 1,
+      "outcome": "accepted",
+      "document": {
+        "event_id": "EV-1",
+        "device_id": "0007",
+        "reading": 12.5,
+        "active": true,
+        "observed_at": {
+          "$date": "2026-10-01T08:00:00.000Z"
+        }
+      }
+    },
+    {
+      "row": 2,
+      "outcome": "rejected",
+      "errors": [
+        {
+          "field": "reading",
+          "code": "conversion"
+        }
+      ]
+    },
+    {
+      "row": 3,
+      "outcome": "accepted",
+      "document": {
+        "event_id": "EV-3",
+        "device_id": "0008",
+        "reading": 13.0,
+        "active": false,
+        "observed_at": {
+          "$date": "2026-10-01T10:00:00.000Z"
+        }
+      }
+    },
+    {
+      "row": 4,
+      "outcome": "rejected",
+      "errors": [
+        {
+          "field": "active",
+          "code": "conversion"
+        }
+      ]
+    }
+  ]
+}

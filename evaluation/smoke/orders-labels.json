@@ -1,0 +1,99 @@
+{
+  "fields": [
+    {
+      "source": "Order No",
+      "target": "order_id",
+      "inferred_type": "string"
+    },
+    {
+      "source": "qty",
+      "target": "quantity",
+      "inferred_type": "integer"
+    },
+    {
+      "source": "totl",
+      "target": "total",
+      "inferred_type": "number"
+    },
+    {
+      "source": "placed",
+      "target": "placed_at",
+      "inferred_type": "string"
+    },
+    {
+      "source": "internal_note",
+      "target": null,
+      "inferred_type": "string"
+    }
+  ],
+  "rows": [
+    {
+      "row": 1,
+      "outcome": "accepted",
+      "document": {
+        "order_id": "00001",
+        "quantity": 2,
+        "total": 12.5,
+        "placed_at": {
+          "$date": "2026-10-11T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "row": 2,
+      "outcome": "accepted",
+      "document": {
+        "order_id": "00002",
+        "quantity": 1,
+        "total": 3.0,
+        "placed_at": {
+          "$date": "2026-10-12T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "row": 3,
+      "outcome": "rejected",
+      "errors": [
+        {
+          "field": "quantity",
+          "code": "conversion"
+        }
+      ]
+    },
+    {
+      "row": 4,
+      "outcome": "rejected",
+      "errors": [
+        {
+          "field": "quantity",
+          "code": "required"
+        }
+      ]
+    },
+    {
+      "row": 5,
+      "outcome": "duplicate"
+    },
+    {
+      "row": 6,
+      "outcome": "rejected",
+      "errors": [
+        {
+          "field": "order_id",
+          "code": "duplicate_conflict"
+        }
+      ]
+    },
+    {
+      "row": 7,
+      "outcome": "rejected",
+      "errors": [
+        {
+          "field": "total",
+          "code": "conversion"
+        }
+      ]
+    }
+  ]
+}

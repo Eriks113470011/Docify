@@ -1,45 +1,45 @@
-# Verification for Docify 0.9.0
+# Verification for Docify 1.0.0
 
-Based on merged V0.8 commit `0c6b791f4b14143a43b1ef6b51405f2d9900c78a` in `Eriks113470011/Docify`. All 93 relevant baseline files were verified against the merged GitHub tree's Git blob hashes before implementation. Existing tracked Finder/state files were preserved.
+Based on merged V0.9 main commit `64be81255d2bbbf85c8b4900a3a52b0cc2524f4b` in `Eriks113470011/Docify`. All 99 relevant local baseline files matched the merged GitHub tree's Git blob hashes before implementation. Existing tracked Finder/state files were preserved.
 
 | Check | Result |
 | --- | --- |
-| Python suite | 279 passed |
+| Python suite | 316 passed |
 | Opt-in live MongoDB tests | 8 skipped; no dedicated test URI supplied |
 | JavaScript syntax | All nine application scripts passed `node --check` |
-| Frontend DOM-contract check against local APIs | Passed; no MongoDB deployment writes |
-| Large preview demo | 150 accepted, 4 rejected, 1 duplicate across two synthetic CSV files |
-| Filter/import-scope acceptance | One visible match still compares/imports the full 150 accepted documents through contract doubles |
-| Wheel build | Passed; version 0.9.0 |
-| Wheel application modules/assets | All 48 matched tested source byte-for-byte, including demo files |
+| Frontend DOM-contract harness against running local APIs | Passed; no MongoDB deployment writes |
+| New synthetic evaluation smoke corpus | Three domains/formats, 18 labeled fields, 16 labeled rows |
+| Smoke conversion results | 16/16 expected outcomes/documents; zero silent conversion errors |
+| Candidate feature export | 92 labeled source/target pairs, including explicit unmapped fields |
+| Repeated run content | Field, row and candidate JSONL outputs byte-identical; timing/RSS intentionally variable |
+| Default hybrid behavior | Student-demo suggestions exactly equal to captured V0.9 suggestions |
+| Wheel build | Passed; metadata version 1.0.0 |
+| Wheel application modules/assets | All 49 match tested source byte-for-byte |
+| Wheel-only CLI evaluation | Passed from extracted wheel outside source tree; invalid MongoDB URI unused |
 | Git whitespace check | Passed |
 
-## Browser queries
+## Offline evaluator acceptance
 
-Unit tests traverse all 137 entries in stable pages beyond the initial 100, clamp out-of-range offsets and verify that full matching-entry downloads are independent of page size. Literal search covers case folding, Unicode, leading-zero keys, dates, booleans, nested and original values, source labels and strings beyond a short display-sized prefix. Regex-looking input is treated literally.
+The actual source parsers, profile inference, four matching methods and conversion engine run against independently handwritten synthetic expected labels. Cases include retained leading-zero keys, fractional integer/precision-loss rejection, explicit ambiguous-date interpretation, required values, duplicate/conflicting keys, flattened nested inputs, booleans and typed-array conversion. Separate tests exercise CSV, TSV, JSON, JSONL and XLSX through the evaluator.
 
-Source facets use each entry's primary source rather than every related-source reference in its provenance. Field/code facets count an entry once per field/code and describe the whole category. Combining an error field and code requires one error containing both; different errors cannot accidentally satisfy the pair. Empty categories and invalid query/page limits are explicit. Deep equality checks confirm queries/downloads leave stored previews unchanged.
+All source fields and parsed rows must have unique, complete labels. Invalid target bindings, missing/duplicate labels, malformed versions, duplicate/nonfinite/deep JSON, path/symlink escapes, oversized artifacts and changed hashes are rejected. Source groups or identical bytes crossing splits are rejected. Separate train/development/test runs export only the selected cases. Input changes during a run invalidate publication; earlier output directories remain unchanged. Invalid-label CLI runs exit 2 without publishing; deliberate wrong document/outcome labels exit 1 with mismatch reports. Timeout cleanup is checked.
 
-## API acceptance and import scope
+Metric tests verify wrong high-confidence suggestions, type errors, correction counts and explicit null results for empty denominators. Complete document comparisons distinguish boolean/integer/number types, leading-zero strings, extra/missing fields, ordered arrays and date values. Wrong accepted documents and unsafe acceptances are counted separately. Reports contain mismatch paths and diagnostic codes rather than raw business values. The smoke cases' private-note strings do not appear in evaluator outputs. Candidate exports cover every target, retain source group/split/hash, and have one positive per mapped source or all negatives for an explicit skip.
 
-The packaged large preview demo is analyzed through the real API and validated with the preset schema. Its accepted initial POST sample has 100 entries while the stored preview has 150. Paging and searching find entries after the first 100, and a filtered attachment includes all matches. Full original exports still contain the complete accepted batch.
+Each case runs in a fresh Python worker. Reports include input and implementation hashes, dependency/runtime versions, stage timing and lifetime process peak RSS. RSS includes the interpreter, imports, labels and evaluation state; the pipeline throughput metric covers parsing/profiling/four methods/oracle conversion. These definitions do not imply representative production performance. Repeated outputs preserve deterministic decisions and examples; timings and memory depend on the environment.
 
-API checks cover primary-source filters, score-required rejections, exact duplicates, merge unmatched entries and assembled merge rejections with partial documents/original values. Browsing is tested with MongoDB client construction forbidden. Stale preview IDs fail after revalidation or session deletion, while the new ID remains usable.
+## Existing application and packaging
 
-After a comparison, filtering the browser to one record preserves the saved review and accepted documents. The actual reviewed-import endpoint still attempts/inserts all 150 accepted records through the existing MongoDB contract double. A separate test installs a blocking destination rule in that double: hiding records with a filter cannot bypass the full 150-record schema block, even with an unchecked flag. No new subset-write behavior is introduced.
+The default hybrid's student-demo output was captured before refactoring and compared exactly afterwards. Existing Python tests and the DOM-contract harness retain preview search/pages after 100, filtered exports, full-batch import scope, stale-response guards, safe text rendering, schema/unique gates, history and pipeline version/restore/transfer behavior. Only interface version labels changed; a rendered-browser/visual walkthrough was not performed.
 
-## Interface, demo and packaging
+The 1.0.0 wheel contains all 49 tested application modules/assets, including the new evaluator. A separate process imports only the extracted wheel, executes the full three-case evaluation with an invalid MongoDB URI present, and produces 16/16 conversion matches and 92 candidate examples. The corpus/templates and research/upgrade documents are repository files; an installed wheel accepts an explicitly supplied local corpus manifest.
 
-The DOM-contract harness loads all nine real scripts against a running local FastAPI API. It searches/filter-downloads a merge preview, holds an older response while selecting another category, releases the older response and verifies that it cannot overwrite the newer view. It exercises the bundled large demo, 25-item pages, records after 100, rejection field/code filters, duplicates, validator mode and full-batch import labels. Existing schema/unique approval gates, pipeline version/transfer flows, history and safe text rendering remain covered.
+## Limits and work not performed
 
-The 0.9.0 wheel includes the new query module, browser script and three large-demo CSV/schema assets. All 48 application files/assets match tested source; package metadata reports version 0.9.0. The README, local API reference and `UPGRADE-v0.9.md` describe query semantics, diagnostic counts and the read-only filter scope.
+No real external dataset was collected or labeled, no model was trained, and no research accuracy claim is made. The synthetic smoke corpus deliberately contains aliases and cannot establish generalization. Offline conversion uses labeled oracle mappings and evaluates individual source files, not automatic end-to-end mapping, multi-file join quality, destination compatibility or database throughput. `RESEARCH.md` defines the next real-data/database/model sequence.
 
-## Limits and unperformed checks
+All eight native MongoDB tests were skipped. No user Atlas deployment was written. Contract doubles and an unused invalid URI do not prove native server semantics, connectivity or permissions. MongoDB adapters, preflight behavior and persisted-state formats are unchanged.
 
-A rendered-browser/visual walkthrough was not performed. The DOM harness does not prove layout or every browser event. The upgrade guide supplies a manual walkthrough.
+Existing parser limits apply; evaluation additionally bounds manifest/case/label sizes, candidate pairs and aggregate rows/fields. Sources and derived variants still need correct curator-supplied groups; the runner cannot detect semantic leakage between differently encoded sources. Sampling seeds are recorded, not applied. Hashes detect changes but do not authenticate ground truth. Evaluation and ingestion remain in memory; neither is a streaming or resumable job system. Final output filesystem errors can leave an incomplete newly created directory, while existing run directories are never overwritten.
 
-All eight retained live MongoDB tests were skipped without a dedicated test URI. No user Atlas deployment was written. MongoDB contract tests do not establish actual server semantics, connectivity or permissions. This update adds stored-preview browsing rather than changing MongoDB adapters or preflight semantics.
-
-Parsed/validated data remains in memory with the existing upload/session/record limits. Queries scan stored categories; pagination is not streaming ingestion or a throughput guarantee. The default preview POST remains a first-100 sample for compatibility. Conflict-resolution, database-report and import-history sampling keep their existing full-download paths. Filters affect the view only; database comparison and import remain full-preview operations. Legacy flat API imports without comparison retain their prior behavior.
-
-One upstream Starlette/HTTPX deprecation warning remains. Existing synthetic matching benchmarks are unchanged and are regression aids rather than held-out accuracy or representative throughput evidence.
+Two upstream deprecation warnings remain: AnyIO/pytest CallSpec2 and Starlette/HTTPX. The retained legacy `scripts/evaluate.py` also runs; it remains a tiny synthetic regression aid.

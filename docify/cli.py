@@ -25,6 +25,11 @@ def main():
     preview.add_argument("files", nargs="+")
     preview.add_argument("--plan", type=Path, required=True)
     preview.add_argument("--output", type=Path, required=True)
+    evaluate = commands.add_parser("evaluate", help="Run a pinned labeled corpus offline; never writes to MongoDB")
+    evaluate.add_argument("--manifest", type=Path, required=True)
+    evaluate.add_argument("--split", choices=("smoke", "train", "development", "test"), required=True)
+    evaluate.add_argument("--output", type=Path, required=True, help="New results directory; never overwrites an earlier run")
+    evaluate.add_argument("--case-timeout", type=int, choices=range(1, 601), default=120, metavar="1..600")
     args = parser.parse_args()
     if args.command == "serve":
         if args.env_file is not None:
@@ -36,6 +41,18 @@ def main():
         uvicorn.run("docify.api:app", host="127.0.0.1", port=args.port)
         return
     try:
+        if args.command == "evaluate":
+            from .evaluation import run_evaluation
+            from subprocess import TimeoutExpired
+            try:
+                report = run_evaluation(args.manifest, split=args.split, output=args.output, timeout=args.case_timeout)
+            except TimeoutExpired:
+                parser.exit(2, "Docify: evaluation case exceeded its timeout; no results published\n")
+            print(dumps({"output": str(args.output), "split": args.split, "cases": len(report["cases"]),
+                         "mapping": report["mapping"], "conversion": report["conversion"]}, indent=2))
+            if report["conversion"]["row_mismatches"]:
+                parser.exit(1, "Docify: conversion differs from labeled ground truth; inspect row-results.jsonl\n")
+            return
         datasets = [parse_file(Path(file).name, Path(file).read_bytes(), f"source_{i}") for i, file in enumerate(args.files, 1)]
         args.output.mkdir(parents=True, exist_ok=True)
         if args.command == "analyze":

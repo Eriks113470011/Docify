@@ -1,0 +1,67 @@
+{
+  "format": "docify.evaluation",
+  "format_version": 1,
+  "name": "Docify three-domain smoke corpus",
+  "cases": [
+    {
+      "id": "orders",
+      "source_group": "synthetic-orders-v1",
+      "domain": "retail",
+      "split": "smoke",
+      "data_kind": "synthetic",
+      "provenance": "Handwritten synthetic regression fixture and independent expected labels; no real people or research accuracy claim.",
+      "source": {
+        "path": "orders.csv",
+        "sha256": "b45d92ae143c0f042566c4535ec3aa0d51cc222af7007a5c7b8cb73506266f26"
+      },
+      "schema_file": {
+        "path": "orders-schema.json",
+        "sha256": "746476458abee33472fea57a23ca2c24848a5665cc4dbaddf7ef4509ba91fee7"
+      },
+      "labels": {
+        "path": "orders-labels.json",
+        "sha256": "e5f817f8552e28519b157fba18785fc82316458a36c44267568d6a900ef76941"
+      }
+    },
+    {
+      "id": "devices",
+      "source_group": "synthetic-devices-v1",
+      "domain": "telemetry",
+      "split": "smoke",
+      "data_kind": "synthetic",
+      "provenance": "Handwritten synthetic regression fixture and independent expected labels; no real people or research accuracy claim.",
+      "source": {
+        "path": "devices.jsonl",
+        "sha256": "f2c54cb8446c3a2baa63edef692eca0aef01eb10587629e8529837e52e172d55"
+      },
+      "schema_file": {
+        "path": "devices-schema.json",
+        "sha256": "388bf05117028d46804812cda82d849d9bde1f766621627a915d1515df6ceee6"
+      },
+      "labels": {
+        "path": "devices-labels.json",
+        "sha256": "091ebcccfe1d2e7d4cab404f92541c80e673d81eedbcb973e06b99bc94d07e7f"
+      }
+    },
+    {
+      "id": "staff",
+      "source_group": "synthetic-staff-v1",
+      "domain": "workforce",
+      "split": "smoke",
+      "data_kind": "synthetic",
+      "provenance": "Handwritten synthetic regression fixture and independent expected labels; no real people or research accuracy claim.",
+      "source": {
+        "path": "staff.json",
+        "sha256": "d821b7905923804835864f3cd3562d431e5d8c2f0b89c91962485a641059e1a2"
+      },
+      "schema_file": {
+        "path": "staff-schema.json",
+        "sha256": "f4c921de1c99da8697345036c3e500cb3ad5dec758607209d9d1c47069ee1e25"
+      },
+      "labels": {
+        "path": "staff-labels.json",
+        "sha256": "7ae286873fe2531ad083547cdbac7eeb77fb49bbcf1366774e97db78a904462e"
+      }
+    }
+  ]
+}

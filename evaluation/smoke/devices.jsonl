@@ -1,0 +1,4 @@
+{"event": "EV-1", "device": {"id": "0007"}, "reading": 12.5, "enabled": "yes", "observed": "2026-10-01T08:00:00Z", "debug": "private-device-note"}
+{"event": "EV-2", "device": {"id": "0007"}, "reading": "bad", "enabled": "yes", "observed": "2026-10-01T09:00:00Z", "debug": "discard"}
+{"event": "EV-3", "device": {"id": "0008"}, "reading": 13.0, "enabled": "no", "observed": "2026-10-01T10:00:00Z", "debug": "discard"}
+{"event": "EV-4", "device": {"id": "0008"}, "reading": 14.0, "enabled": "maybe", "observed": "2026-10-01T11:00:00Z", "debug": "discard"}

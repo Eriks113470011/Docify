@@ -9,3 +9,4 @@ docify_state/
 .DS_Store
 build/
 dist/
+evaluation-runs/

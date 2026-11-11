@@ -50,3 +50,7 @@ Retained configurations can be exported as versioned JSON bundles and reviewed/c
 ## V0.9: inspect complete preview categories
 
 Stored preview categories expose read-only search/filter/pagination and full matching-entry downloads. Rejection diagnostics and a synthetic large demo make batch issues inspectable beyond the initial 100-entry sample. Filters never select writes, mutate accepted documents or consume database approvals. Pagination does not change the in-memory architecture or ingestion/preflight limits; streaming, persistent review plans and broader evaluation remain future work.
+
+## V1.0: measure the deterministic baseline
+
+The offline evaluation command now supports hashed corpus manifests, source-family split checks, complete field/row labels, four comparable mapping methods, type metrics, oracle-mapped conversion checks, labeled candidate exports and fresh-worker timing/RSS. Synthetic multi-domain fixtures verify the tool; no real-data accuracy or trained model is claimed. See `UPGRADE-v1.0.md` for the protocol and `RESEARCH.md` for the sequence: independently labeled real sources, dedicated development MongoDB verification, then model experiments with separate train/development/final-test source families. Multi-file assembly evaluation, learned-model training, streaming and persistent review plans remain future work.

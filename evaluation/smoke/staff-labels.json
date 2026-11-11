@@ -1,0 +1,102 @@
+{
+  "fields": [
+    {
+      "source": "employee",
+      "target": "employee_id",
+      "inferred_type": "string"
+    },
+    {
+      "source": "fullName",
+      "target": "full_name",
+      "inferred_type": "string"
+    },
+    {
+      "source": "pay_rate",
+      "target": "hourly_rate",
+      "inferred_type": "number"
+    },
+    {
+      "source": "employed",
+      "target": "active",
+      "inferred_type": "boolean"
+    },
+    {
+      "source": "start",
+      "target": "start_date",
+      "inferred_type": "date"
+    },
+    {
+      "source": "departments",
+      "target": "department_ids",
+      "inferred_type": "array"
+    },
+    {
+      "source": "private.memo",
+      "target": null,
+      "inferred_type": "string"
+    }
+  ],
+  "rows": [
+    {
+      "row": 1,
+      "outcome": "accepted",
+      "document": {
+        "employee_id": "0001",
+        "full_name": "Mina",
+        "hourly_rate": 25.0,
+        "active": true,
+        "start_date": {
+          "$date": "2026-10-01T00:00:00.000Z"
+        },
+        "department_ids": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "row": 2,
+      "outcome": "rejected",
+      "errors": [
+        {
+          "field": "hourly_rate",
+          "code": "conversion"
+        }
+      ]
+    },
+    {
+      "row": 3,
+      "outcome": "rejected",
+      "errors": [
+        {
+          "field": "full_name",
+          "code": "required"
+        }
+      ]
+    },
+    {
+      "row": 4,
+      "outcome": "rejected",
+      "errors": [
+        {
+          "field": "department_ids",
+          "code": "conversion"
+        }
+      ]
+    },
+    {
+      "row": 5,
+      "outcome": "accepted",
+      "document": {
+        "employee_id": "0005",
+        "full_name": "Noor",
+        "hourly_rate": 27.5,
+        "active": false,
+        "start_date": {
+          "$date": "2026-10-05T00:00:00.000Z"
+        },
+        "department_ids": []
+      }
+    }
+  ]
+}
