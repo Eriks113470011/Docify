@@ -8,6 +8,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Path as ApiPath, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
@@ -32,6 +33,7 @@ from .parsers import MAX_BYTES, ParseError, parse_file
 from . import history
 from .preflight import attach_preflight
 from .unique_check import attach_unique_check
+from .preview_browser import browse_preview
 
 load_configuration()
 
@@ -204,6 +206,13 @@ def pipeline_demo():
     # Deliberately different names and order from the v0.2 merge demo.
     names = ["course_enrollments_october.xlsx", "students_october.csv", "home_addresses_october.json"]
     return analyze([(name, (root / name).read_bytes()) for name in names])
+
+
+@app.post("/api/preview-browser-demo")
+def preview_browser_demo():
+    root = STATIC / "review_demo"
+    schema = TargetSchema.model_validate_json((root / "schema.json").read_text())
+    return analyze([(name, (root / name).read_bytes()) for name in ("students.csv", "other.csv")], schema)
 
 
 @app.get("/api/pipelines")
@@ -479,6 +488,24 @@ def preview_for(session_id, preview_id):
     if result is None:
         raise HTTPException(404, "Preview is stale or missing; validate again")
     return result
+
+
+@app.get("/api/sessions/{session_id}/previews/{preview_id}/records")
+def preview_records(session_id: str, preview_id: str, kind: Literal["accepted", "rejected", "duplicates", "unmatched"] = "accepted",
+                    q: str = Query("", max_length=100), source_id: str = Query("", max_length=64),
+                    error_field: str = Query("", max_length=256), error_code: str = Query("", max_length=64),
+                    offset: int = Query(0, ge=0, le=100_000), limit: int = Query(25, ge=1, le=100), download: bool = False):
+    result = preview_for(session_id, preview_id)
+    try:
+        data = browse_preview(result, kind=kind, query=q, source_id=source_id, error_field=error_field, error_code=error_code,
+                              offset=offset, limit=limit, download=download)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    data["preview_id"] = preview_id
+    if download:
+        return Response(dumps(data, indent=2), media_type="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="docify-{kind}-filtered-{preview_id}.json"'})
+    return json.loads(dumps(data))
 
 
 @app.get("/api/sessions/{session_id}/export/{preview_id}/{kind}")

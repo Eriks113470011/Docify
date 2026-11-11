@@ -1,49 +1,45 @@
-# Verification for Docify 0.8.0
+# Verification for Docify 0.9.0
 
-Based on merged V0.7 commit `07fcc4a448d47e24f13cbf1b06bd0432b792b982` in `Eriks113470011/Docify`. All 88 relevant baseline files were verified against the merged GitHub tree's Git blob hashes before implementation. Existing tracked Finder/state files were left unchanged.
+Based on merged V0.8 commit `0c6b791f4b14143a43b1ef6b51405f2d9900c78a` in `Eriks113470011/Docify`. All 93 relevant baseline files were verified against the merged GitHub tree's Git blob hashes before implementation. Existing tracked Finder/state files were preserved.
 
 | Check | Result |
 | --- | --- |
-| Python suite | 253 passed |
+| Python suite | 279 passed |
 | Opt-in live MongoDB tests | 8 skipped; no dedicated test URI supplied |
-| JavaScript syntax | All eight application scripts passed `node --check` |
+| JavaScript syntax | All nine application scripts passed `node --check` |
 | Frontend DOM-contract check against local APIs | Passed; no MongoDB deployment writes |
-| Transfer into empty workspace | Passed through multipart/API with MongoDB client construction forbidden |
-| Pipeline storage | Real SQLite; original history preserved, new copies at v1, failed-save rollback/retry |
-| Wheel build | Passed; version 0.8.0 |
-| Wheel application modules/assets | All 43 matched tested source byte-for-byte |
+| Large preview demo | 150 accepted, 4 rejected, 1 duplicate across two synthetic CSV files |
+| Filter/import-scope acceptance | One visible match still compares/imports the full 150 accepted documents through contract doubles |
+| Wheel build | Passed; version 0.9.0 |
+| Wheel application modules/assets | All 48 matched tested source byte-for-byte, including demo files |
 | Git whitespace check | Passed |
 
-## Transfer contract and validation
+## Browser queries
 
-Portable bundles round-trip schemas, mappings, relationships and role/header signatures while omitting local pipeline IDs/timestamps/history and runtime connection credentials. The reader accepts current bundles and retained V0.7 rule snapshots, explicitly labeling snapshots without transfer checksums. Saving always creates a new identity at v1 and preserves the source definition/history.
+Unit tests traverse all 137 entries in stable pages beyond the initial 100, clamp out-of-range offsets and verify that full matching-entry downloads are independent of page size. Literal search covers case folding, Unicode, leading-zero keys, dates, booleans, nested and original values, source labels and strings beyond a short display-sized prefix. Regex-looking input is treated literally.
 
-Structural validation reuses the existing merge engine with header-only, zero-row dataset objects. Tests reject inconsistent roles, duplicate headers, wrong mapping ownership, missing mapped headers/foreign keys, relationship destinations that overwrite main fields and unsupported source formats. Arbitrary file hints are metadata only; a test forbids file opening during preparation. Earlier approvals, ignored-upload references and record-specific conflict choices are reset, and role IDs are consistently canonicalized.
+Source facets use each entry's primary source rather than every related-source reference in its provenance. Field/code facets count an entry once per field/code and describe the whole category. Combining an error field and code requires one error containing both; different errors cannot accidentally satisfy the pair. Empty categories and invalid query/page limits are explicit. Deep equality checks confirm queries/downloads leave stored previews unchanged.
 
-Strict file tests cover empty/invalid UTF-8/JSON, duplicate property names, non-finite/overflowed numbers, deep nesting, excessive file size, unexpected fields, unsupported format versions and checksum mismatches. Error responses do not echo raw file contents or injected private host/password strings. The checksum checks accidental configuration changes, not the file author's identity. A boundary test verifies the compact portable export fits the same byte limit enforced by its reader.
+## API acceptance and import scope
 
-Pending reviews are bounded, expire after ten minutes and can be discarded. The oldest review is evicted when the cache is full. Matching fingerprints and explicit confirmation are required. Independent concurrent confirmation attempts produce one copy, with the others rejected as consumed; replay does not create additional copies. A failed save leaves the review retryable and rolls back the new snapshot.
+The packaged large preview demo is analyzed through the real API and validated with the preset schema. Its accepted initial POST sample has 100 entries while the stored preview has 150. Paging and searching find entries after the first 100, and a filtered attachment includes all matches. Full original exports still contain the complete accepted batch.
 
-## API acceptance
+API checks cover primary-source filters, score-required rejections, exact duplicates, merge unmatched entries and assembled merge rejections with partial documents/original values. Browsing is tested with MongoDB client construction forbidden. Stale preview IDs fail after revalidation or session deletion, while the new ID remains usable.
 
-An exported bundle is moved into a fresh state directory with upload sessions cleared, MONGODB_URI removed and MongoDB client construction forbidden. Preview creates no pipeline database. Unconfirmed saving is rejected. Explicit local name/destination confirmation creates a new pipeline at v1, and switching back to the source directory shows its original definition unchanged.
+After a comparison, filtering the browser to one record preserves the saved review and accepted documents. The actual reviewed-import endpoint still attempts/inserts all 150 accepted records through the existing MongoDB contract double. A separate test installs a blocking destination rule in that double: hiding records with a filter cannot bypass the full 150-record schema block, even with an unchecked flag. No new subset-write behavior is introduced.
 
-Other API tests import a V0.7 v2 snapshot as a separate v1, preserve source history, validate explicit destination/request fields, reject attempts to pass an existing pipeline ID, enforce review expiry/discard/fingerprints, and verify safe storage-failure rollback/retry. Configuration copying does not invalidate unrelated active database comparisons.
+## Interface, demo and packaging
 
-A copied pipeline is matched/applied to the next-batch uploads through the existing endpoints. Direct document import without comparison is blocked. Normal validation/comparison and approvals then import through the MongoDB contract double, and import history references the copied pipeline's new identity at v1 with a retained rules export.
+The DOM-contract harness loads all nine real scripts against a running local FastAPI API. It searches/filter-downloads a merge preview, holds an older response while selecting another category, releases the older response and verifies that it cannot overwrite the newer view. It exercises the bundled large demo, 25-item pages, records after 100, rejection field/code filters, duplicates, validator mode and full-batch import labels. Existing schema/unique approval gates, pipeline version/transfer flows, history and safe text rendering remain covered.
 
-## Interface and package
-
-The DOM-contract harness loads all eight real frontend scripts and calls a running local FastAPI server. It retains the previous schema/unique gates, pipeline version restore, history, safe text rendering and flat-mode tests. New checks download a portable file, upload/preview it, require initially empty local destination inputs and an acknowledgment, create a separate v1, reuse its roles on the next batch, and clear a stale transfer review after a 409 response. No real MongoDB documents are written.
-
-The 0.8.0 wheel includes the transfer module and UI asset. All 43 packaged application files/assets match the tested source, and metadata reports version 0.8.0. The local API reference, README and upgrade guide describe the implemented transfer workflow, format, byte/review limits and manual acceptance steps.
+The 0.9.0 wheel includes the new query module, browser script and three large-demo CSV/schema assets. All 48 application files/assets match tested source; package metadata reports version 0.9.0. The README, local API reference and `UPGRADE-v0.9.md` describe query semantics, diagnostic counts and the read-only filter scope.
 
 ## Limits and unperformed checks
 
-A rendered-browser/visual walkthrough was not performed. The DOM harness does not prove layout or every browser event. Use `UPGRADE-v0.8.md` for the manual walkthrough.
+A rendered-browser/visual walkthrough was not performed. The DOM harness does not prove layout or every browser event. The upgrade guide supplies a manual walkthrough.
 
-All eight retained live MongoDB tests were skipped because no dedicated test URI was configured. No user Atlas deployment was written. The ordinary MongoDB checks use contract doubles and do not prove actual server semantics, connectivity or permissions. This update changes configuration transfer rather than MongoDB preflight/write semantics.
+All eight retained live MongoDB tests were skipped without a dedicated test URI. No user Atlas deployment was written. MongoDB contract tests do not establish actual server semantics, connectivity or permissions. This update adds stored-preview browsing rather than changing MongoDB adapters or preflight semantics.
 
-File previews remain in memory and disappear on restart; portable files contain one selected configuration, not full history or business data. Actual input drift, row validity, destination validators/indexes, write permissions and concurrent database changes still require the normal review/import path. Imported bundles do not authenticate an author, grant write approval or configure runtime connection credentials. Existing snapshot limits and local-server coordination constraints remain. Legacy flat API imports without comparison retain their previous behavior.
+Parsed/validated data remains in memory with the existing upload/session/record limits. Queries scan stored categories; pagination is not streaming ingestion or a throughput guarantee. The default preview POST remains a first-100 sample for compatibility. Conflict-resolution, database-report and import-history sampling keep their existing full-download paths. Filters affect the view only; database comparison and import remain full-preview operations. Legacy flat API imports without comparison retain their prior behavior.
 
-One upstream Starlette/HTTPX deprecation warning remains. Existing matching benchmarks are unchanged and remain synthetic regression aids rather than held-out accuracy or representative throughput evidence.
+One upstream Starlette/HTTPX deprecation warning remains. Existing synthetic matching benchmarks are unchanged and are regression aids rather than held-out accuracy or representative throughput evidence.

@@ -1,0 +1,22 @@
+{
+  "record_key": "student_id",
+  "fields": [
+    {
+      "name": "student_id",
+      "type": "string",
+      "required": true,
+      "nullable": false
+    },
+    {
+      "name": "name",
+      "type": "string"
+    },
+    {
+      "name": "score",
+      "type": "integer",
+      "required": true,
+      "nullable": false,
+      "minimum": 0
+    }
+  ]
+}

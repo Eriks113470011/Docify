@@ -1,6 +1,6 @@
 # Docify
 
-**V0.8: move saved pipeline rules between installations, with retained versions and reviewed imports.**
+**V0.9: search, filter and page through full record previews, with reviewed MongoDB imports.**
 
 Docify profiles CSV, Excel and JSON sources, suggests schemas and mappings, and lets you review conversions before assembling MongoDB documents. Its merge workflow supports one-to-one objects, one-to-many arrays, exact-key joins, conflict review and lineage. Saved pipelines can be reused on renamed or reordered files. A read-only database comparison shows new, changed and unchanged documents before approved imports.
 
@@ -28,6 +28,16 @@ DOCIFY_COLLECTION=students
 ```
 
 Restart with `python3 -m docify.cli serve --env-file .env`. The explicit file overrides stale exported settings and a missing file is an error. Normal startup automatically reads `.env`, with existing exported environment variables taking priority. Values are loaded without dollar-sign interpolation. Connection credentials remain on the server. Keep your existing working `.env` when upgrading; `.env.example` is only a template. `compose.yaml` provides an optional local MongoDB service for Docker users.
+
+## Searchable record previews in V0.9
+
+Accepted, Rejected, Exact duplicates and Unmatched tabs now browse the complete stored category with 25/50/100-item pages, literal text search and primary-source filters. Rejected entries add field/code diagnostics, with both filters matching the same issue. Facet counts describe the whole category and count entries once per field/code. Download every matching entry, including original values/provenance, independently of the visible page.
+
+**These are view filters. Comparison and import still use the entire validated accepted batch.** The browser and write acknowledgment explicitly display that full count. Browsing neither changes documents nor consumes approvals, and hiding a blocking record does not bypass destination checks. Source filtering uses the entry's primary source; text search also covers its nested original values and issue text.
+
+Try **the large preview demo**: two synthetic CSV files yield 150 accepted documents, four rejected entries and one exact duplicate after the preset schema/mappings are reviewed. Search for `00135` to find an entry beyond the initial 100-record API sample. The existing preview POST shape remains compatible; the new read-only record endpoint supplies full-category pages and filtered downloads.
+
+Filters operate on in-memory stored previews; this is not streaming ingestion or a higher batch/record limit. Conflict resolution and database/history report sampling remain unchanged. See [UPGRADE-v0.9.md](UPGRADE-v0.9.md) for the demo, import-scope check, exact search semantics and API parameters.
 
 ## Portable pipeline files in V0.8
 
@@ -145,6 +155,8 @@ Pending pipeline-file reviews remain in memory for ten minutes and do not surviv
 | Method and path | Purpose |
 | --- | --- |
 | `POST /api/sessions/{session_id}/compare` | Review changes and sampled schema/unique-index reports |
+| `GET /api/sessions/{session_id}/previews/{preview_id}/records` | Read-only search, source/error filters and complete-category pages; `download=true` exports all matches |
+| `POST /api/preview-browser-demo` | Analyze the bundled synthetic large preview demo |
 | `GET /api/pipelines/{id}/versions` | List retained pipeline versions |
 | `GET /api/pipelines/{id}/versions/{version}/bundle` | Download a portable configuration |
 | `POST /api/pipeline-imports/preview` | Validate/stage a pipeline JSON file for review |
@@ -169,9 +181,9 @@ The flat student demo expects **5 accepted documents, 5 rejected records and 2 e
 
 This is a local development tool with no accounts. It binds to `127.0.0.1`, checks host headers and blocks cross-origin writes. Do not expose it publicly. Limits: 10 files, 10 MiB/file, 25 MiB/session, 25,000 source records, 500 fields, five concurrent upload sessions, 100 saved pipelines, 100 retained snapshots per pipeline (2 MiB each) and a 64 MiB projected database-read budget per comparison. It is not an end-to-end streaming system or a background-job service.
 
-## Verification and V0.8 walkthrough
+## Verification and V0.9 walkthrough
 
-See `UPGRADE-v0.8.md` for installation and the portable-pipeline walkthrough. `UPGRADE-v0.7.md` covers version restoration. `UPGRADE-v0.6.md` covers duplicate-email checks. `UPGRADE-v0.5.md` covers schema checks. `UPGRADE-v0.4.md` describes the earlier partial-failure behavior. See `VERIFICATION.md` for actual test results and limits.
+See `UPGRADE-v0.9.md` for installation and the searchable-preview walkthrough. `UPGRADE-v0.8.md` covers portable pipelines. `UPGRADE-v0.7.md` covers version restoration. `UPGRADE-v0.6.md` covers duplicate-email checks. `UPGRADE-v0.5.md` covers schema checks. `UPGRADE-v0.4.md` describes the earlier partial-failure behavior. See `VERIFICATION.md` for actual test results and limits.
 
 ```bash
 python3 -m pytest -q
@@ -183,6 +195,7 @@ node --check docify/static/preflight-ui.js
 node --check docify/static/unique-ui.js
 node --check docify/static/pipeline-history-ui.js
 node --check docify/static/pipeline-transfer-ui.js
+node --check docify/static/preview-browser-ui.js
 ```
 
 V0.7 storage tests use real local SQLite for snapshot retention, rollback, concurrent connections and fresh-process persistence.

@@ -35,7 +35,7 @@ const document = {
   getElementById:id=>{ assert(ids[id], `Missing DOM ID: ${id}`); return ids[id]; },
   querySelectorAll:selector=>selector==="[data-tab]"?nodes.filter(n=>n.dataset?.tab):nodes.filter(n=>["button","input","select","textarea"].includes(n.tagName))
 };
-const context=vm.createContext({document,structuredClone,FormData,console,fetch:(url,options)=>fetch(base+url,options)});
+const context=vm.createContext({document,structuredClone,FormData,URLSearchParams,console,fetch:(url,options)=>fetch(base+url,options)});
 vm.runInContext(fs.readFileSync(path.join(root,"app.js"),"utf8"),context);
 vm.runInContext(fs.readFileSync(path.join(root,"merge-ui.js"),"utf8"),context);
 vm.runInContext(fs.readFileSync(path.join(root,"pipeline-ui.js"),"utf8"),context);
@@ -44,6 +44,7 @@ vm.runInContext(fs.readFileSync(path.join(root,"preflight-ui.js"),"utf8"),contex
 vm.runInContext(fs.readFileSync(path.join(root,"unique-ui.js"),"utf8"),context);
 vm.runInContext(fs.readFileSync(path.join(root,"pipeline-history-ui.js"),"utf8"),context);
 vm.runInContext(fs.readFileSync(path.join(root,"pipeline-transfer-ui.js"),"utf8"),context);
+vm.runInContext(fs.readFileSync(path.join(root,"preview-browser-ui.js"),"utf8"),context);
 const evaluate=code=>vm.runInContext(code,context);
 async function json(url,options) { const r=await fetch(base+url,options); const data=await r.json(); assert(r.ok,JSON.stringify(data));return data; }
 const post=body=>({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -62,6 +63,25 @@ const sessions=[];
     assert.equal(context.preview.summary.unmatched,1);
     evaluate('showPreview(preview);state.health={mongodb_configured:true,destination:{database:"docify_demo",collection:"students_v03"}};$("confirm-import").checked=true;updateImport();');
     assert.equal(ids["import-button"].disabled,true);
+    await evaluate('browsePreviewRecords("accepted")');
+    assert.equal(evaluate('state.previewBrowser.page.matched_count'),2);
+    ids["preview-query"].value="Ana";ids["preview-query"].listeners.input[0]();
+    assert.equal(ids["preview-filter-export"].hidden,true);
+    await evaluate('applyPreviewFilters()');
+    assert.equal(evaluate('state.previewBrowser.page.matched_count'),1);
+    assert.equal(evaluate('state.result.summary.accepted'),2);
+    assert(ids["preview-import-scope"].textContent.includes("all 2 accepted"));
+    assert.equal((await json(ids["preview-filter-export"].href)).records.length,1);
+    const normalFetch=context.fetch;let releaseOld=null;let held=false;
+    context.fetch=(url,options)=>url.includes("/records?")&&url.includes("q=Ana")&&!held?(held=true,new Promise((resolve,reject)=>{releaseOld=()=>normalFetch(url,options).then(resolve,reject);})):normalFetch(url,options);
+    const older=evaluate('browsePreviewRecords("accepted")');
+    assert(releaseOld);
+    await evaluate('browsePreviewRecords("rejected")');
+    releaseOld();await older;context.fetch=normalFetch;
+    assert.equal(evaluate('state.previewBrowser.kind'),"rejected");
+    assert.equal(evaluate('state.previewBrowser.page.kind'),"rejected");
+    assert.equal(ids.results.attributes["aria-labelledby"],"rejected-tab");
+    await evaluate('browsePreviewRecords("accepted")');
     context.review={comparison_id:"contract-only",preview_id:context.preview.preview_id,expires_at:new Date(Date.now()+600000).toISOString(),
       destination:{database:"docify_demo",collection:"students_v03"},summary:{new:1,changed:1,unchanged:1,relationship_removals:0},
       changes:[{kind:"changed",key:"00102",fields:[{path:"gpa",before_exists:true,before:3.2,after_exists:true,after:3.6}]}],note:"Synthetic UI fixture; no MongoDB connection."};
@@ -194,6 +214,28 @@ const sessions=[];
     evaluate('historyFixture.status="uncertain";historyFixture.counts.known=false;historyFixture.counts.failed=0;historyFixture.report.failed=[];showHistoryRun(historyFixture)');
     assert.equal(ids["history-failed-export"].hidden,true);
     assert(ids["history-detail-stats"].children.some(n=>n.children.some(c=>c.textContent==="Unknown")));
-    console.log("PASS: real preview/history APIs, merge counts, schema/unique gates, pipeline version restore, portable-file preview/copy, explicit destination and approval, stale-review reset, rule exports, safe text rendering and flat-mode switching. No MongoDB writes.");
+    context.largeAnalysis=await json("/api/preview-browser-demo",{method:"POST"});sessions.push(context.largeAnalysis.session_id);
+    const largeSchema=context.largeAnalysis.schema;
+    const largePlan={schema:largeSchema,reviewed:true,mappings:["source_1","source_2"].flatMap(dataset=>["student_id","name","score"].map(name=>({dataset_id:dataset,source:name,target:name,confirmed:true})))};
+    context.largePreview=await json(`/api/sessions/${context.largeAnalysis.session_id}/preview`,post(largePlan));
+    assert.equal(context.largePreview.accepted.length,100);
+    evaluate('loadAnalysis(largeAnalysis);showPreview(largePreview);');
+    await evaluate('browsePreviewRecords("accepted")');
+    assert.equal(evaluate('state.previewBrowser.page.records.length'),25);
+    evaluate('state.previewBrowser.offset=100;');await evaluate('browsePreviewRecords("accepted")');
+    assert.equal(evaluate('state.previewBrowser.page.records[0].document.student_id'),"00100");
+    ids["preview-query"].value="00135";ids["preview-query"].listeners.input[0]();await evaluate('applyPreviewFilters()');
+    assert.equal(evaluate('state.previewBrowser.page.matched_count'),1);
+    assert.equal(evaluate('state.previewBrowser.page.records[0].document.student_id'),"00135");
+    assert(ids["confirm-import-label"].textContent.includes("all 150 accepted"));
+    assert.equal(ids["import-button"].disabled,true);
+    await evaluate('browsePreviewRecords("rejected")');
+    ids["preview-error-field"].value="score";ids["preview-error-code"].value="required";await evaluate('applyPreviewFilters()');
+    assert.equal(evaluate('state.previewBrowser.page.matched_count'),1);
+    await evaluate('browsePreviewRecords("duplicates")');
+    assert.equal(evaluate('state.previewBrowser.page.matched_count'),1);
+    await evaluate('browsePreviewRecords("validator")');
+    assert.equal(ids["preview-browse-controls"].hidden,true);
+    console.log("PASS: real preview/history APIs, search and pages beyond 100, filtered downloads, full-batch labels, stale-response guards, schema/unique gates, pipeline restore/transfer, safe text rendering and flat-mode switching. No MongoDB writes.");
   } finally { for (const sid of sessions) await fetch(`${base}/api/sessions/${sid}`,{method:"DELETE"}); }
 })().catch(error=>{console.error(error);process.exitCode=1;});
