@@ -1,0 +1,37 @@
+# Real-data testing and model work after V1.0
+
+V1.0 supplies a repeatable offline measurement path. The bundled synthetic smoke corpus is a regression check. It does not establish real-data accuracy, Atlas compatibility or a trained model. Keep the current hybrid matcher as the fixed production baseline while gathering evidence.
+
+## 1. Curate and freeze independent real sources
+
+Choose independent datasets from at least three domains. Record origin, license/access terms, download date, transformation history and any random sampling seed/method. Preserve source identifiers, unfamiliar headers, missing fields, conflicting types, false-friend names, nested values and schema drift. Label expected mappings, intended column types, complete accepted documents, rejections and duplicates independently of Docify's predictions.
+
+Divide original source families into train, development and final test sets before sampling or generating perturbations. Keep related files and derivatives in one group/split. Pin source/schema/label hashes in the manifest and independently check labels. Random samples are saved inputs, not regenerated differently for each method. The evaluator checks groups and identical bytes; near-duplicate/semantic leakage still needs human review.
+
+Use the V1.0 command and report format described in [UPGRADE-v1.0.md](UPGRADE-v1.0.md). Run the train/development splits to discover failures; do not repeatedly inspect final-test errors while tuning. Keep private corpora and outputs outside Git.
+
+## 2. Verify real MongoDB behavior separately
+
+Use a dedicated development URI for the existing opt-in tests:
+
+```bash
+DOCIFY_TEST_MONGODB_URI='mongodb://127.0.0.1:27017' python3 -m pytest tests/test_mongo_integration.py tests/test_comparison_integration.py tests/test_history_integration.py tests/test_preflight_integration.py tests/test_unique_integration.py -q
+```
+
+These tests create/drop fresh `docify_test_<random id>` databases and require MongoDB 6.0+ for native checks. Do not point them at a production deployment. In the interface, import a reviewed real-data batch into a separate development destination, query expected IDs/types/relationships, repeat it to confirm unchanged counts, and test corrected values, destination validator failures and unique-key conflicts. Save comparison and import reports, including partial/uncertain outcomes. Offline accuracy results do not verify database writes.
+
+## 3. Compare models against frozen baselines
+
+The project task is field mapping/schema inference, with human review before conversion and import. Model experiments should address those tasks. The repository does not yet specify a final model architecture or include training code/weights.
+
+First compare normalized exact names, fuzzy names, names/aliases and the existing hybrid on the same real corpus. Publish counts for mapped/unmapped accuracy, high-confidence precision/coverage, corrections, type inference, silent conversion errors and safe rejections. Separate unfamiliar schemas and source families in error analysis.
+
+The V1.0 candidate export provides supervised source/target pairs with name similarity, token overlap, type compatibility and value-pattern evidence. A mapped source has one positive candidate; an explicitly unmapped source has all negative candidates. This supports a later lightweight candidate classifier/ranker. Choose the model family after inspecting train/development evidence; tune abstention thresholds on development sources. Type inference needs its own labeled task/features and evaluation rather than reusing mapping labels as if they were type labels.
+
+Train only from train examples. Preserve source groups in any internal cross-validation. Record seeds, feature definitions, model/library versions, training time and artifact hashes. Evaluate a frozen model on final test sources once choices are fixed. Compare latency, process memory and correction burden alongside accuracy. An optional language model should come after the deterministic baseline is credible, with its own cost/latency and error analysis.
+
+## 4. Keep the review boundary
+
+A model proposes mappings/types and explains evidence. It does not confirm mappings, resolve identities, change validators, authorize writes or bypass comparison. Preserve rejection reports and human corrections as separately reviewed labels; do not automatically treat every past suggestion or successful database write as correct training truth.
+
+Persistent review plans, resumable jobs, streaming, shared deployment access control, PDF/OCR and broader joins remain separate future work. Model training and real-dataset collection are not silently performed by V1.0.

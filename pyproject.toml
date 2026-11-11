@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "docify-ingest"
-version = "0.9.0"
+version = "1.0.0"
 description = "Reviewable schema inference and data ingestion for MongoDB"
 requires-python = ">=3.11"
 dependencies = [

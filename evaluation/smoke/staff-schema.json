@@ -1,0 +1,62 @@
+{
+  "record_key": "employee_id",
+  "fields": [
+    {
+      "name": "employee_id",
+      "type": "string",
+      "required": true,
+      "nullable": false,
+      "aliases": [
+        "employee"
+      ]
+    },
+    {
+      "name": "full_name",
+      "type": "string",
+      "required": true,
+      "nullable": false
+    },
+    {
+      "name": "hourly_rate",
+      "type": "number",
+      "required": true,
+      "nullable": false,
+      "aliases": [
+        "pay_rate"
+      ]
+    },
+    {
+      "name": "active",
+      "type": "boolean",
+      "required": true,
+      "nullable": false,
+      "aliases": [
+        "employed"
+      ]
+    },
+    {
+      "name": "start_date",
+      "type": "date",
+      "required": true,
+      "nullable": false,
+      "aliases": [
+        "start"
+      ]
+    },
+    {
+      "name": "department_ids",
+      "type": "array",
+      "required": false,
+      "nullable": true,
+      "items": {
+        "name": "item",
+        "type": "integer",
+        "required": true,
+        "nullable": false
+      },
+      "aliases": [
+        "departments"
+      ]
+    }
+  ]
+}

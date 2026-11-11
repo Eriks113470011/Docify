@@ -1,0 +1,41 @@
+{
+  "record_key": "event_id",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": "string",
+      "required": true,
+      "nullable": false,
+      "aliases": [
+        "event"
+      ]
+    },
+    {
+      "name": "device_id",
+      "type": "string",
+      "required": true,
+      "nullable": false
+    },
+    {
+      "name": "reading",
+      "type": "number",
+      "required": true,
+      "nullable": false
+    },
+    {
+      "name": "active",
+      "type": "boolean",
+      "required": true,
+      "nullable": false
+    },
+    {
+      "name": "observed_at",
+      "type": "date",
+      "required": true,
+      "nullable": false,
+      "aliases": [
+        "observed"
+      ]
+    }
+  ]
+}

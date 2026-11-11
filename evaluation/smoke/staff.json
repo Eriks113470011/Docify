@@ -1,0 +1,67 @@
+[
+  {
+    "employee": "0001",
+    "fullName": "Mina",
+    "pay_rate": "25.00",
+    "employed": "true",
+    "start": "2026-10-01",
+    "departments": [
+      "1",
+      "2"
+    ],
+    "private": {
+      "memo": "private-staff-note"
+    }
+  },
+  {
+    "employee": "0002",
+    "fullName": "Lee",
+    "pay_rate": "025.00",
+    "employed": "true",
+    "start": "2026-10-02",
+    "departments": [
+      "1"
+    ],
+    "private": {
+      "memo": "discard"
+    }
+  },
+  {
+    "employee": "0003",
+    "fullName": "",
+    "pay_rate": "26.00",
+    "employed": "true",
+    "start": "2026-10-03",
+    "departments": [
+      "1"
+    ],
+    "private": {
+      "memo": "discard"
+    }
+  },
+  {
+    "employee": "0004",
+    "fullName": "Sam",
+    "pay_rate": "30.00",
+    "employed": "true",
+    "start": "2026-10-04",
+    "departments": [
+      "1",
+      "2.5"
+    ],
+    "private": {
+      "memo": "discard"
+    }
+  },
+  {
+    "employee": "0005",
+    "fullName": "Noor",
+    "pay_rate": "27.50",
+    "employed": "false",
+    "start": "2026-10-05",
+    "departments": [],
+    "private": {
+      "memo": "discard"
+    }
+  }
+]

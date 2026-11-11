@@ -1,0 +1,39 @@
+{
+  "record_key": "order_id",
+  "fields": [
+    {
+      "name": "order_id",
+      "type": "string",
+      "required": true,
+      "nullable": false,
+      "aliases": [
+        "Order No"
+      ]
+    },
+    {
+      "name": "quantity",
+      "type": "integer",
+      "required": true,
+      "nullable": false,
+      "aliases": [
+        "qty"
+      ]
+    },
+    {
+      "name": "total",
+      "type": "number",
+      "required": true,
+      "nullable": false
+    },
+    {
+      "name": "placed_at",
+      "type": "date",
+      "required": false,
+      "nullable": true,
+      "date_format": "mdy",
+      "aliases": [
+        "placed"
+      ]
+    }
+  ]
+}

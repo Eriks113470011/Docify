@@ -157,35 +157,45 @@ def value_pattern_score(profile: dict, field: FieldSpec) -> float:
     return compatibility(profile, field)
 
 
-def suggest_mappings(profiles: list[dict], schema: TargetSchema) -> list[dict]:
+METHODS = ("exact", "name", "aliases", "hybrid")
+
+
+def rank_candidates(profile: dict, schema: TargetSchema, method: str = "hybrid") -> list[dict]:
+    """Expose comparable evidence for evaluation; default scoring is unchanged."""
+    if method not in METHODS:
+        raise ValueError(f"Unknown mapping method: {method}")
+    candidates = []
+    source = normalize(profile["source"])
+    for field in schema.fields:
+        targets = {normalize(field.name)}
+        if method in {"aliases", "hybrid"}:
+            targets.update(normalize(alias) for alias in field.aliases)
+        if method in {"aliases", "hybrid"} and canonical(profile["source"]) == field.name:
+            name_score, reason = 1.0, "Canonical name or known alias"
+        elif source in targets:
+            name_score, reason = 1.0, "Exact normalized name or target alias"
+        else:
+            name_score = 0.0 if method == "exact" else max(SequenceMatcher(None, source, target).ratio() for target in targets)
+            reason = "Exact normalized name only" if method == "exact" else "Similar field name"
+        tokens = max(len(set(source.split("_")) & set(t.split("_"))) / max(1, len(set(source.split("_")) | set(t.split("_")))) for t in targets)
+        kind, pattern = compatibility(profile, field), value_pattern_score(profile, field)
+        score = name_score
+        if method == "hybrid":
+            score = 0.6 * name_score + 0.15 * tokens + 0.15 * kind + 0.1 * pattern
+            if name_score == 1:
+                score = 0.8 + 0.1 * kind + 0.1 * pattern
+        candidates.append({"target": field.name, "score": round(score, 4), "name_similarity": round(name_score, 4),
+                           "token_overlap": round(tokens, 4), "type_compatibility": kind,
+                           "value_pattern": round(pattern, 4), "reason": reason})
+    return sorted(candidates, key=lambda item: item["score"], reverse=True)
+
+
+def suggest_mappings(profiles: list[dict], schema: TargetSchema, *, method: str = "hybrid") -> list[dict]:
     result = []
     for dataset in profiles:
         pending = []
         for profile in dataset["fields"]:
-            candidates = []
-            for field in schema.fields:
-                source = normalize(profile["source"])
-                targets = {normalize(field.name), *(normalize(alias) for alias in field.aliases)}
-                if canonical(profile["source"]) == field.name:
-                    name_score = 1.0
-                    reason = "Canonical name or known alias"
-                elif source in targets:
-                    name_score = 1.0
-                    reason = "Exact normalized name or target alias"
-                else:
-                    name_score = max(SequenceMatcher(None, source, target).ratio() for target in targets)
-                    reason = "Similar field name"
-                tokens = max(len(set(source.split("_")) & set(t.split("_"))) / max(1, len(set(source.split("_")) | set(t.split("_")))) for t in targets)
-                kind = compatibility(profile, field)
-                pattern = value_pattern_score(profile, field)
-                score = 0.6 * name_score + 0.15 * tokens + 0.15 * kind + 0.1 * pattern
-                # A known semantic alias gets the same name evidence as an exact name.
-                if name_score == 1:
-                    score = 0.8 + 0.1 * kind + 0.1 * pattern
-                candidates.append({"target": field.name, "score": round(score, 4), "name_similarity": round(name_score, 4),
-                                   "token_overlap": round(tokens, 4), "type_compatibility": kind,
-                                   "value_pattern": round(pattern, 4), "reason": reason})
-            candidates.sort(key=lambda item: item["score"], reverse=True)
+            candidates = rank_candidates(profile, schema, method)
             best = candidates[0]
             margin = best["score"] - (candidates[1]["score"] if len(candidates) > 1 else 0)
             target = best["target"] if best["score"] >= 0.55 else None
