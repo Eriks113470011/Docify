@@ -49,12 +49,18 @@ def main():
     wdc_train.add_argument("--model", choices=("logistic", "gradient-boosting"), required=True)
     wdc_train.add_argument("--output", type=Path, required=True)
     wdc_train.add_argument("--seed", type=int, default=42)
+    text_train = commands.add_parser("train-text-wdc", help="Fit train-only TF-IDF text and combined pair matchers offline")
+    text_train.add_argument("--manifest", type=Path, required=True)
+    text_train.add_argument("--model", choices=("tfidf", "tfidf-rules", "tfidf-headers"), required=True)
+    text_train.add_argument("--output", type=Path, required=True)
+    text_train.add_argument("--seed", type=int, default=42)
     wdc_evaluate = commands.add_parser("evaluate-wdc", help="Compare frozen pair models and four rule controls")
     wdc_evaluate.add_argument("--manifest", type=Path, required=True)
-    wdc_evaluate.add_argument("--model", type=Path, action="append", required=True, help="Repeat for both trained pair models")
+    wdc_evaluate.add_argument("--model", type=Path, action="append", required=True, help="Repeat for up to five frozen classical/text models")
     wdc_evaluate.add_argument("--split", choices=("development", "test"), required=True)
     wdc_evaluate.add_argument("--overlap-policy", choices=("error", "exclude"), default="error")
     wdc_evaluate.add_argument("--output", type=Path, required=True)
+    wdc_evaluate.add_argument("--measure-memory", action="store_true", help="Replay scoring to measure Python allocations separately from timing")
     args = parser.parse_args()
     if args.command == "serve":
         if args.env_file is not None:
@@ -66,6 +72,14 @@ def main():
         uvicorn.run("docify.api:app", host="127.0.0.1", port=args.port)
         return
     try:
+        if args.command == "train-text-wdc":
+            from .text_training import train_text_wdc
+            report = train_text_wdc(args.manifest, kind=args.model, output=args.output, seed=args.seed)
+            print(dumps({"output": str(args.output), "model": report["model"], "train": report["train"],
+                "development": report["development"], "threshold": report["threshold"], "vocabulary_terms": report["vocabulary_terms"],
+                "vocabulary_sha256": {name: info["selected_terms_sha256"] for name, info in report["vocabulary_selection"].items()},
+                "development_f1": report["development_metrics"]["f1"]}, indent=2))
+            return
         if args.command == "prepare-wdc":
             from .wdc_data import prepare_wdc
             report = prepare_wdc(args.archive, output=args.output)
@@ -81,7 +95,7 @@ def main():
         if args.command == "evaluate-wdc":
             from .wdc_experiments import evaluate_wdc
             report = evaluate_wdc(args.manifest, model_paths=args.model, split=args.split,
-                output=args.output, overlap_policy=args.overlap_policy)
+                output=args.output, overlap_policy=args.overlap_policy, measure_memory=args.measure_memory)
             print(f"Results: {args.output}\n")
             print((args.output / "report.md").read_text(encoding="utf-8"))
             return

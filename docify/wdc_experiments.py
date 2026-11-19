@@ -72,6 +72,33 @@ def load_pair_model(path):
     return model
 
 
+def load_benchmark_model(path):
+    with path.open("rb") as handle:
+        raw = handle.read(MAX_MODEL_BYTES + 1)
+    if len(raw) > MAX_MODEL_BYTES:
+        raise ValueError("Benchmark model exceeds 2 MiB")
+    payload = strict_json(raw)
+    if not isinstance(payload, dict):
+        raise ValueError("Benchmark model must be a JSON object")
+    if payload.get("format") == "docify.pair-matcher":
+        return load_pair_model(path)
+    if payload.get("format") == "docify.text-pair-matcher":
+        from .text_matching import load_text_model
+        return load_text_model(path)
+    raise ValueError("Unsupported WDC model format")
+
+
+def model_kind(model):
+    return model.definition.parameters.kind if isinstance(model, PairModel) else model.definition.kind
+
+
+def score_benchmark_model(cases, entries, model):
+    if isinstance(model, PairModel):
+        return learned_scores(feature_values(cases), model.definition.parameters)
+    from .text_matching import text_scores
+    return text_scores(cases, entries, model.definition)
+
+
 def pair_metrics(rows):
     # Every row here has an explicit 0/1 annotation. Unknown pairs never enter denominators.
     tp = sum(r["label"] == 1 and r["predicted"] for r in rows)
@@ -135,7 +162,7 @@ def corpus_summary(cases):
 
 def code_hashes():
     return {name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
-        for name in ("wdc_data.py", "wdc_experiments.py", "inference.py", "matching_model.py", "training.py")}
+        for name in ("wdc_data.py", "wdc_experiments.py", "inference.py", "matching_model.py", "training.py", "text_matching.py", "text_training.py")}
 
 
 def train_wdc(manifest_path, *, kind, output, seed=42):
@@ -225,15 +252,19 @@ def train_wdc(manifest_path, *, kind, output, seed=42):
     return report
 
 
-def evaluate_wdc(manifest_path, *, model_paths, split, output, overlap_policy="error"):
+def evaluate_wdc(manifest_path, *, model_paths, split, output, overlap_policy="error", measure_memory=False):
     if split not in {"development", "test"} or overlap_policy not in {"error", "exclude"}:
         raise ValueError("Choose development/test and error/exclude overlap policy")
     if output.exists():
         raise ValueError("Choose a new output directory; existing experiments are never overwritten")
-    if not 1 <= len(model_paths) <= 2:
-        raise ValueError("Supply one or two frozen pair models")
-    models = [load_pair_model(path) for path in model_paths]
-    names = [m.definition.parameters.kind for m in models]
+    if not 1 <= len(model_paths) <= 5:
+        raise ValueError("Supply one to five frozen benchmark models")
+    if type(measure_memory) is not bool:
+        raise ValueError("Memory measurement flag must be boolean")
+    if measure_memory:
+        import tracemalloc
+    models = [load_benchmark_model(path) for path in model_paths]
+    names = [model_kind(m) for m in models]
     if len(names) != len(set(names)):
         raise ValueError("Compare at most one model of each kind")
     manifest, manifest_sha, entries = load_wdc(manifest_path)
@@ -250,32 +281,49 @@ def evaluate_wdc(manifest_path, *, model_paths, split, output, overlap_policy="e
     cases = [c for c in all_cases if c.spec not in excluded]
     if not cases:
         raise ValueError("No independent WDC pairs remain")
-    fields, summaries, timings = [], {}, {}
+    fields, summaries, timings, memory, memory_seconds = [], {}, {}, {}, {}
+    memory_unavailable = measure_memory and tracemalloc.is_tracing()
     for name in [*METHODS, *names]:
-        before = time.perf_counter()
         if name in METHODS:
-            scores = {c.spec.table_name: {key: value["score"] for key, value in candidates(c, name).items()} for c in cases}
+            generate = lambda name=name: {c.spec.table_name: {key: value["score"] for key, value in candidates(c, name).items()} for c in cases}
             threshold = .55
         else:
             model = models[names.index(name)]
-            scores = learned_scores(feature_values(cases), model.definition.parameters)
+            generate = lambda model=model: score_benchmark_model(cases, entries, model)
             threshold = model.definition.threshold
+        before = time.perf_counter()
+        scores = generate()
         timings[name] = time.perf_counter() - before
+        if measure_memory and not memory_unavailable:
+            before = time.perf_counter()
+            tracemalloc.start()
+            try:
+                replay = generate()
+                memory[name] = tracemalloc.get_traced_memory()[1]
+                if replay != scores:
+                    raise ValueError("Scoring changed during memory replay")
+                del replay
+            finally:
+                tracemalloc.stop()
+            memory_seconds[name] = time.perf_counter() - before
         rows, result = measurements(cases, scores, threshold, name)
         fields.extend(rows)
         summaries[name] = {"threshold": threshold, **result}
-    if load_wdc(manifest_path)[1] != manifest_sha or any(load_pair_model(p).sha256 != m.sha256 for p, m in zip(model_paths, models)):
+    if load_wdc(manifest_path)[1] != manifest_sha or any(load_benchmark_model(p).sha256 != m.sha256 for p, m in zip(model_paths, models)):
         raise ValueError("WDC inputs or models changed during evaluation")
     report = {"format": "docify.wdc-evaluation", "docify_version": __version__, "protocol": "wdc-labeled-pairs-v1",
         "split": split, "archive_sha256": manifest.archive.sha256, "manifest_sha256": manifest_sha,
-        "models": {m.definition.parameters.kind: m.sha256 for m in models}, "official_selected_split": corpus_summary(all_cases),
+        "models": {model_kind(m): m.sha256 for m in models}, "official_selected_split": corpus_summary(all_cases),
+        "model_artifact_bytes": {model_kind(m): p.stat().st_size for p, m in zip(model_paths, models)},
         "implementation_sha256": code_hashes(),
         "evaluated": corpus_summary(cases), "overlap_policy": overlap_policy,
         "excluded_pairs": [{"table_pair": c.table_name, "source_sha256": c.source.sha256, "target_sha256": c.target.sha256,
             "reason": "Training/selection table-byte or pair-ID overlap"} for c in excluded],
         "uses_selection_sources": bool(overlaps([c.spec for c in cases], [i for m in models for i in m.definition.development])),
         "evaluated_case_identities": [identity(c.spec).model_dump() for c in cases],
-        "methods": summaries, "prediction_seconds": timings,
+        "methods": summaries, "prediction_seconds": timings, "python_scoring_peak_allocated_bytes": memory,
+        "memory_replay_seconds": memory_seconds, "memory_measurement_requested": measure_memory,
+        "memory_measurement_unavailable_existing_trace": memory_unavailable,
         "total_seconds": time.perf_counter() - started, "peak_process_rss_bytes": peak_rss(),
         "notes": ["Scores classify only explicit positive/negative benchmark annotations; unlisted pairs remain unknown.",
             "All source/target candidates are ranked. Recall@k is known-positive-pair coverage, not complete source mapping accuracy.",
@@ -283,7 +331,9 @@ def evaluate_wdc(manifest_path, *, model_paths, split, output, overlap_policy="e
             "Explicit exclusion creates a cleaned evaluation subset; report it separately from the full official test split.",
             "Only exact byte/group overlap is detected, not semantic/source-family independence.",
             "Target types are inferred; no type accuracy or row-conversion accuracy is measured. All proposals unconfirmed and require review.",
-            "Timing covers candidate generation/scoring, excludes parsing/profiling and metrics. RSS is process lifetime including imports/all methods, not database throughput.",
+            "Timing covers candidate generation/scoring and excludes shared initial corpus parsing/profiling and metrics. RSS is process lifetime including imports/all methods, not database throughput.",
+            "Text scoring additionally reads bounded CSV column text from raw tables; timings include that additional CSV/text preparation. Loaded artifact bytes measure serialized size, not RAM.",
+            "Optional tracemalloc replay measures fresh Python allocations inside scoring after corpus/models are loaded. It excludes loaded model state, parsing/profiling and native allocations; it is not total per-model resident memory. Prediction timing uses the preceding untraced pass.",
             "No MongoDB operations, production matcher changes or source data values in the diagnostics."]}
     text = ["# WDC labeled-pair evaluation", "", f"Split: {split}. Evaluated table pairs: {len(cases)}; excluded: {len(excluded)}.", "",
         "| Method | Precision | Recall | F1 | Labeled accuracy |", "| --- | --- | --- | --- | --- |"]
