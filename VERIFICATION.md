@@ -1,53 +1,60 @@
-# Verification for Docify 1.1.0
+# Verification for Docify 1.2.0
 
-Based on merged V1.0 main commit `a4bf87323b0acdb612aa32e18b9fc6712c45df25` in `Eriks113470011/Docify`. All 113 relevant local baseline files matched GitHub's merged tree by Git blob hash before implementation. Existing tracked Finder/state files were preserved.
+Based on V1.1 review commit `a0700ca4f24f3dfa464917139f8520c22a63e994` in `Eriks113470011/Docify`, PR #8. All 130 locally tracked baseline files matched the V1.1 GitHub tree by Git blob hash. Five additional legacy remote files are preserved by the remote base-tree overlay. V1.1 remains unmerged; V1.2 is a separate stacked review branch.
 
 | Check | Result |
 | --- | --- |
-| Full Python suite, including both optional learners | 359 passed |
-| Opt-in live MongoDB tests | 8 skipped; no dedicated test URI supplied |
-| New V1.1 Python tests | 43 passed |
-| JavaScript syntax | All nine application scripts passed `node --check` |
-| DOM-contract harness against running local APIs | Passed; no MongoDB deployment writes |
-| Actual logistic and boosted-tree fits | Passed with scikit-learn 1.8.0 and seed 42 |
-| Portable fitted/exported prediction parity | Maximum absolute error below 1e-9 for both learners on train/development vectors |
-| Synthetic test oracle conversion | 9/9 labeled records matched |
-| Synthetic test predicted field mappings | Logistic 8/12; boosted trees 10/12; four rule controls 3/12 through 9/12 |
-| Synthetic test predicted-conversion correctness | Logistic 0/9; boosted trees 4/9, including blocked records in denominator |
-| Existing local NASDAQ development pilot, offline | Both learners: 30/30 field mappings, 506/506 predicted and oracle conversion outcomes |
-| Wheel metadata | Version 1.1.0; optional `models` extra present |
-| Wheel source integrity | All 53 application modules/assets match tested source byte-for-byte |
-| Extracted-wheel-only evaluation | Passed; scikit-learn/numpy/joblib/pickle imports blocked, invalid MongoDB URI unused |
-| Git whitespace check | Passed |
+| Full Python suite with both optional learners | 397 passed |
+| New WDC adapter/experiment tests | 38 passed |
+| Opt-in native MongoDB tests | 8 skipped; no dedicated URI supplied |
+| JavaScript syntax | All nine scripts passed |
+| Existing DOM-contract harness against local APIs | Passed; no MongoDB deployment writes |
+| Uploaded WDC ZIP | Original bytes preserved; 359 CSV files, 178 table pairs across three splits |
+| Train/development annotations | 1,055/322 explicit labels; test labels not parsed for fitting/selection |
+| Real fits and portable parity | Both passed; maximum absolute error below 1e-9 |
+| Exact cross-split byte audit | Two test source tables duplicate training sources |
+| Test evaluation | Explicit exclusions leave 87 pairs and 1,239 labeled correspondences |
+| Frozen subset labeled-pair F1 | Logistic 0.659; boosted trees 0.665; best rule controls 0.616 |
+| Wheel metadata | Version 1.2.0 and optional models extra |
+| Wheel application source/assets | All 55 match tested source bytes |
+| Extracted-wheel inference | Six-method WDC development evaluation passed with training imports blocked |
+| Whitespace check | Passed |
 
-## Experiment acceptance
+## Archive and annotation checks
 
-Tests exercise actual fits of both learners, balanced candidate classes, train-only fitting and development-only threshold selection. Changing test labels without changing train/development inputs leaves fitted parameters and policy identical; test labels are not parsed during training. Training rejects missing train/development splits, fewer than two training source groups, missing explicit skips, absent positive pairs and incomplete labels. Existing manifest protections continue to reject source-family/identical-byte split overlap, changed hashes, path escapes and invalid JSON.
+The uploaded archive SHA-256 is `e3c5f4c4313ac7c000f9c6531383a6d21e56658378c2698f5ff757688feda7e7`. Preparation retains the original ZIP, creates a pinned manifest and audits split membership/table byte overlap. It performs no path extraction and hashes rather than parses test labels. Empty notebook-checkpoint directories in this ZIP are accepted; their files would not be imported.
 
-Cross-manifest frozen evaluation rejects training groups or bytes. Final-test evaluation additionally rejects threshold-selection development groups or bytes, including renamed groups hiding identical source bytes. Allowed development reuse is marked as selection data. Separate tests check review-only fallback, explicit null metrics, wrong high-confidence suggestions, precision/recall/F1, recall at three, ties, warnings, collisions, unconfirmed outputs and feature-cache isolation between different models.
+Tests reject traversal/absolute/backslash paths, unexpected files, links, duplicate entries, malformed ZIPs, compressed/expanded budget violations, manifest path/hash/member/version changes, duplicate cases and missing splits. Table/annotation checks cover ragged or malformed CSV, header-only tables, duplicate annotations, wrong indices/headers, invalid labels, unknown tables, missing table labels and malformed label-column names. Positional identities preserve duplicate column names and multiple positive sources for a target. The adapter does not assert that supplied labels are semantically correct; they remain benchmark annotations requiring appropriate research scrutiny.
 
-Oracle conversion and predicted-mapping conversion are reported separately. Synthetic books/weather labels were handwritten independently of predictions. Cases contain unfamiliar field names, irrelevant numeric fields, ambiguous candidates, mixed types, invalid dates, required values, range constraints and duplicates. Colliding predictions block diagnostic conversion and retain all records in the complete denominator. Deliberately wrong oracle labels produce CLI exit 1 with reports, while invalid arguments produce exit 2 without publishing. Prior outputs are not overwritten, and input changes during training prevent publication.
+Synthetic fixtures verify that unlisted pairs are absent from loss/metric denominators, unknown positive proposals are counted separately, and no complete source-unmapped accuracy or conversion/type ground truth is fabricated. The real subset contains 1,169 unknown column pairs in addition to its 1,239 explicit labels. Pair decisions do not enforce a one-to-one mapping.
 
-Strict JSON models reject malformed/missing/boolean versions, unknown fields, altered checksums/features, overlapping train/development provenance, incorrect coefficient shapes, nonfinite numbers, duplicate JSON properties, non-JSON input and oversized files. Tree checks reject cycles, shared/unreachable nodes, invalid indices/features and excessive depth. A boundary test checks float32 tree comparison behavior; extreme sigmoid scores remain finite. Fitted/exported parity is also checked on every training run.
+## Training, freeze and evaluation
 
-## Pilot and database evidence
+Actual scikit-learn 1.8.0 fits use only explicitly labeled train pairs, fixed V1.1 hyperparameters, balanced candidate-class weights and seed 42. Thresholds select development labeled-pair F1 on a fixed 21-point grid; both selected 0.60 before test labels were parsed. The logistic maximum fitted/exported probability difference was approximately 2.22e-16; boosted trees approximately 1.11e-16. Code, input/model hashes, dependency versions, trial metrics and timing are recorded in local reports.
 
-The existing external NASDAQ pilot was evaluated offline with both frozen synthetic-trained models. Its five files have identical six-column schemas and belong to one development source family. All 30 mappings and 506 oracle/predicted conversion outcomes matched the supplied labels. No source data, pilot manifest, model weights or run outputs are committed. These results establish adapter compatibility on a previously inspected development baseline, not unseen-schema generalization.
+The initial frozen model definition checksums were:
 
-The user separately reported successful Atlas pilot imports: first 506 inserted with zero rejections; repeat 506 unchanged with zero new inserts/modifications; Compass still showed 506 documents and expected date/numeric types. That is user-reported pilot evidence, not a native integration-suite run performed here. All eight opt-in live MongoDB tests remain skipped. No user Atlas database was written during V1.1 implementation.
+| Model | SHA-256 |
+| --- | --- |
+| Logistic | `38e775911bd9b051c9651d0bd5cc8491e5b2aec6b96a85217b4fc605de341959` |
+| Boosted trees | `14dd95809f251e8aa0db80063a4f96ee8c3d51114d1b919816bc6a91b064aff9` |
+
+Tests show that changed/unparseable test labels leave train-fit parameters and development-selected thresholds unchanged. Input changes during fitting and model changes during evaluation prevent publication. Cross-role table-byte overlap blocks preparation/fitting for development. Test overlap blocks evaluation before label parsing unless an explicit exclusion policy is supplied. Exclusions retain original split files and report official/evaluated populations separately. Earlier run directories are never overwritten.
+
+The real archive has 71 train, 18 development and 89 test pairs. Two differently named test source tables match train bytes exactly. Excluding these two retains 87 pairs, 205 positive labels and 1,034 negative labels. Under the adapted independent-pair protocol, logistic finds 113 labeled true positives with 25 false positives; boosted trees find 115 with 26 false positives. These measurements are preliminary and do not establish statistical significance, broad generalization or equivalence to published benchmark scoring protocols.
 
 ## Application and packaging
 
-The full existing suite passes alongside the new tests. The DOM harness retains search/pages after 100, filtered downloads, full-batch import scope, stale-response guards, schema/unique gates, pipeline restore/transfer and safe text rendering. Only interface version labels changed. A rendered-browser visual walkthrough was not performed.
+The existing Python suite remains green. The DOM harness retains search/pages after 100, filtered downloads, full-batch scope, stale-response guards, schema/unique gates, pipeline restoration/transfer and safe text rendering. Only interface version labels changed; no rendered-browser visual walkthrough was performed.
 
-All 53 wheel application files match tested source bytes. A separate process imports only the extracted wheel outside the source tree and runs frozen boosted-tree test evaluation while blocking training/serialization dependencies. It matches the 9/9 oracle records and 10/12 field predictions. Corpus fixtures and upgrade/research guides are repository files, not packaged datasets.
+The wheel contains all 55 application modules/assets with bytes matching tested source. A fresh process imports only the extracted wheel outside the source tree and evaluates all six methods on the 18-pair/322-label WDC development split while blocking sklearn/numpy/pickle/joblib imports. An invalid MongoDB URI remains unused. Pair artifacts use a separate strict JSON format, with bounded parameters/trees, checksums and a feature implementation hash; the V1.1 complete-mapping loader rejects them.
 
-## Limits
+## Limits and work not performed
 
-The learners are offline field-mapping experiments. The interface, deterministic default matcher, database adapters, write gates and persisted-state formats retain their existing behavior. No NLP, learned type inference, multi-file assembly evaluation, database schema/index optimization or representative workload benchmark was implemented.
+No raw WDC tables, archive, trained model weights or run outputs are committed. Only code, synthetic test fixtures and aggregate verification results are published. No Atlas deployment writes or native integration-suite runs were performed. The user's earlier NASDAQ/Atlas observations remain separate development-pilot evidence, documented in V1.1; they are not reinterpreted as WDC conversion or database-workload evidence.
 
-The synthetic sample is small and intentionally difficult; its poor predicted-conversion scores must remain visible. It is not a final research test set or evidence that a trained model should replace the production baseline. Source-family independence and label correctness still need curator review. Hashes do not authenticate provenance, prove independence or detect semantic derivatives assigned misleading groups. Development-selected thresholds and uncalibrated scores do not guarantee precision on new data.
+Exact table hashes and pair IDs detect a subset of leakage, not semantic derivatives or complete source-family independence. Partial labels limit the meaning of precision/recall; unlisted proposals remain unknown. Independent pair classification differs from global one-to-one matching, complete source mapping and real human review-time measurement. No row-conversion accuracy, type-label accuracy, NLP model, production-model integration or database schema/index optimization is measured or implemented here.
 
-Model commands are bounded synchronous, in-memory operations with no worker timeout. RSS is lifetime process memory, including imports and all cases; prediction timings exclude parsing/profiling/conversion and include a feature-score cache. These measurements are not per-method incremental memory or database throughput. Final filesystem errors can leave a partial newly created run directory. Dependency versions, seeds and exact inputs matter for reproduction.
+Model commands remain synchronous and in memory without worker timeouts. RSS includes imports/all cases/methods over the process lifetime; prediction timing excludes parsing/profiling/metrics. These figures are not incremental per-method memory or database throughput. Final filesystem failures can leave an incomplete new output directory. Hashes do not authenticate model/label authorship. Two upstream deprecation warnings remain: AnyIO/pytest CallSpec2 and Starlette/HTTPX.
 
-Two upstream deprecation warnings remain: AnyIO/pytest CallSpec2 and Starlette/HTTPX. See `UPGRADE-v1.1.md` for commands, artifact details and research preparation.
+See `UPGRADE-v1.2.md` for the exact local commands, exclusion identities, complete result table and research protocol.

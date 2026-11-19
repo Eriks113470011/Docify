@@ -32,6 +32,8 @@ Train only from train examples. Preserve source groups in any internal cross-val
 
 ## 4. Keep the review boundary
 
+V1.2 adds a mapping-only WDC T2D-SM-WH experiment. Supplied labels cover sampled column pairs; unlisted pairs remain unknown, and multiple positive proposals per column are retained. The adapter measures pair classification/ranking, not complete source-mapping accuracy or row conversion. Two byte-identical train/test sources in the supplied archive require explicit reported test exclusions. Record both the official population and the resulting 87-pair subset, and disclose that this adapted protocol differs from global one-to-one matching baselines. See `UPGRADE-v1.2.md` for the frozen seed-42 run and its limitations. Near-duplicate/source-family independence still needs curator review.
+
 A model proposes mappings/types and explains evidence. It does not confirm mappings, resolve identities, change validators, authorize writes or bypass comparison. Preserve rejection reports and human corrections as separately reviewed labels; do not automatically treat every past suggestion or successful database write as correct training truth.
 
 After classical mapping experiments, compare an NLP matcher and a rules/NLP combination on the same independently labeled splits. Keep semantic models' compute/memory costs and review burden visible. Schema-design and index advisors need a separate workload benchmark: measure query latency, write cost, storage and correctness for explicit design alternatives before claiming database efficiency improvements. More model families are useful when they test a hypothesis, rather than simply increasing the model count.

@@ -1,6 +1,6 @@
 # Docify
 
-**V1.1: reviewed MongoDB ingestion with offline logistic-regression and boosted-tree matcher experiments.**
+**V1.2: reviewed MongoDB ingestion with offline learned matchers and a real WDC schema-matching benchmark adapter.**
 
 Docify profiles CSV, Excel and JSON sources, suggests schemas and mappings, and lets you review conversions before assembling MongoDB documents. Its merge workflow supports one-to-one objects, one-to-many arrays, exact-key joins, conflict review and lineage. Saved pipelines can be reused on renamed or reordered files. A read-only database comparison shows new, changed and unchanged documents before approved imports.
 
@@ -29,7 +29,15 @@ DOCIFY_COLLECTION=students
 
 Restart with `python3 -m docify.cli serve --env-file .env`. The explicit file overrides stale exported settings and a missing file is an error. Normal startup automatically reads `.env`, with existing exported environment variables taking priority. Values are loaded without dollar-sign interpolation. Connection credentials remain on the server. Keep your existing working `.env` when upgrading; `.env.example` is only a template. `compose.yaml` provides an optional local MongoDB service for Docker users.
 
-## Offline models in V1.1
+## Real column-pair benchmark in V1.2
+
+Use your downloaded T2D-SM-WH ZIP with `prepare-wdc`, `train-wdc` and `evaluate-wdc`. The adapter preserves official splits, positional column identity and supplied positive/negative labels. Unlisted pairs remain unknown. It compares all four rule controls and both learned models with pair precision/recall/F1, ranking recall, review proposal counts and timing. It does not invent expected MongoDB documents or row-conversion truth.
+
+The uploaded benchmark has 71 train, 18 development and 89 test table pairs. Two test source tables exactly duplicate training tables; evaluation blocks by default and requires explicit, reported exclusions. The initial 87-pair subset yields labeled-pair F1 0.659 for logistic regression and 0.665 for boosted trees, versus 0.616 for the best rule controls. This preliminary adapted-protocol result is not a complete official-benchmark reproduction or proof of statistical significance.
+
+See [UPGRADE-v1.2.md](UPGRADE-v1.2.md) for setup, exact commands, archive audit, expected results and interpretation. Input data, trained weights and run outputs stay local. Existing ingestion and V1.1 evaluation remain available.
+
+## Offline models introduced in V1.1
 
 Install the optional training dependencies and fit the bundled synthetic engineering demo:
 
@@ -212,7 +220,7 @@ This is a local development tool with no accounts. It binds to `127.0.0.1`, chec
 
 ## Verification and upgrade walkthroughs
 
-See `UPGRADE-v1.1.md` for offline training and frozen-model comparison; `UPGRADE-v1.0.md` covers the original rule evaluation walkthrough. `UPGRADE-v0.9.md` covers searchable previews. `UPGRADE-v0.8.md` covers portable pipelines. `UPGRADE-v0.7.md` covers version restoration. `UPGRADE-v0.6.md` covers duplicate-email checks. `UPGRADE-v0.5.md` covers schema checks. `UPGRADE-v0.4.md` describes the earlier partial-failure behavior. See `VERIFICATION.md` for actual test results and limits.
+See `UPGRADE-v1.2.md` for WDC pair experiments, `UPGRADE-v1.1.md` for complete-mapping training/comparison, and `UPGRADE-v1.0.md` for the original rule evaluation walkthrough. `UPGRADE-v0.9.md` covers searchable previews. `UPGRADE-v0.8.md` covers portable pipelines. `UPGRADE-v0.7.md` covers version restoration. `UPGRADE-v0.6.md` covers duplicate-email checks. `UPGRADE-v0.5.md` covers schema checks. `UPGRADE-v0.4.md` describes the earlier partial-failure behavior. See `VERIFICATION.md` for actual test results and limits.
 
 ```bash
 python3 -m pytest -q
