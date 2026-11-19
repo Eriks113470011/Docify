@@ -1,0 +1,42 @@
+[
+  {
+    "inventory_id": "0008",
+    "title": "River atlas",
+    "label": "maps",
+    "unit_cost": "12.50",
+    "in_print": true,
+    "internal_cost": 4.0
+  },
+  {
+    "inventory_id": "0009",
+    "title": "Cloud guide",
+    "label": "science",
+    "unit_cost": "unknown",
+    "in_print": false,
+    "internal_cost": 5.0
+  },
+  {
+    "inventory_id": "0010",
+    "title": "Fern book",
+    "label": "nature",
+    "unit_cost": -2,
+    "in_print": true,
+    "internal_cost": 3.0
+  },
+  {
+    "inventory_id": "0011",
+    "title": "",
+    "label": "travel",
+    "unit_cost": 8,
+    "in_print": true,
+    "internal_cost": 2.0
+  },
+  {
+    "inventory_id": "0008",
+    "title": "River atlas",
+    "label": "maps",
+    "unit_cost": "12.50",
+    "in_print": true,
+    "internal_cost": 9.0
+  }
+]

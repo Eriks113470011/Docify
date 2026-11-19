@@ -1,0 +1,38 @@
+{
+  "fields": [
+    {
+      "name": "station_id",
+      "type": "string",
+      "required": true,
+      "nullable": false,
+      "aliases": [
+        "station_key"
+      ]
+    },
+    {
+      "name": "measured_at",
+      "type": "date",
+      "required": true,
+      "nullable": false,
+      "aliases": [
+        "timestamp"
+      ]
+    },
+    {
+      "name": "temperature",
+      "type": "number",
+      "required": true,
+      "nullable": false
+    },
+    {
+      "name": "precipitation",
+      "type": "number",
+      "required": true,
+      "nullable": false,
+      "minimum": 0,
+      "aliases": [
+        "rain_mm"
+      ]
+    }
+  ]
+}

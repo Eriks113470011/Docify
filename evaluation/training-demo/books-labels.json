@@ -1,0 +1,75 @@
+{
+  "fields": [
+    {
+      "source": "inventory_id",
+      "target": "catalog_id"
+    },
+    {
+      "source": "title",
+      "target": "book_title"
+    },
+    {
+      "source": "label",
+      "target": "genre"
+    },
+    {
+      "source": "unit_cost",
+      "target": "price"
+    },
+    {
+      "source": "in_print",
+      "target": "available"
+    },
+    {
+      "source": "internal_cost",
+      "target": null
+    }
+  ],
+  "rows": [
+    {
+      "row": 1,
+      "outcome": "accepted",
+      "document": {
+        "catalog_id": "0008",
+        "book_title": "River atlas",
+        "genre": "maps",
+        "price": 12.5,
+        "available": true
+      }
+    },
+    {
+      "row": 2,
+      "outcome": "rejected",
+      "errors": [
+        {
+          "field": "price",
+          "code": "conversion"
+        }
+      ]
+    },
+    {
+      "row": 3,
+      "outcome": "rejected",
+      "errors": [
+        {
+          "field": "price",
+          "code": "conversion"
+        }
+      ]
+    },
+    {
+      "row": 4,
+      "outcome": "rejected",
+      "errors": [
+        {
+          "field": "book_title",
+          "code": "required"
+        }
+      ]
+    },
+    {
+      "row": 5,
+      "outcome": "duplicate"
+    }
+  ]
+}

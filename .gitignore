@@ -10,3 +10,4 @@ docify_state/
 build/
 dist/
 evaluation-runs/
+model-runs/
