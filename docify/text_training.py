@@ -1,6 +1,7 @@
 """Train lexical TF-IDF pair matchers on train columns and explicit pair labels."""
 from __future__ import annotations
 
+from collections import Counter
 import hashlib
 import json
 from pathlib import Path
@@ -21,6 +22,27 @@ from .wdc_experiments import code_hashes, corpus_summary, measurements
 
 def export_vectorizer(estimator, analyzer):
     return TfidfState(analyzer=analyzer, terms=estimator.get_feature_names_out().tolist(), idf=estimator.idf_.tolist())
+
+
+def select_vocabulary(corpus, analyze, limit=MAX_TERMS):
+    """Resolve feature-frequency ties explicitly before any NumPy feature pruning."""
+    if type(limit) is not int or not 1 <= limit <= MAX_TERMS:
+        raise ValueError("Invalid vocabulary limit")
+    frequencies = Counter()
+    for document in corpus:
+        frequencies.update(analyze(document))
+    if not frequencies:
+        raise ValueError("Text training corpus has an empty vocabulary")
+    ranked = sorted(frequencies, key=lambda term: (-frequencies[term], term))
+    selected = sorted(ranked[:limit])
+    cutoff = frequencies[ranked[min(limit, len(ranked)) - 1]]
+    above = sum(value > cutoff for value in frequencies.values())
+    tied = sum(value == cutoff for value in frequencies.values())
+    return {term: index for index, term in enumerate(selected)}, {
+        "policy": "raw term frequency descending; Unicode lexicographic order for ties; selected indices lexicographic",
+        "limit": limit, "distinct_terms": len(frequencies), "selected_terms": len(selected),
+        "cutoff_frequency": cutoff, "terms_above_cutoff": above, "terms_tied_at_cutoff": tied,
+        "selected_at_cutoff": len(selected) - above, "selected_terms_sha256": digest(selected)}
 
 
 def train_text_wdc(manifest_path, *, kind, output, seed=42):
@@ -51,9 +73,13 @@ def train_text_wdc(manifest_path, *, kind, output, seed=42):
     except ImportError as error:
         raise ValueError("Training needs: python3 -m pip install -e '.[dev,models]'") from error
     before = time.perf_counter()
-    common = dict(lowercase=False, norm="l2", sublinear_tf=True, smooth_idf=True, max_features=MAX_TERMS)
+    common = dict(lowercase=False, norm="l2", sublinear_tf=True, smooth_idf=True)
     word = TfidfVectorizer(analyzer="word", ngram_range=(1, 2), token_pattern=r"(?u)\b\w+\b", **common)
     character = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), **common)
+    word_vocabulary, word_selection = select_vocabulary(corpus, word.build_analyzer())
+    char_vocabulary, char_selection = select_vocabulary(corpus, character.build_analyzer())
+    word.set_params(vocabulary=word_vocabulary)
+    character.set_params(vocabulary=char_vocabulary)
     word.fit(corpus); character.fit(corpus)
     word_state, char_state = export_vectorizer(word, "word"), export_vectorizer(character, "char_wb")
     portable_word, portable_char = PortableTfidf(word_state), PortableTfidf(char_state)
@@ -117,6 +143,7 @@ def train_text_wdc(manifest_path, *, kind, output, seed=42):
         "model_sha256": model.sha256, "archive_sha256": manifest.archive.sha256, "manifest_sha256": manifest_sha,
         "train": corpus_summary(train), "development": corpus_summary(development), "training_pairs": len(y),
         "vocabulary_fit_documents": len(corpus), "vocabulary_terms": {"word": len(word_state.terms), "character": len(char_state.terms)},
+        "vocabulary_selection": {"word": word_selection, "character": char_selection},
         "features": definition.features, "coefficients": dict(zip(definition.features, coefficients)), "intercept": intercept,
         "parameters": {"C": 1., "solver": "lbfgs", "max_iter": 1000, "class_weight": "balanced via sample_weight",
             "max_features_per_vectorizer": MAX_TERMS, "word_ngrams": [1, 2], "character_ngrams": [3, 5],

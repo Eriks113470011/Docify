@@ -77,6 +77,7 @@ def main():
             report = train_text_wdc(args.manifest, kind=args.model, output=args.output, seed=args.seed)
             print(dumps({"output": str(args.output), "model": report["model"], "train": report["train"],
                 "development": report["development"], "threshold": report["threshold"], "vocabulary_terms": report["vocabulary_terms"],
+                "vocabulary_sha256": {name: info["selected_terms_sha256"] for name, info in report["vocabulary_selection"].items()},
                 "development_f1": report["development_metrics"]["f1"]}, indent=2))
             return
         if args.command == "prepare-wdc":

@@ -31,11 +31,11 @@ Restart with `python3 -m docify.cli serve --env-file .env`. The explicit file ov
 
 ## Lexical NLP and combined matching in V1.3
 
-`train-text-wdc` fits a train-only TF-IDF vocabulary/IDF and supervised pair classifier. Choose `tfidf` for headers plus sampled values, `tfidf-rules` to combine six text similarities with the four original rule features, or `tfidf-headers` for a header-only input ablation. These CPU-friendly classical NLP models need the existing optional `models` dependency; inference runs from validated JSON without scikit-learn. Vocabulary may retain sensitive source tokens and stays local.
+`train-text-wdc` fits a train-only TF-IDF vocabulary/IDF and supervised pair classifier. Choose `tfidf` for headers plus sampled values, `tfidf-rules` to combine six text similarities with the four original rule features, or `tfidf-headers` for a header-only input ablation. These CPU-friendly classical NLP models need the existing optional `models` dependency; inference runs from validated JSON without scikit-learn. Vocabulary selection uses explicit frequency/lexicographic ties and reports selected-term hashes for reproducibility. Vocabulary may retain sensitive source tokens and stays local.
 
 The existing `evaluate-wdc` command now accepts up to five frozen models alongside four rule controls. It preserves V1.2 artifacts and pair predictions, reports review proposal counts and artifact sizes, and optionally measures Python scoring allocations separately from untraced timing with `--measure-memory`. This allocation measurement excludes loaded model state/native memory and is not full per-model resident RAM.
 
-On the same 87-pair WDC subset, full TF-IDF reached F1 0.718 and combined text/rules 0.717 versus the frozen boosted-tree baseline's 0.665. Combined achieved higher recall with more false positives. These preliminary partial-label results do not establish significance, synonym understanding, database throughput or production readiness. The production matcher and approvals retain their behavior.
+On the same 87-pair WDC subset, full TF-IDF with deterministic vocabulary selection reached F1 0.715 and combined text/rules 0.712 versus the frozen boosted-tree baseline's 0.665. Combined achieved higher recall with more false positives. These preliminary partial-label results do not establish significance, synonym understanding, database throughput or production readiness. The production matcher and approvals retain their behavior.
 
 See [UPGRADE-v1.3.md](UPGRADE-v1.3.md) for installation, exact commands using your existing V1.2 models, input/feature definitions, limits and reproducible comparison. Semantic transformer models remain a separate future experiment.
 

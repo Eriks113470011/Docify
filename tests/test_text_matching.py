@@ -13,7 +13,7 @@ from docify.matching_model import digest, load_model
 from docify.text_matching import (MAX_SAMPLES, MAX_TEXT, PortableTfidf, TfidfState, case_documents,
     column_documents, cosine, feature_names, fit_documents, linear_score, load_text_model, normalize_text,
     terms, text_scores)
-from docify.text_training import train_text_wdc
+from docify.text_training import select_vocabulary, train_text_wdc
 from docify.wdc_data import collect_pairs, load_wdc, prepare_wdc
 from docify.wdc_experiments import evaluate_wdc, load_pair_model, train_wdc
 from wdc_support import alter_labels, members, table, write_zip
@@ -50,6 +50,47 @@ def test_normalization_sampling_and_column_position():
     assert all(values == "" for _, values in column_documents(raw, include_values=False))
     long = column_documents(table(["A" * 2000], [["B" * 10000]]), include_values=True)
     assert len(long[0][0]) <= MAX_TEXT and len(long[0][1]) == 160
+
+
+def test_vocabulary_cutoff_resolves_ties_by_term_independent_of_document_order():
+    documents = ["zeta beta", "alpha beta", "delta gamma"]
+    expected = {"alpha": 0, "beta": 1, "delta": 2}
+    vocabulary, report = select_vocabulary(documents, str.split, limit=3)
+    reordered, second = select_vocabulary(list(reversed(documents)), str.split, limit=3)
+    assert vocabulary == reordered == expected
+    assert report == second
+    assert report["cutoff_frequency"] == 1
+    assert report["terms_above_cutoff"] == 1
+    assert report["terms_tied_at_cutoff"] == 4
+    assert report["selected_at_cutoff"] == 2
+
+
+def test_vocabulary_selection_uses_raw_frequency_and_keeps_all_terms_when_uncapped():
+    vocabulary, report = select_vocabulary(["z z z a b", "a c"], str.split, limit=2)
+    assert vocabulary == {"a": 0, "z": 1}
+    assert report["selected_terms_sha256"] == digest(["a", "z"])
+    assert select_vocabulary(["z a a"], str.split, limit=10)[0] == {"a": 0, "z": 1}
+    with pytest.raises(ValueError, match="empty vocabulary"):
+        select_vocabulary([""], str.split)
+
+
+@pytest.mark.parametrize("limit", [0, -1, True, 4097])
+def test_vocabulary_selection_rejects_invalid_limits(limit):
+    with pytest.raises(ValueError): select_vocabulary(["text"], str.split, limit=limit)
+
+
+def test_text_training_bypasses_library_frequency_pruning(fitted_text, tmp_path, monkeypatch):
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    original = TfidfVectorizer.fit
+    def checked(self, raw_documents, y=None):
+        assert self.max_features is None
+        assert self.vocabulary is not None
+        assert list(self.vocabulary) == sorted(self.vocabulary)
+        assert sorted(self.vocabulary.values()) == list(range(len(self.vocabulary)))
+        return original(self, raw_documents, y)
+    monkeypatch.setattr(TfidfVectorizer, "fit", checked)
+    report = train_text_wdc(fitted_text[0], kind="tfidf", output=tmp_path / "fit")
+    assert report["vocabulary_selection"]["word"]["selected_terms"] == report["vocabulary_terms"]["word"]
 
 
 def test_portable_tfidf_known_weights_zero_vectors_and_cosine():
@@ -246,6 +287,9 @@ def test_text_cli_fit_and_evaluate(tmp_path):
     target = tmp_path / "model"
     result = cli("train-text-wdc", "--manifest", directory / "manifest.json", "--model", "tfidf-rules", "--output", target)
     assert result.returncode == 0, result.stderr
+    output = json.loads(result.stdout)
+    assert set(output["vocabulary_sha256"]) == {"word", "character"}
+    assert all(len(value) == 64 for value in output["vocabulary_sha256"].values())
     result = cli("evaluate-wdc", "--manifest", directory / "manifest.json", "--model", target / "model.json", "--split", "test", "--overlap-policy", "exclude", "--measure-memory", "--output", tmp_path / "out")
     assert result.returncode == 0, result.stderr
     assert "| tfidf-rules |" in result.stdout
