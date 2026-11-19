@@ -1,0 +1,34 @@
+[
+  {
+    "station_key": "0042",
+    "timestamp": "2026-01-01",
+    "temp_c": "8.5",
+    "rain_mm": 2,
+    "temp_backup": "9",
+    "remarks": "sensor checked"
+  },
+  {
+    "station_key": "0043",
+    "timestamp": "2026-01-02",
+    "temp_c": "unavailable",
+    "rain_mm": 0,
+    "temp_backup": "7",
+    "remarks": "maintenance"
+  },
+  {
+    "station_key": "0044",
+    "timestamp": "invalid-date",
+    "temp_c": 6,
+    "rain_mm": 1.5,
+    "temp_backup": "6",
+    "remarks": "clock failed"
+  },
+  {
+    "station_key": "0045",
+    "timestamp": "2026-01-04",
+    "temp_c": 0,
+    "rain_mm": 0,
+    "temp_backup": "0",
+    "remarks": "clear"
+  }
+]

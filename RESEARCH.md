@@ -22,11 +22,11 @@ These tests create/drop fresh `docify_test_<random id>` databases and require Mo
 
 ## 3. Compare models against frozen baselines
 
-The project task is field mapping/schema inference, with human review before conversion and import. Model experiments should address those tasks. The repository does not yet specify a final model architecture or include training code/weights.
+The project task is field mapping/schema inference, with human review before conversion and import. V1.1 provides offline logistic-regression and gradient-boosted-tree training/comparison tools described in `UPGRADE-v1.1.md`. No final architecture is selected and no real-data-trained weights are bundled. The synthetic demo is an engineering check, not paper evidence. The NASDAQ pilot is a previously inspected development baseline from one source family.
 
 First compare normalized exact names, fuzzy names, names/aliases and the existing hybrid on the same real corpus. Publish counts for mapped/unmapped accuracy, high-confidence precision/coverage, corrections, type inference, silent conversion errors and safe rejections. Separate unfamiliar schemas and source families in error analysis.
 
-The V1.0 candidate export provides supervised source/target pairs with name similarity, token overlap, type compatibility and value-pattern evidence. A mapped source has one positive candidate; an explicitly unmapped source has all negative candidates. This supports a later lightweight candidate classifier/ranker. Choose the model family after inspecting train/development evidence; tune abstention thresholds on development sources. Type inference needs its own labeled task/features and evaluation rather than reusing mapping labels as if they were type labels.
+The V1.0 candidate export provides supervised source/target pairs with name similarity, token overlap, type compatibility and value-pattern evidence. A mapped source has one positive candidate; an explicitly unmapped source has all negative candidates. V1.1 trains both classical learners on those signals directly from pinned manifests, tunes the recommendation threshold on development sources, and reports frozen predictions alongside all four rule controls. It measures conversion using each method's own predicted mappings separately from oracle-mapped conversion. Type inference needs its own labeled task/features and evaluation rather than reusing mapping labels as if they were type labels.
 
 Train only from train examples. Preserve source groups in any internal cross-validation. Record seeds, feature definitions, model/library versions, training time and artifact hashes. Evaluate a frozen model on final test sources once choices are fixed. Compare latency, process memory and correction burden alongside accuracy. An optional language model should come after the deterministic baseline is credible, with its own cost/latency and error analysis.
 
@@ -34,4 +34,6 @@ Train only from train examples. Preserve source groups in any internal cross-val
 
 A model proposes mappings/types and explains evidence. It does not confirm mappings, resolve identities, change validators, authorize writes or bypass comparison. Preserve rejection reports and human corrections as separately reviewed labels; do not automatically treat every past suggestion or successful database write as correct training truth.
 
-Persistent review plans, resumable jobs, streaming, shared deployment access control, PDF/OCR and broader joins remain separate future work. Model training and real-dataset collection are not silently performed by V1.0.
+After classical mapping experiments, compare an NLP matcher and a rules/NLP combination on the same independently labeled splits. Keep semantic models' compute/memory costs and review burden visible. Schema-design and index advisors need a separate workload benchmark: measure query latency, write cost, storage and correctness for explicit design alternatives before claiming database efficiency improvements. More model families are useful when they test a hypothesis, rather than simply increasing the model count.
+
+Persistent review plans, resumable jobs, streaming, shared deployment access control, PDF/OCR and broader joins remain separate future work. V1.1 requires explicitly invoked offline commands; it does not silently train from successful imports or change the production matcher.

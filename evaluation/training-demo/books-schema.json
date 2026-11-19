@@ -1,0 +1,46 @@
+{
+  "record_key": "catalog_id",
+  "fields": [
+    {
+      "name": "catalog_id",
+      "type": "string",
+      "required": true,
+      "nullable": false,
+      "aliases": [
+        "inventory_id"
+      ]
+    },
+    {
+      "name": "book_title",
+      "type": "string",
+      "required": true,
+      "nullable": false,
+      "aliases": [
+        "title"
+      ]
+    },
+    {
+      "name": "genre",
+      "type": "string"
+    },
+    {
+      "name": "price",
+      "type": "number",
+      "required": true,
+      "nullable": false,
+      "minimum": 0,
+      "aliases": [
+        "unit_cost"
+      ]
+    },
+    {
+      "name": "available",
+      "type": "boolean",
+      "required": true,
+      "nullable": false,
+      "aliases": [
+        "in_print"
+      ]
+    }
+  ]
+}

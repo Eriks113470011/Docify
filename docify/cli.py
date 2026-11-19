@@ -30,6 +30,17 @@ def main():
     evaluate.add_argument("--split", choices=("smoke", "train", "development", "test"), required=True)
     evaluate.add_argument("--output", type=Path, required=True, help="New results directory; never overwrites an earlier run")
     evaluate.add_argument("--case-timeout", type=int, choices=range(1, 601), default=120, metavar="1..600")
+    train = commands.add_parser("train", help="Fit an offline matcher using train/development splits; no database writes")
+    train.add_argument("--manifest", type=Path, required=True)
+    train.add_argument("--model", choices=("logistic", "gradient-boosting"), required=True)
+    train.add_argument("--output", type=Path, required=True, help="New directory for JSON model and diagnostics")
+    train.add_argument("--seed", type=int, default=42)
+    train.add_argument("--minimum-precision", type=float, default=0.95)
+    frozen = commands.add_parser("evaluate-model", help="Compare a frozen JSON matcher with four rules offline")
+    frozen.add_argument("--manifest", type=Path, required=True)
+    frozen.add_argument("--model", type=Path, required=True, help="Path to model.json")
+    frozen.add_argument("--split", choices=("development", "test"), required=True)
+    frozen.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "serve":
         if args.env_file is not None:
@@ -41,6 +52,22 @@ def main():
         uvicorn.run("docify.api:app", host="127.0.0.1", port=args.port)
         return
     try:
+        if args.command == "train":
+            from .training import train_model
+            report = train_model(args.manifest, kind=args.model, output=args.output, seed=args.seed,
+                                 minimum_precision=args.minimum_precision)
+            print(dumps({"output": str(args.output), "model": report["model"], "policy": report["policy"],
+                         "train": report["train"], "development": report["development"],
+                         "development_metrics": report["development_metrics"]}, indent=2))
+            return
+        if args.command == "evaluate-model":
+            from .model_evaluation import evaluate_model
+            report = evaluate_model(args.manifest, model_path=args.model, split=args.split, output=args.output)
+            print(dumps({"output": str(args.output), "split": args.split, "sources": report["sources"],
+                         "mapping": report["mapping"], "conversion": report["conversion"]}, indent=2))
+            if report["conversion"]["oracle"]["row_mismatches"]:
+                parser.exit(1, "Docify: oracle conversion differs from labels; inspect row-results.jsonl\n")
+            return
         if args.command == "evaluate":
             from .evaluation import run_evaluation
             from subprocess import TimeoutExpired

@@ -1,0 +1,74 @@
+{
+  "fields": [
+    {
+      "source": "station_key",
+      "target": "station_id"
+    },
+    {
+      "source": "timestamp",
+      "target": "measured_at"
+    },
+    {
+      "source": "temp_c",
+      "target": "temperature"
+    },
+    {
+      "source": "rain_mm",
+      "target": "precipitation"
+    },
+    {
+      "source": "temp_backup",
+      "target": null
+    },
+    {
+      "source": "remarks",
+      "target": null
+    }
+  ],
+  "rows": [
+    {
+      "row": 1,
+      "outcome": "accepted",
+      "document": {
+        "station_id": "0042",
+        "measured_at": {
+          "$date": "2026-01-01T00:00:00.000Z"
+        },
+        "temperature": 8.5,
+        "precipitation": 2.0
+      }
+    },
+    {
+      "row": 2,
+      "outcome": "rejected",
+      "errors": [
+        {
+          "field": "temperature",
+          "code": "conversion"
+        }
+      ]
+    },
+    {
+      "row": 3,
+      "outcome": "rejected",
+      "errors": [
+        {
+          "field": "measured_at",
+          "code": "conversion"
+        }
+      ]
+    },
+    {
+      "row": 4,
+      "outcome": "accepted",
+      "document": {
+        "station_id": "0045",
+        "measured_at": {
+          "$date": "2026-01-04T00:00:00.000Z"
+        },
+        "temperature": 0.0,
+        "precipitation": 0.0
+      }
+    }
+  ]
+}

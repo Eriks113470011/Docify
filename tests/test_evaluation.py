@@ -55,7 +55,8 @@ def test_smoke_corpus_complete_and_database_free(monkeypatch):
 def test_run_subprocess_reports_reproducible_content_and_no_overwrite(tmp_path):
     output = tmp_path / "run-1"
     report = run_evaluation(SMOKE / "manifest.json", split="smoke", output=output)
-    assert report["docify_version"] == "1.0.0"
+    from docify import __version__
+    assert report["docify_version"] == __version__
     assert report["mapping"]["exact"]["mapping_accuracy"]["numerator"] == 6
     assert report["mapping"]["hybrid"]["mapping_accuracy"]["denominator"] == 18
     assert report["conversion"]["silent_conversion_errors"] == 0
