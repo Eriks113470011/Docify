@@ -41,6 +41,20 @@ def main():
     frozen.add_argument("--model", type=Path, required=True, help="Path to model.json")
     frozen.add_argument("--split", choices=("development", "test"), required=True)
     frozen.add_argument("--output", type=Path, required=True)
+    wdc_prepare = commands.add_parser("prepare-wdc", help="Audit and pin a local T2D-SM-WH ZIP; no extraction or database writes")
+    wdc_prepare.add_argument("--archive", type=Path, required=True)
+    wdc_prepare.add_argument("--output", type=Path, required=True)
+    wdc_train = commands.add_parser("train-wdc", help="Fit explicit WDC pair labels; never invent row-conversion truth")
+    wdc_train.add_argument("--manifest", type=Path, required=True)
+    wdc_train.add_argument("--model", choices=("logistic", "gradient-boosting"), required=True)
+    wdc_train.add_argument("--output", type=Path, required=True)
+    wdc_train.add_argument("--seed", type=int, default=42)
+    wdc_evaluate = commands.add_parser("evaluate-wdc", help="Compare frozen pair models and four rule controls")
+    wdc_evaluate.add_argument("--manifest", type=Path, required=True)
+    wdc_evaluate.add_argument("--model", type=Path, action="append", required=True, help="Repeat for both trained pair models")
+    wdc_evaluate.add_argument("--split", choices=("development", "test"), required=True)
+    wdc_evaluate.add_argument("--overlap-policy", choices=("error", "exclude"), default="error")
+    wdc_evaluate.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "serve":
         if args.env_file is not None:
@@ -52,6 +66,25 @@ def main():
         uvicorn.run("docify.api:app", host="127.0.0.1", port=args.port)
         return
     try:
+        if args.command == "prepare-wdc":
+            from .wdc_data import prepare_wdc
+            report = prepare_wdc(args.archive, output=args.output)
+            print(dumps({"output": str(args.output), **report}, indent=2))
+            return
+        if args.command == "train-wdc":
+            from .wdc_experiments import train_wdc
+            report = train_wdc(args.manifest, kind=args.model, output=args.output, seed=args.seed)
+            print(dumps({"output": str(args.output), "model": report["model"], "train": report["train"],
+                "development": report["development"], "threshold": report["threshold"],
+                "development_f1": report["development_metrics"]["f1"]}, indent=2))
+            return
+        if args.command == "evaluate-wdc":
+            from .wdc_experiments import evaluate_wdc
+            report = evaluate_wdc(args.manifest, model_paths=args.model, split=args.split,
+                output=args.output, overlap_policy=args.overlap_policy)
+            print(f"Results: {args.output}\n")
+            print((args.output / "report.md").read_text(encoding="utf-8"))
+            return
         if args.command == "train":
             from .training import train_model
             report = train_model(args.manifest, kind=args.model, output=args.output, seed=args.seed,
