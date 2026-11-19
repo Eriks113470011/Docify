@@ -85,6 +85,9 @@ def load_benchmark_model(path):
     if payload.get("format") == "docify.text-pair-matcher":
         from .text_matching import load_text_model
         return load_text_model(path)
+    if payload.get("format") == "docify.semantic-pair-matcher":
+        from .semantic_matching import load_semantic_model
+        return load_semantic_model(path)
     raise ValueError("Unsupported WDC model format")
 
 
@@ -92,9 +95,12 @@ def model_kind(model):
     return model.definition.parameters.kind if isinstance(model, PairModel) else model.definition.kind
 
 
-def score_benchmark_model(cases, entries, model):
+def score_benchmark_model(cases, entries, model, *, encoder_path=None, details=None):
     if isinstance(model, PairModel):
         return learned_scores(feature_values(cases), model.definition.parameters)
+    if model.format == "docify.semantic-pair-matcher":
+        from .semantic_matching import semantic_scores
+        return semantic_scores(cases, entries, model.definition, encoder_path, details)
     from .text_matching import text_scores
     return text_scores(cases, entries, model.definition)
 
@@ -162,7 +168,8 @@ def corpus_summary(cases):
 
 def code_hashes():
     return {name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
-        for name in ("wdc_data.py", "wdc_experiments.py", "inference.py", "matching_model.py", "training.py", "text_matching.py", "text_training.py")}
+        for name in ("wdc_data.py", "wdc_experiments.py", "inference.py", "matching_model.py", "training.py", "text_matching.py", "text_training.py",
+            "semantic_encoder.py", "semantic_matching.py", "semantic_training.py")}
 
 
 def train_wdc(manifest_path, *, kind, output, seed=42):
@@ -252,18 +259,23 @@ def train_wdc(manifest_path, *, kind, output, seed=42):
     return report
 
 
-def evaluate_wdc(manifest_path, *, model_paths, split, output, overlap_policy="error", measure_memory=False):
+def evaluate_wdc(manifest_path, *, model_paths, split, output, overlap_policy="error", measure_memory=False, encoder_path=None):
     if split not in {"development", "test"} or overlap_policy not in {"error", "exclude"}:
         raise ValueError("Choose development/test and error/exclude overlap policy")
     if output.exists():
         raise ValueError("Choose a new output directory; existing experiments are never overwritten")
-    if not 1 <= len(model_paths) <= 5:
-        raise ValueError("Supply one to five frozen benchmark models")
+    if not 1 <= len(model_paths) <= 7:
+        raise ValueError("Supply one to seven frozen benchmark models")
     if type(measure_memory) is not bool:
         raise ValueError("Memory measurement flag must be boolean")
     if measure_memory:
         import tracemalloc
     models = [load_benchmark_model(path) for path in model_paths]
+    if any(m.format == "docify.semantic-pair-matcher" for m in models):
+        if encoder_path is None:
+            raise ValueError("Semantic evaluation requires --encoder pointing to prepare-encoder output")
+        from .semantic_encoder import verify_encoder
+        verify_encoder(encoder_path)
     names = [model_kind(m) for m in models]
     if len(names) != len(set(names)):
         raise ValueError("Compare at most one model of each kind")
@@ -281,7 +293,7 @@ def evaluate_wdc(manifest_path, *, model_paths, split, output, overlap_policy="e
     cases = [c for c in all_cases if c.spec not in excluded]
     if not cases:
         raise ValueError("No independent WDC pairs remain")
-    fields, summaries, timings, memory, memory_seconds = [], {}, {}, {}, {}
+    fields, summaries, timings, memory, memory_seconds, semantic_details = [], {}, {}, {}, {}, {}
     memory_unavailable = measure_memory and tracemalloc.is_tracing()
     for name in [*METHODS, *names]:
         if name in METHODS:
@@ -289,11 +301,19 @@ def evaluate_wdc(manifest_path, *, model_paths, split, output, overlap_policy="e
             threshold = .55
         else:
             model = models[names.index(name)]
-            generate = lambda model=model: score_benchmark_model(cases, entries, model)
+            if model.format == "docify.semantic-pair-matcher":
+                details = {}
+                generate = lambda model=model, details=details: score_benchmark_model(cases, entries, model, encoder_path=encoder_path, details=details)
+                semantic_details[name] = details
+            else:
+                generate = lambda model=model: score_benchmark_model(cases, entries, model)
             threshold = model.definition.threshold
         before = time.perf_counter()
         scores = generate()
         timings[name] = time.perf_counter() - before
+        if name in semantic_details:
+            # Keep details from the untraced first pass; replay has a fresh session too.
+            semantic_details[name] = dict(semantic_details[name])
         if measure_memory and not memory_unavailable:
             before = time.perf_counter()
             tracemalloc.start()
@@ -311,6 +331,8 @@ def evaluate_wdc(manifest_path, *, model_paths, split, output, overlap_policy="e
         summaries[name] = {"threshold": threshold, **result}
     if load_wdc(manifest_path)[1] != manifest_sha or any(load_benchmark_model(p).sha256 != m.sha256 for p, m in zip(model_paths, models)):
         raise ValueError("WDC inputs or models changed during evaluation")
+    if semantic_details:
+        verify_encoder(encoder_path)
     report = {"format": "docify.wdc-evaluation", "docify_version": __version__, "protocol": "wdc-labeled-pairs-v1",
         "split": split, "archive_sha256": manifest.archive.sha256, "manifest_sha256": manifest_sha,
         "models": {model_kind(m): m.sha256 for m in models}, "official_selected_split": corpus_summary(all_cases),
@@ -324,6 +346,7 @@ def evaluate_wdc(manifest_path, *, model_paths, split, output, overlap_policy="e
         "methods": summaries, "prediction_seconds": timings, "python_scoring_peak_allocated_bytes": memory,
         "memory_replay_seconds": memory_seconds, "memory_measurement_requested": measure_memory,
         "memory_measurement_unavailable_existing_trace": memory_unavailable,
+        "semantic_encoder_runs": semantic_details,
         "total_seconds": time.perf_counter() - started, "peak_process_rss_bytes": peak_rss(),
         "notes": ["Scores classify only explicit positive/negative benchmark annotations; unlisted pairs remain unknown.",
             "All source/target candidates are ranked. Recall@k is known-positive-pair coverage, not complete source mapping accuracy.",
@@ -334,6 +357,8 @@ def evaluate_wdc(manifest_path, *, model_paths, split, output, overlap_policy="e
             "Timing covers candidate generation/scoring and excludes shared initial corpus parsing/profiling and metrics. RSS is process lifetime including imports/all methods, not database throughput.",
             "Text scoring additionally reads bounded CSV column text from raw tables; timings include that additional CSV/text preparation. Loaded artifact bytes measure serialized size, not RAM.",
             "Optional tracemalloc replay measures fresh Python allocations inside scoring after corpus/models are loaded. It excludes loaded model state, parsing/profiling and native allocations; it is not total per-model resident memory. Prediction timing uses the preceding untraced pass.",
+            "Semantic scoring includes pinned weight verification, CPU session load, bounded text preparation and fresh embeddings per model/pass. No cross-model embedding cache. Encoder substage timings are reported separately; imports may already be warm.",
+            "ONNX native allocations are invisible to tracemalloc. For total-process memory comparisons run one model per fresh CLI process and compare peak_process_rss_bytes, including shared data/rules/runtime overhead.",
             "No MongoDB operations, production matcher changes or source data values in the diagnostics."]}
     text = ["# WDC labeled-pair evaluation", "", f"Split: {split}. Evaluated table pairs: {len(cases)}; excluded: {len(excluded)}.", "",
         "| Method | Precision | Recall | F1 | Labeled accuracy |", "| --- | --- | --- | --- | --- |"]
