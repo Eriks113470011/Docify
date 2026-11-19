@@ -1,60 +1,71 @@
-# Verification for Docify 1.2.0
+# Verification for Docify 1.3.0
 
-Based on V1.1 review commit `a0700ca4f24f3dfa464917139f8520c22a63e994` in `Eriks113470011/Docify`, PR #8. All 130 locally tracked baseline files matched the V1.1 GitHub tree by Git blob hash. Five additional legacy remote files are preserved by the remote base-tree overlay. V1.1 remains unmerged; V1.2 is a separate stacked review branch.
+Based on merged V1.2 main commit `1ab1af80e517d06332887b4c8d875967f98cca09` in `Eriks113470011/Docify`, tree `caec318edbb3a79a4a72fbde007d82e39c7f0570`. All 135 locally tracked baseline files matched GitHub by Git blob hash before changes. Additional legacy remote entries are preserved by the base-tree overlay. V1.3 is published separately for review.
 
 | Check | Result |
 | --- | --- |
-| Full Python suite with both optional learners | 397 passed |
-| New WDC adapter/experiment tests | 38 passed |
-| Opt-in native MongoDB tests | 8 skipped; no dedicated URI supplied |
-| JavaScript syntax | All nine scripts passed |
-| Existing DOM-contract harness against local APIs | Passed; no MongoDB deployment writes |
-| Uploaded WDC ZIP | Original bytes preserved; 359 CSV files, 178 table pairs across three splits |
-| Train/development annotations | 1,055/322 explicit labels; test labels not parsed for fitting/selection |
-| Real fits and portable parity | Both passed; maximum absolute error below 1e-9 |
-| Exact cross-split byte audit | Two test source tables duplicate training sources |
-| Test evaluation | Explicit exclusions leave 87 pairs and 1,239 labeled correspondences |
-| Frozen subset labeled-pair F1 | Logistic 0.659; boosted trees 0.665; best rule controls 0.616 |
-| Wheel metadata | Version 1.2.0 and optional models extra |
-| Wheel application source/assets | All 55 match tested source bytes |
-| Extracted-wheel inference | Six-method WDC development evaluation passed with training imports blocked |
-| Whitespace check | Passed |
+| Full Python suite with optional learners installed | 433 passed |
+| New lexical NLP tests | 36 passed |
+| Opt-in live MongoDB tests | 8 skipped; no dedicated test URI supplied |
+| JavaScript syntax | Nine scripts passed |
+| Local API/DOM-contract harness | Passed; no MongoDB deployment writes |
+| Real TF-IDF, combined and header-only fits | Passed on the pinned WDC train/development splits |
+| Fitted/exported vector parity | Maximum absolute error about 2.22e-16 |
+| Fitted/exported pair-feature parity | Maximum absolute error about 1.22e-15 |
+| Fitted/exported probability parity | Maximum absolute error about 1.06e-15 |
+| Frozen V1.2 model compatibility | Both original JSON definitions load unchanged |
+| Prior six methods' detailed test predictions | Byte-identical to saved V1.2 JSONL output |
+| Wheel metadata | Version 1.3.0 and existing optional models extra |
+| Wheel source integrity | All 57 application modules/assets match tested source bytes |
+| Extracted-wheel ordinary inference | Nine-method development evaluation with sklearn/numpy/joblib/pickle imports blocked |
+| Extracted-wheel optional allocation replay | Passed with ML imports and pickle deserialization blocked |
+| Git whitespace check | Passed |
 
-## Archive and annotation checks
+## Text representation and safe export
 
-The uploaded archive SHA-256 is `e3c5f4c4313ac7c000f9c6531383a6d21e56658378c2698f5ff757688feda7e7`. Preparation retains the original ZIP, creates a pinned manifest and audits split membership/table byte overlap. It performs no path extraction and hashes rather than parses test labels. Empty notebook-checkpoint directories in this ZIP are accepted; their files would not be imported.
+The two full-text variants fit identical word/character vocabulary and IDF on training columns only. They use word unigrams/bigrams and boundary-aware character 3–5-grams over normalized headers and bounded first-20 unique value samples. Their classifiers use six text features or those features plus the four original rule features. The header-only ablation retrains representation/classifier without value text and uses two features. Normalization/sampling/tokenization and document/vocabulary bounds are fixed before test evaluation.
 
-Tests reject traversal/absolute/backslash paths, unexpected files, links, duplicate entries, malformed ZIPs, compressed/expanded budget violations, manifest path/hash/member/version changes, duplicate cases and missing splits. Table/annotation checks cover ragged or malformed CSV, header-only tables, duplicate annotations, wrong indices/headers, invalid labels, unknown tables, missing table labels and malformed label-column names. Positional identities preserve duplicate column names and multiple positive sources for a target. The adapter does not assert that supplied labels are semantically correct; they remain benchmark annotations requiring appropriate research scrutiny.
+Tests compare tokenization with the installed scikit-learn analyzers, exercise Unicode/acronyms/camel-case/duplicate headers, sampling/truncation/deduplication, known TF-IDF weights, zero/OOV vectors and cosine normalization. Actual fits verify vector, pair-feature and final-probability parity. Strict JSON export/loading rejects malformed versions, feature order/dimensions, coefficient/vocabulary shape mismatches, duplicate terms, invalid/nonfinite IDF, analyzer roles, overlapping train/development provenance, altered checksums/implementations, unknown properties, non-JSON and oversized files. Stable sigmoid and feature range checks are retained.
 
-Synthetic fixtures verify that unlisted pairs are absent from loss/metric denominators, unknown positive proposals are counted separately, and no complete source-unmapped accuracy or conversion/type ground truth is fabricated. The real subset contains 1,169 unknown column pairs in addition to its 1,239 explicit labels. Pair decisions do not enforce a one-to-one mapping.
+Changed development text and malformed test labels leave fitted vocabulary/IDF/classifier weights unchanged; the trainer parses only train/development splits. The header-only model's vocabulary excludes sampled instance tokens. Corpus changes during fitting invalidate publication. Existing run directories are not overwritten. Model vocabulary may contain sensitive source tokens even though diagnostics omit raw values/vocabulary; weights and artifacts remain local.
 
-## Training, freeze and evaluation
+## Frozen experiment
 
-Actual scikit-learn 1.8.0 fits use only explicitly labeled train pairs, fixed V1.1 hyperparameters, balanced candidate-class weights and seed 42. Thresholds select development labeled-pair F1 on a fixed 21-point grid; both selected 0.60 before test labels were parsed. The logistic maximum fitted/exported probability difference was approximately 2.22e-16; boosted trees approximately 1.11e-16. Code, input/model hashes, dependency versions, trial metrics and timing are recorded in local reports.
+The real run uses Python 3.12.14, scikit-learn 1.8.0 and NumPy 2.3.5. All classifiers use fixed C=1/LBFGS/1,000 iterations, balanced candidate-class sample weights and seed 42. Vocabulary/IDF and supervised parameters fit train only (1,055 explicit labels); the 322 development labels select thresholds by F1, then precision, then higher threshold on a fixed 0.05 grid.
 
-The initial frozen model definition checksums were:
+Definitions frozen before V1.3 test scoring:
 
-| Model | SHA-256 |
-| --- | --- |
-| Logistic | `38e775911bd9b051c9651d0bd5cc8491e5b2aec6b96a85217b4fc605de341959` |
-| Boosted trees | `14dd95809f251e8aa0db80063a4f96ee8c3d51114d1b919816bc6a91b064aff9` |
+| Model | Threshold | Definition SHA-256 |
+| --- | ---: | --- |
+| TF-IDF full text | 0.75 | `72744a99244d236098a1194690e58c7852deb1a7fb8e0c909218f5c92e72c144` |
+| TF-IDF + rules | 0.65 | `7ed51ddbbc7a4cfcacdefda72d28a637f86e7e04cb6470cf9b980de961de3d78` |
+| TF-IDF headers | 0.35 | `7771299af77cb808106f000b67c927404444142c8278e431ec0f06e08bb125bc` |
 
-Tests show that changed/unparseable test labels leave train-fit parameters and development-selected thresholds unchanged. Input changes during fitting and model changes during evaluation prevent publication. Cross-role table-byte overlap blocks preparation/fitting for development. Test overlap blocks evaluation before label parsing unless an explicit exclusion policy is supplied. Exclusions retain original split files and report official/evaluated populations separately. Earlier run directories are never overwritten.
+The existing archive SHA-256 remains `e3c5f4c4313ac7c000f9c6531383a6d21e56658378c2698f5ff757688feda7e7`. Both source/target byte-role checks and the original two explicit exclusions are retained. Default test evaluation still blocks before reading test labels when overlap exists. The resulting population remains 87 pairs, 205 positive labels, 1,034 negative labels and 1,169 unknown candidate pairs. Unknown pairs do not enter supervised loss or labeled metric denominators.
 
-The real archive has 71 train, 18 development and 89 test pairs. Two differently named test source tables match train bytes exactly. Excluding these two retains 87 pairs, 205 positive labels and 1,034 negative labels. Under the adapted independent-pair protocol, logistic finds 113 labeled true positives with 25 false positives; boosted trees find 115 with 26 false positives. These measurements are preliminary and do not establish statistical significance, broad generalization or equivalence to published benchmark scoring protocols.
+| Method | Precision | Recall | F1 | Labeled TP / FP | Unknown positive proposals |
+| --- | ---: | ---: | ---: | --- | ---: |
+| Boosted-tree baseline | 0.816 | 0.561 | 0.665 | 115 / 26 | 10 |
+| TF-IDF full text | 0.757 | 0.683 | 0.718 | 140 / 45 | 52 |
+| TF-IDF + rules | 0.717 | 0.717 | 0.717 | 147 / 58 | 59 |
+| TF-IDF headers | 0.705 | 0.629 | 0.665 | 129 / 54 | 40 |
 
-## Application and packaging
+The original six methods' source/target indices, labels, scores and decisions match the complete saved V1.2 test JSONL prefix byte-for-byte. This extends a previously inspected public benchmark; it is not a fresh final research holdout. The combined model increases recall/proposals without improving F1 over pure full text in this run. No statistical significance, broad generalization or universally superior model is claimed.
 
-The existing Python suite remains green. The DOM harness retains search/pages after 100, filtered downloads, full-batch scope, stale-response guards, schema/unique gates, pipeline restoration/transfer and safe text rendering. Only interface version labels changed; no rendered-browser visual walkthrough was performed.
+## Runtime, allocations and packaging
 
-The wheel contains all 55 application modules/assets with bytes matching tested source. A fresh process imports only the extracted wheel outside the source tree and evaluates all six methods on the 18-pair/322-label WDC development split while blocking sklearn/numpy/pickle/joblib imports. An invalid MongoDB URI remains unused. Pair artifacts use a separate strict JSON format, with bounded parameters/trees, checksums and a feature implementation hash; the V1.1 complete-mapping loader rejects them.
+Scoring timing is collected before a separate optional tracemalloc replay. Replay predictions must equal the first pass. Existing external allocation traces are preserved and marked unavailable for this measurement. Tests exercise mixed old/new model loading, all nine methods, default overlap rejection, unchanged partial-label denominators, unconfirmed output, model size reporting and allocation trace behavior. Model/corpus rechecks and earlier invalid-input/no-overwrite contracts remain active. No MongoDB operation is attempted during training/evaluation.
 
-## Limits and work not performed
+On the recorded test run, full-text/combined artifact sizes were 404,574/404,791 bytes, versus 115,998 bytes for boosted trees. Their fresh Python scoring allocation peaks were approximately 12.62/12.87 MiB versus 0.59 MiB. These exclude already loaded model state, shared parsed/profiled data and native allocations. They are not total resident RAM per model. Text timing includes additional bounded CSV/text preparation, while shared initial parsing/profiling and metrics are excluded. Process RSS includes all models/imports/cases over the process lifetime; none of these measurements is database throughput or observed human review time.
 
-No raw WDC tables, archive, trained model weights or run outputs are committed. Only code, synthetic test fixtures and aggregate verification results are published. No Atlas deployment writes or native integration-suite runs were performed. The user's earlier NASDAQ/Atlas observations remain separate development-pilot evidence, documented in V1.1; they are not reinterpreted as WDC conversion or database-workload evidence.
+All 57 wheel application files match final source bytes. Two fresh processes import only the extracted wheel outside the source tree and evaluate the nine methods on the 18-pair/322-label development split. Ordinary evaluation blocks sklearn/numpy/joblib/pickle imports. Allocation mode blocks ML imports and pickle load/loads; Python's standard memory profiler may import pickle internally, but no serialized model payload is deserialized through it. An invalid MongoDB URI remains unused. The optional profiler is imported only when requested.
 
-Exact table hashes and pair IDs detect a subset of leakage, not semantic derivatives or complete source-family independence. Partial labels limit the meaning of precision/recall; unlisted proposals remain unknown. Independent pair classification differs from global one-to-one matching, complete source mapping and real human review-time measurement. No row-conversion accuracy, type-label accuracy, NLP model, production-model integration or database schema/index optimization is measured or implemented here.
+The existing DOM harness retains search/pages after 100, filtered downloads, full-batch scope, stale-response guards, schema/unique gates, pipeline restoration/transfer and safe text rendering. Only UI version labels changed; a rendered-browser visual walkthrough was not performed.
 
-Model commands remain synchronous and in memory without worker timeouts. RSS includes imports/all cases/methods over the process lifetime; prediction timing excludes parsing/profiling/metrics. These figures are not incremental per-method memory or database throughput. Final filesystem failures can leave an incomplete new output directory. Hashes do not authenticate model/label authorship. Two upstream deprecation warnings remain: AnyIO/pytest CallSpec2 and Starlette/HTTPX.
+## Limits
 
-See `UPGRADE-v1.2.md` for the exact local commands, exclusion identities, complete result table and research protocol.
+These are classical lexical NLP models, with no pretrained semantic embeddings or transformer training. Exact-byte/pair-ID checks cannot prove independent source families or detect all semantic derivatives. Partial annotations and independent pair classification differ from complete source mapping or global one-to-one assignment. Scores are uncalibrated, all proposals require review, and increased recall comes with additional false-positive/unknown inspection volume.
+
+No raw corpus, learned vocabulary, weights or run outputs are committed. No Atlas writes or live integration-suite runs were performed. No production-model integration, row-conversion/type ground truth, database schema/index optimization or representative workload benchmark is introduced. The source/table/label budgets remain, with additional text/model bounds documented in `UPGRADE-v1.3.md`. Commands are synchronous/in memory without worker timeouts; final filesystem errors can leave an incomplete new output directory. Hashes detect changes without authenticating label/model authorship.
+
+Two upstream warnings remain in this environment: AnyIO/pytest CallSpec2 and Starlette/HTTPX. See `UPGRADE-v1.3.md` for installation, commands, full results, limits and metric definitions.

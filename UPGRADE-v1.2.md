@@ -2,7 +2,7 @@
 
 V1.2 adds an offline adapter for the **T2D-SM-WH** variant of the [Web Data Commons Schema Matching Benchmark](https://webdatacommons.org/structureddata/smb/). It preserves supplied column indices, positive/negative annotations and official split assignments. The task is column-pair classification and ranking; no row-conversion ground truth is invented. Existing ingestion, V1.0/V1.1 commands, production matching and MongoDB write approvals retain their behavior.
 
-The V1.2 review branch builds on the still-unmerged V1.1 branch. Review/merge V1.1 first, then V1.2. No merge is performed automatically.
+V1.1 and V1.2 have been merged into main. The installation below retains the original V1.2 baseline-branch workflow; `UPGRADE-v1.3.md` covers the newer NLP comparison using the same saved baseline artifacts.
 
 ## Install
 
