@@ -1,6 +1,6 @@
 # Docify
 
-**V1.3: reviewed MongoDB ingestion with offline rule, classical and lexical NLP matching experiments.**
+**V1.4: reviewed MongoDB ingestion with offline rule, lexical NLP and frozen semantic embedding experiments.**
 
 Docify profiles CSV, Excel and JSON sources, suggests schemas and mappings, and lets you review conversions before assembling MongoDB documents. Its merge workflow supports one-to-one objects, one-to-many arrays, exact-key joins, conflict review and lineage. Saved pipelines can be reused on renamed or reordered files. A read-only database comparison shows new, changed and unchanged documents before approved imports.
 
@@ -29,6 +29,12 @@ DOCIFY_COLLECTION=students
 
 Restart with `python3 -m docify.cli serve --env-file .env`. The explicit file overrides stale exported settings and a missing file is an error. Normal startup automatically reads `.env`, with existing exported environment variables taking priority. Values are loaded without dollar-sign interpolation. Connection credentials remain on the server. Keep your existing working `.env` when upgrading; `.env.example` is only a template. `compose.yaml` provides an optional local MongoDB service for Docker users.
 
+## Semantic matching in V1.4
+
+V1.4 adds a pinned local MiniLM CPU encoder, a semantic logistic head and a semantic-plus-rules head. Only the heads train on explicit WDC train labels; development selects thresholds. Compare all seven learned models and four rule controls without changing the production review/import workflow. Encoder downloads are explicit and verified; later inference stays local with runtime telemetry disabled before import.
+
+See [UPGRADE-v1.4.md](UPGRADE-v1.4.md) for installation, the one-time encoder download, training/comparison commands, memory measurement scopes and test instructions. These are column-matching experiments, not database performance measurements.
+
 ## Lexical NLP and combined matching in V1.3
 
 `train-text-wdc` fits a train-only TF-IDF vocabulary/IDF and supervised pair classifier. Choose `tfidf` for headers plus sampled values, `tfidf-rules` to combine six text similarities with the four original rule features, or `tfidf-headers` for a header-only input ablation. These CPU-friendly classical NLP models need the existing optional `models` dependency; inference runs from validated JSON without scikit-learn. Vocabulary selection uses explicit frequency/lexicographic ties and reports selected-term hashes for reproducibility. Vocabulary may retain sensitive source tokens and stays local.
@@ -37,7 +43,7 @@ The existing `evaluate-wdc` command now accepts up to five frozen models alongsi
 
 On the same 87-pair WDC subset, full TF-IDF with deterministic vocabulary selection reached F1 0.715 and combined text/rules 0.712 versus the frozen boosted-tree baseline's 0.665. Combined achieved higher recall with more false positives. These preliminary partial-label results do not establish significance, synonym understanding, database throughput or production readiness. The production matcher and approvals retain their behavior.
 
-See [UPGRADE-v1.3.md](UPGRADE-v1.3.md) for installation, exact commands using your existing V1.2 models, input/feature definitions, limits and reproducible comparison. Semantic transformer models remain a separate future experiment.
+See [UPGRADE-v1.3.md](UPGRADE-v1.3.md) for the lexical baseline's input/feature definitions, limits and reproducible comparison.
 
 ## Real column-pair benchmark introduced in V1.2
 
@@ -230,7 +236,7 @@ This is a local development tool with no accounts. It binds to `127.0.0.1`, chec
 
 ## Verification and upgrade walkthroughs
 
-See `UPGRADE-v1.3.md` for NLP/combined experiments and `UPGRADE-v1.2.md` for the WDC baseline, `UPGRADE-v1.1.md` for complete-mapping training/comparison, and `UPGRADE-v1.0.md` for the original rule evaluation walkthrough. `UPGRADE-v0.9.md` covers searchable previews. `UPGRADE-v0.8.md` covers portable pipelines. `UPGRADE-v0.7.md` covers version restoration. `UPGRADE-v0.6.md` covers duplicate-email checks. `UPGRADE-v0.5.md` covers schema checks. `UPGRADE-v0.4.md` describes the earlier partial-failure behavior. See `VERIFICATION.md` for actual test results and limits.
+See `UPGRADE-v1.4.md` for semantic experiments, `UPGRADE-v1.3.md` for lexical/combined experiments and `UPGRADE-v1.2.md` for the WDC baseline, `UPGRADE-v1.1.md` for complete-mapping training/comparison, and `UPGRADE-v1.0.md` for the original rule evaluation walkthrough. `UPGRADE-v0.9.md` covers searchable previews. `UPGRADE-v0.8.md` covers portable pipelines. `UPGRADE-v0.7.md` covers version restoration. `UPGRADE-v0.6.md` covers duplicate-email checks. `UPGRADE-v0.5.md` covers schema checks. `UPGRADE-v0.4.md` describes the earlier partial-failure behavior. See `VERIFICATION.md` for actual test results and limits.
 
 ```bash
 python3 -m pytest -q

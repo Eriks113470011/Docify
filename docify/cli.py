@@ -54,9 +54,18 @@ def main():
     text_train.add_argument("--model", choices=("tfidf", "tfidf-rules", "tfidf-headers"), required=True)
     text_train.add_argument("--output", type=Path, required=True)
     text_train.add_argument("--seed", type=int, default=42)
+    encoder_prepare = commands.add_parser("prepare-encoder", help="Download and verify the pinned public MiniLM CPU encoder")
+    encoder_prepare.add_argument("--output", type=Path, required=True)
+    semantic_train = commands.add_parser("train-semantic-wdc", help="Fit a logistic head on frozen local MiniLM features")
+    semantic_train.add_argument("--manifest", type=Path, required=True)
+    semantic_train.add_argument("--encoder", type=Path, required=True)
+    semantic_train.add_argument("--model", choices=("semantic", "semantic-rules"), required=True)
+    semantic_train.add_argument("--output", type=Path, required=True)
+    semantic_train.add_argument("--seed", type=int, default=42)
     wdc_evaluate = commands.add_parser("evaluate-wdc", help="Compare frozen pair models and four rule controls")
     wdc_evaluate.add_argument("--manifest", type=Path, required=True)
-    wdc_evaluate.add_argument("--model", type=Path, action="append", required=True, help="Repeat for up to five frozen classical/text models")
+    wdc_evaluate.add_argument("--model", type=Path, action="append", required=True, help="Repeat for up to seven frozen classical/text/semantic models")
+    wdc_evaluate.add_argument("--encoder", type=Path, help="Pinned local encoder directory; required for semantic models")
     wdc_evaluate.add_argument("--split", choices=("development", "test"), required=True)
     wdc_evaluate.add_argument("--overlap-policy", choices=("error", "exclude"), default="error")
     wdc_evaluate.add_argument("--output", type=Path, required=True)
@@ -72,6 +81,18 @@ def main():
         uvicorn.run("docify.api:app", host="127.0.0.1", port=args.port)
         return
     try:
+        if args.command == "prepare-encoder":
+            from .semantic_encoder import prepare_encoder
+            print(dumps({"output": str(args.output), **prepare_encoder(args.output)}, indent=2))
+            return
+        if args.command == "train-semantic-wdc":
+            from .semantic_training import train_semantic_wdc
+            report = train_semantic_wdc(args.manifest, kind=args.model, encoder_path=args.encoder, output=args.output, seed=args.seed)
+            print(dumps({"output": str(args.output), "model": report["model"], "train": report["train"],
+                "development": report["development"], "threshold": report["threshold"],
+                "encoder_revision": report["encoder"]["identity"]["revision"],
+                "development_f1": report["development_metrics"]["f1"]}, indent=2))
+            return
         if args.command == "train-text-wdc":
             from .text_training import train_text_wdc
             report = train_text_wdc(args.manifest, kind=args.model, output=args.output, seed=args.seed)
@@ -95,7 +116,7 @@ def main():
         if args.command == "evaluate-wdc":
             from .wdc_experiments import evaluate_wdc
             report = evaluate_wdc(args.manifest, model_paths=args.model, split=args.split,
-                output=args.output, overlap_policy=args.overlap_policy, measure_memory=args.measure_memory)
+                output=args.output, overlap_policy=args.overlap_policy, measure_memory=args.measure_memory, encoder_path=args.encoder)
             print(f"Results: {args.output}\n")
             print((args.output / "report.md").read_text(encoding="utf-8"))
             return
