@@ -1,0 +1,23 @@
+{
+  "corpus_name": "REPLACE: independently sourced corpus name",
+  "source_provenance": "REPLACE: source URL/release, license, acquisition date, publisher/schema lineage and prior exposure record",
+  "labels_provenance": "REPLACE: published annotation reference or independent review procedure; record unresolved pairs as unknown",
+  "labels_status": "pending-review",
+  "cases": {
+    "independent-train-example": {
+      "source_group": "publisher-family-train",
+      "target_group": "schema-family-train",
+      "domain": "REPLACE"
+    },
+    "independent-development-example": {
+      "source_group": "publisher-family-development",
+      "target_group": "schema-family-development",
+      "domain": "REPLACE"
+    },
+    "independent-test-example": {
+      "source_group": "publisher-family-test",
+      "target_group": "schema-family-test",
+      "domain": "REPLACE"
+    }
+  }
+}

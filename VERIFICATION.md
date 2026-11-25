@@ -1,100 +1,66 @@
-# Verification for Docify 1.4.0
+# Verification for Docify 1.5.0
 
-Based on merged V1.3 main commit `29b0d76d8f8e11d7727e80da215b9b2dd323c14b`, tree `0528c169596e67fd1ab88d19a5500b8673778724`. This release is a separate draft change for review. The remote base-tree overlay preserves legacy entries absent from the local checkout. No raw dataset, encoder weights, learned heads or run output is committed.
+Based on merged V1.4 main commit `83d12ac5183f6b74bbb6ad6c8a00f85ea755bde8`, tree `a3d75a9260c054244a3aa21835f48974aec20eda`. V1.5 is a separate draft change for review. Publication overlays the remote base tree and preserves its legacy entries. No raw datasets, encoder weights, learned heads or experiment outputs are committed.
 
 ## Checks actually performed
 
 | Check | Result |
 | --- | --- |
-| Full Python suite, optional learners and prepared real encoder | 475 passed |
-| Opt-in live MongoDB tests | 8 skipped; no dedicated test URI supplied |
-| New semantic tests | 35 passed, including the explicit real-encoder test |
-| JavaScript syntax | Nine scripts passed |
-| Local API/DOM harness | Passed; no MongoDB deployment writes |
-| Real pinned encoder download command | Passed, both artifact sizes/hashes verified |
-| Actual semantic and semantic-plus-rules WDC fits | Passed on official train/development assignments |
-| Fitted/exported probability parity | Maximum absolute error 3.33e-16 for both heads |
-| Frozen V1.2/V1.3 models | All five load unchanged; nine-method development scores reproduce |
-| Wheel metadata | Version 1.4.0, semantic extra and pinned ONNX Runtime dependency |
-| Wheel source integrity | All 60 application modules/assets match tested source bytes |
-| Extracted-wheel prior-model inference | All nine development methods pass with sklearn/numpy/joblib/pickle/onnxruntime/tokenizers imports blocked |
-| Extracted-wheel semantic inference | Real pinned MiniLM scoring passed outside the source checkout |
+| Full Python suite with optional learners and prepared real encoder | 523 passed |
+| Opt-in native MongoDB tests | 8 skipped; no dedicated test URI supplied |
+| New benchmark/protocol tests | 48 passed, included in the full total |
+| JavaScript syntax | All nine scripts passed |
+| Local API/DOM harness | Passed with bundled synthetic data; no MongoDB writes |
+| Frozen real WDC development suite | All 11 methods, five measured repetitions in each of both modes, one discarded warmup per warm worker |
+| Repetition/mode prediction checks | Identical decisions and scores across all measured repetitions |
+| Legacy development prediction parity | All 3,542 labeled rows identical, maximum score difference zero |
+| New development diagnostic coverage | 5,665 candidate rows, including all unknown pairs across 11 methods |
+| Saved V1.4 development and test error analysis | Audited counts and original metric denominators reproduced without model inference |
+| Synthetic reservation/protocol workflow | Successful release, pending-label rejection, leakage checks, malformed-label failure, timeout and persistent exposure ledger tested |
+| Wheel metadata | Version 1.5.0 and `benchmarks`/psutil optional dependency verified |
+| Wheel source integrity | All 65 application modules/assets match tested source bytes |
+| Extracted-wheel compatibility | All seven frozen models load; saved development analysis reproduces outside the source checkout |
+| Extracted-wheel actual inference | All 11 methods scored the disclosed 87-pair WDC regression subset, including real local MiniLM |
 | Git whitespace check | Passed |
 
-Ordinary tests do not download weights. The reported full run explicitly supplied `DOCIFY_TEST_ENCODER` and `ORT_DISABLE_TELEMETRY=1`; without a prepared encoder that one real-encoder test is skipped. Synthetic test doubles exercise classifier and evaluation contracts separately; the experimental numbers below use the actual ONNX transformer, never those doubles. The existing native MongoDB skips remain, and a rendered-browser walkthrough was not performed. One upstream AnyIO/pytest deprecation warning remains.
+The full suite explicitly uses `DOCIFY_TEST_ENCODER` and `ORT_DISABLE_TELEMETRY=1`. Without the prepared encoder, its one native-encoder smoke test is skipped. There is one upstream AnyIO/pytest deprecation warning. No rendered-browser walkthrough or live MongoDB benchmark was performed. The DOM harness initially could not reach a server launched in a separate execution session; the completed check starts the server and harness together, waits for readiness and cleans up its temporary local state.
 
-## Representation, isolation and runtime controls
+## Frozen compatibility and real repeated development experiment
 
-The two new models use exactly the same frozen `sentence-transformers/all-MiniLM-L6-v2` revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`, verified ONNX/tokenizer bytes, 384-dimensional vectors, 256-token truncation, attention-mask mean pooling and L2 normalization. Readable header/value/context documents use first-20 distinct nonempty values in order, 160 raw characters per cell, a 512-character header and a 4,096-character document limit. Split budgets cap input documents at 10,000 and text at 8 MiB. Empty evidence is zero; negative cosines are retained. Five semantic features are used alone or appended to the four existing rule features. Position indices preserve duplicate raw headers.
+No inference, feature extraction, training, threshold selection or model-fingerprint source was changed. The original five classical/lexical models and two semantic heads load unchanged. The pinned encoder remains revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`, ONNX SHA-256 `6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452`, tokenizer SHA-256 `be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037`. Its two files total 90,871,461 bytes. Inference uses local verified files with telemetry disabled before ONNX Runtime import and one numerical-library thread.
 
-Only logistic heads train: C=1, LBFGS, 1,000 iterations, balanced binary training-class sample weights, seed 42 and one numerical-library thread. Only the 1,055 explicitly labeled train pairs fit the heads; 322 development labels choose thresholds by F1, precision and higher threshold on the fixed 0.05 grid. The pretrained transformer is not fine-tuned, fitted to corpus statistics or adapted using development/test text. Unknown pairs never become negative examples. Training never parses test labels.
+The archive SHA-256 stays `e3c5f4c4313ac7c000f9c6531383a6d21e56658378c2698f5ff757688feda7e7`. Development uses 18 table pairs, 3,828 instance rows, 322 explicit labels (59 positive, 263 negative) and 193 unknown candidate pairs per method. No training or test-driven selection occurs.
 
-Tests cover readable Unicode/camel-case normalization, deduplicated sampling/clipping, duplicate headers, text budgets, negative/empty cosines, stable sigmoid extremes, head dimensions and parity, strict JSON/checksums/version/features/finite values, pinned encoder identity and provenance overlap. Changed development instances and malformed test labels leave head coefficients unchanged. Changes to corpus/model/encoder invalidate publication. Missing encoders and overlap decisions fail before selected test labels are parsed. Outputs never overwrite old runs. Mixed semantic/rule evaluation retains partial denominators, unknown proposal counts, unconfirmed proposals and optional allocation replay. No training/evaluation path calls MongoDB.
+The completed development run uses 66 isolated workers: five fresh workers and one warm worker per method. Each warm worker has one discarded warmup and five measured repetitions. Every method/mode has five measured scoring samples; all scores and decisions match the first canonical pass. All 11 quality counts/ratios also match the saved V1.4 development output exactly. The run took approximately 401 seconds overall on the validation host.
 
-The real-encoder test verifies actual file hashes, dimensions, unit norms, truncation, same-runtime deterministic replay and a simple car/automobile versus car/volcano similarity ordering. Independent fake-token/native-output tests verify that padding is masked before pooling and normalization. This is a smoke check of representation behavior, not proof of matching accuracy.
+| Method | Development F1 | Labeled FP / FN | Unknown proposals | Cold median scoring, seconds | Warm median scoring, seconds | Maximum scoring-window RSS, MiB |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| gradient-boosting | 0.559 | 8 / 33 | 10 | 0.0509 | 0.0513 | 31.42 |
+| tfidf | 0.744 | 17 / 14 | 8 | 0.0544 | 0.0488 | 35.85 |
+| tfidf-rules | 0.736 | 20 / 13 | 11 | 0.1040 | 0.1040 | 35.91 |
+| semantic | 0.677 | 25 / 16 | 10 | 14.3750 | 14.2740 | 590.03 |
+| semantic-rules | 0.689 | 21 / 17 | 9 | 14.6034 | 14.0258 | 594.00 |
 
-An initial runtime check flagged default ONNX telemetry and automatic review blocked that attempt. No results from it are used. The completed implementation sets the documented process-lifetime `ORT_DISABLE_TELEMETRY=1` switch before importing the runtime, calls its disable API before session construction, and rejects a runtime already imported without the setting. Tests verify the order and rejection. The installed native binary contains the process-lifetime switch. Subsequent actual fits, evaluations and package checks completed with it disabled. Only the explicit preparation command downloads the two public fixed artifacts; semantic inference loads local verified bytes.
+Environment: Python 3.12.14, NumPy 2.3.5, scikit-learn 1.8.0, ONNX Runtime 1.32.0, tokenizers 0.23.3 and psutil 7.2.2; Linux x86-64 validation container reporting AMD EPYC 9V45, nine logical CPUs/affinity entries and approximately 10.45 GB host-visible RAM. Available cgroup files are reported without assuming host counts equal container limits. Worker numerical-library thread limits are one.
 
-## Frozen real experiment
+These measurements validate the instrumentation on a shared development host. Other verification work ran during portions of this check, machine load/thermals were not controlled, and these figures should not be presented as a controlled performance study. They are not the user's Mac measurements. Re-run the documented command on an otherwise idle machine before using latency/memory claims in a paper. Full distributions, setup/substage timings, worker environments and sample counts stay in local output. The run plan SHA-256 is `1e864dca520c3a8588b40e6a9694238e376150c0cba015a3276b0911eeb3df7a`; summary file SHA-256 is `4c3c04d10fe81d91d25feeea887c093cc764738184972d575a4c661f3fdf3395`.
 
-Environment: Python 3.12.14, scikit-learn 1.8.0, NumPy 2.3.5, ONNX Runtime 1.32.0 and tokenizers 0.23.3. Each model/pass uses a fresh one-thread CPU encoder/session and deduplicates text within that pass. There is no cross-model or persistent embedding cache.
+Cold means a new Python process/session, not flushed filesystem caches. Warm reuses loaded corpus/profiles/model/encoder but computes fresh text/features/embeddings on every pass. Scoring time excludes loading, profiling, encoder construction, metrics and diagnostics. Those setup stages are recorded separately. This differs from V1.4's timing scope, so smaller raw V1.5 stage numbers do not establish an algorithmic speedup. Sampling current RSS every 20 ms plus boundaries includes native pages and loaded state but can miss short spikes. Linux current-image VmHWM and potentially inherited resource lifetime peaks are separate audit fields; lifetime high-water values are not used as primary measurements. RSS is total resident state during the selected window, not incremental model RAM.
 
-The WDC archive SHA-256 remains `e3c5f4c4313ac7c000f9c6531383a6d21e56658378c2698f5ff757688feda7e7`. Train/development remain 71/18 table pairs, with 1,055/322 explicit labels. Actual encoding across train/development processed 2,338 distinct documents counted separately by split and 178,302 tokens after truncation. Each full fit took approximately 121–124 seconds; head fitting took 0.05–0.06 seconds. Encoder overhead dominates.
+## Error analysis and regression scope
 
-The model definitions were recorded locally **before test evaluation**, with no test-driven feature/threshold selection:
+Saved V1.4 test analysis preserves 87 evaluated table pairs and 1,239 explicit labels after the two already documented overlap exclusions. TF-IDF has 139 TP / 45 FP / 66 FN, and semantic/rules has 150 TP / 56 FP / 55 FN. They disagree on 76 labeled decisions: each agrees with reference labels in 38 of those cases. Different F1 values can coexist with equal labeled accuracy because positive/negative error distributions differ.
 
-| Model | Threshold | Definition SHA-256 |
-| --- | ---: | --- |
-| Semantic | 0.65 | `1a59d80caf756d696d6d1921d783b3e7273292c4d2ac351500fa49311e5770a7` |
-| Semantic + rules | 0.65 | `91f007331b7891ff8f23bcdae96ebbe01cf935fa95e5913d8c344d2b81e6b75a` |
+The new exploratory paired table-pair bootstrap, seed 42 and 2,000 Python `random.Random` resamples, gives an observed semantic/rules minus TF-IDF F1 difference of approximately 0.0153 with percentile endpoints approximately [-0.0302, 0.0654]. This includes zero. It is descriptive, assumes independent clusters without proving independence, omits training-seed uncertainty and multiple-comparison adjustment, and does not establish significance. It uses a different RNG from the paper's prior NumPy analysis. Partial unknown pairs never enter error denominators.
 
-| Development method | Precision | Recall | F1 | Labeled TP / FP | Unknown positive proposals |
-| --- | ---: | ---: | ---: | --- | ---: |
-| Boosted rules baseline | 0.765 | 0.441 | 0.559 | 26 / 8 | 10 |
-| Frozen TF-IDF | 0.726 | 0.763 | 0.744 | 45 / 17 | 8 |
-| Frozen TF-IDF + rules | 0.697 | 0.780 | 0.736 | 46 / 20 | 11 |
-| Semantic | 0.632 | 0.729 | 0.677 | 43 / 25 | 10 |
-| Semantic + rules | 0.667 | 0.712 | 0.689 | 42 / 21 | 9 |
+Legacy JSONL saved only labeled details. The analysis explicitly marks unknown details unavailable while retaining the original aggregate proposal totals; empty unknown-detail exports must not be interpreted as zero proposals. New suite outputs record every candidate. Types in new diagnostics are inferred evidence, not type ground truth. HTML escapes input text and uses no scripts/external assets; CSV formula-prefix strings are escaped. Detailed reports contain source headers and local paths and should be reviewed before sharing.
 
-Both semantic configurations underperform the frozen full-text TF-IDF model on development. That is a valid experimental result; no improvement is assumed from the use of a transformer.
+The extracted-wheel regression run explicitly uses `--test-purpose regression --overlap-policy exclude`, one cold repetition, all seven frozen heads and four controls, and the real local encoder. It is an inference/package compatibility check, not a repeated test performance study. The official selected population and exact exclusions remain visible. Previously examined WDC test data is not an untouched final holdout, and it was not used for V1.5 model selection.
 
-## Frozen test comparison
+## Independent corpus and release workflow
 
-Test evaluation preserves the two disclosed exact-byte exclusions: 87 table pairs, 30,272 instance rows, 1,239 explicit labels (205 positive/1,034 negative) and 1,169 unknown candidate pairs. The default overlap policy still blocks before parsing test annotations. All nine prior methods' detailed source/target indices, labels, scores and decisions are byte-identical to the complete saved V1.3 JSONL prefix.
+No actual independent second corpus or new reference labels have been acquired, independently reviewed or evaluated in this release. Successful/error release checks use small, explicitly synthetic engineering fixtures. The new workflow supports a future researcher-curated corpus in the existing WDC-shaped paired-CSV archive format with namespaced IDs, declared source/target lineage groups, source/label provenance and supplied reference corpora. It is not a generic adapter for arbitrary public dataset formats.
 
-| Test method | Precision | Recall | F1 | Labeled TP / FP | Unknown positive proposals | Total proposals |
-| --- | ---: | ---: | ---: | --- | ---: | ---: |
-| Boosted rules baseline | 0.816 | 0.561 | 0.665 | 115 / 26 | 10 | 151 |
-| Frozen TF-IDF | 0.755 | 0.678 | 0.715 | 139 / 45 | 53 | 237 |
-| Frozen TF-IDF + rules | 0.707 | 0.717 | 0.712 | 147 / 61 | 60 | 268 |
-| Semantic | 0.659 | 0.737 | 0.696 | 151 / 78 | 39 | 268 |
-| Semantic + rules | 0.728 | 0.732 | 0.730 | 150 / 56 | 38 | 244 |
+Reservation validates hashes/group separation/cross-role exact-byte overlap without parsing annotations. Freeze rejects pending-review labels and records exact model files, thresholds, baseline and labeled-pair policy. Release revalidates identity/group/reference records and training/selection overlap, permits no exclusions, and exclusively writes an exposure ledger before workers may parse test annotations. Concurrent/second releases are refused. Failed or interrupted scoring stays exposed and retains a failed run-state/logs; it does not restore freshness. A checksum identifies accidental changes, not researcher authenticity. Other commands/direct local file access or edited/copied reservations can bypass this procedural workflow; actual independence, prior exposure, licensing and annotation quality still need a research record.
 
-The semantic/rules head has higher observed test F1 than frozen TF-IDF on this continuing benchmark, while pure semantic features underperform it. Combined semantic/rules finds 11 additional labeled positives and also proposes 11 additional labeled false positives, with 15 fewer unknown positive proposals (seven additional total proposals). Unknown annotations are incomplete, so those proposal counts cannot establish total error rates.
-
-Full-text TF-IDF remains the development winner. A model selected solely by development F1 would therefore still be TF-IDF; choosing the semantic/rules model because of these test scores would be test-informed model selection. No thresholds/features were changed after test inspection, and this is not an untouched final research holdout or a significance result.
-
-## Measured test cost and native memory
-
-| Method | Scoring seconds, mixed run | Fresh single-model process peak RSS, MiB | JSON head bytes | Required encoder file bytes |
-| --- | ---: | ---: | ---: | ---: |
-| gradient-boosting | 0.282 | 40.54 | 115,998 | 0 |
-| tfidf | 0.361 | 50.02 | 403,258 | 0 |
-| semantic | 112.483 | 585.15 | 40,661 | 90,871,461 |
-| semantic-rules | 111.087 | 578.99 | 40,873 | 90,871,461 |
-
-The timing column is from the frozen 11-method test run. RSS is from separate one-learned-model CLI invocations on the same 87-pair population, each also running the four common controls, with no allocation replay. The parent driver used only standard-library modules and stayed below 10 MiB before launching every child. Predictions/metric denominators match the frozen mixed run. An initial driver launched from the already-large mixed-evaluation process produced inherited 594.47 MiB high-water RSS for every child; those contaminated memory readings were discarded and are not used in this table.
-
-Each semantic test pass encoded 2,181 unique nonempty documents and 180,168 tokens after truncation. Native model/runtime allocation makes the full-process semantic footprint much larger than its 40–41 KB JSON head. Encoder artifact sizes exclude installed runtime/library dependencies. These are illustrative single-run process footprints/latencies, including common parsing/import/control overhead, not incremental per-model RAM, cold-start wall times or database throughput. Semantic/rules' higher observed test F1 carries substantially higher compute and memory costs than TF-IDF; pure semantic features do not improve F1 here. Repeated controlled runs and uncertainty estimates remain future research work.
-
-## Measurement scope and limits
-
-Prediction timings precede optional allocation replays. Shared initial parsing/profiling and metrics are excluded. Semantic scoring includes weight verification, session loading, bounded raw CSV/text preparation and a fresh embedding pass. Import state may be warm. Development scoring was about 30.34/29.54 seconds for semantic/combined, versus 0.114 seconds for TF-IDF, on this one run; repeat before making latency claims in a paper.
-
-Development Python scoring allocation peaks were about 116.21 MiB for each semantic variant versus 3.66 MiB for TF-IDF. These include freshly read model bytes but **exclude native ONNX allocations and already loaded corpus/classifier state**. They are not total RAM. Serialized semantic JSON head sizes also exclude the separately required 90,871,461 encoder file bytes. Whole-process peak RSS includes native allocations, imports, parsing, controls and every model evaluated in the process. Separate single-learned-model fresh-process checks are needed for useful footprint comparisons; they still include common overhead and are not incremental model RAM.
-
-The pretrained model card is English-focused; multilingual matching is not validated here. The benchmark retains only partial pair annotations, independent pair decisions and exact-byte/group overlap detection. It does not measure complete source mapping accuracy, row conversion/type accuracy, schema/index design, database throughput, human review time or production model behavior. All proposals remain unconfirmed. Increased unknown proposals mean more review volume, not established false positives. Exact overlap checks do not prove source-family/semantic independence.
-
-This WDC test set has already been inspected in earlier releases and the encoder's pretraining overlap is unknown. This release is a continuing benchmark comparison, not an untouched final research holdout. No significance or broad generalization claim is made. Future research needs another untouched corpus and representative database workloads before making database-efficiency conclusions.
-
-See [UPGRADE-v1.4.md](UPGRADE-v1.4.md) for exact local commands, bounds, optional real-encoder testing and measurement definitions. Earlier lexical/baseline procedures remain in the V1.3/V1.2 guides and repository history.
+Use development diagnostics for later optimization. Production learned-model integration, independently labeled row-conversion evaluation, human review time, database schema/index quality and real MongoDB workloads remain future work. Prior V1.4 experimental details remain available in the V1.4 commit history and upgrade guide.
