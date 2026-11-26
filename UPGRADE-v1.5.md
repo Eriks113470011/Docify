@@ -100,17 +100,33 @@ Bootstrap intervals use 2,000 paired table-pair resamples, seed 42, Python's `ra
 
 ## Run WDC test only as a regression
 
-Reuse the all-model command, changing its final options to:
+After the development benchmark succeeds, copy and run this complete command from the project root. It uses your existing WDC manifest and model files:
 
 ```bash
+ORT_DISABLE_TELEMETRY=1 python3 -m docify.cli benchmark-suite \
+  --manifest benchmark-runs/wdc-main-001/manifest.json \
+  --model model-runs/wdc-main-logistic-001/model.json \
+  --model model-runs/wdc-main-boosted-001/model.json \
+  --model model-runs/wdc-v13-tfidf-002/model.json \
+  --model model-runs/wdc-v13-combined-002/model.json \
+  --model model-runs/wdc-v13-headers-002/model.json \
+  --model model-runs/wdc-v14-semantic-001/model.json \
+  --model model-runs/wdc-v14-semantic-rules-001/model.json \
+  --encoder model-runs/minilm-encoder-001 \
   --split test --test-purpose regression --overlap-policy exclude \
   --baseline tfidf --repeats 5 --warmups 1 \
   --output benchmark-runs/wdc-v15-regression-001
 ```
 
-Those lines are a replacement for the development options, not a standalone command. Explicitly disclosed exclusions preserve 87 WDC test pairs and 1,239 labels after removing the two previously identified exact-byte overlaps. `--test-purpose regression` alone still rejects overlaps; exclusion is explicit. The summary also retains the official 89-pair selected population. This test has already been inspected across releases and cannot be renamed an untouched final holdout. Do not change thresholds/features to improve it.
+Options such as `--split` belong to the `python3 -m docify.cli benchmark-suite` command; pasting options alone makes the shell report `command not found`. If this output directory already exists, use a new suffix such as `002`; keep earlier results.
 
-## Reserve a genuinely independent second corpus
+Explicitly disclosed exclusions preserve 87 WDC test pairs and 1,239 labels after removing the two previously identified exact-byte overlaps. `--test-purpose regression` alone still rejects overlaps; exclusion is explicit. The summary also retains the official 89-pair selected population. This test has already been inspected across releases and cannot be renamed an untouched final holdout. Do not change thresholds/features to improve it.
+
+Once complete, open `benchmark-runs/wdc-v15-regression-001/report.html`. For review of measured quality, timing and memory, share `results.csv` and `summary.json` from the development and regression run directories. The console completion summary confirms execution but does not contain the detailed measurements.
+
+## Future workflow: reserve a second corpus
+
+**Skip this section for the current WDC validation.** These are conditional examples for a later experiment after a separate corpus has been acquired, formatted and reviewed. `independent-pairs.zip`, `independent-groups.json` and the `independent-*` directories below are illustrative names, not supplied files. They are not created by the WDC development/regression commands. Do not run `reserve-benchmark`, `freeze-benchmark` or the independent release command until their prerequisite files exist; an initial missing archive means none of its downstream manifests or reservations were created.
 
 First acquire data with appropriate reuse terms and keep its provenance/license record. Have reference correspondences published or independently reviewed. The software cannot supply independent human review. Split by source lineage (publisher/site/schema family) before pairing; never randomly split rows of the same table. Shared lineage belongs entirely in one split across either source/target role. Use namespaced table-pair IDs unlike WDC IDs. Exact-byte checks do not establish semantic independence or eliminate pretrained-encoder contamination.
 
