@@ -1,66 +1,70 @@
-# Verification for Docify 1.5.0
+# Verification for Docify 1.6.0
 
-Based on merged V1.4 main commit `83d12ac5183f6b74bbb6ad6c8a00f85ea755bde8`, tree `a3d75a9260c054244a3aa21835f48974aec20eda`. V1.5 is a separate draft change for review. Publication overlays the remote base tree and preserves its legacy entries. No raw datasets, encoder weights, learned heads or experiment outputs are committed.
+V1.6 is based on the reviewed V1.5 branch at GitHub commit `20998851c497f09f372b280f4a63f270117ff779`, tree `afad775bd4f0ec19bb8aeb2ae1eae25cb92eb3f3`. V1.5 PR #12 is still open, so the V1.6 draft is stacked on that branch rather than merging either release automatically. The remote base-tree overlay preserves all legacy entries absent from the local checkout. Raw datasets, encoder files, learned heads, generated staging databases and experiment outputs are excluded from publication.
 
 ## Checks actually performed
 
 | Check | Result |
 | --- | --- |
-| Full Python suite with optional learners and prepared real encoder | 523 passed |
-| Opt-in native MongoDB tests | 8 skipped; no dedicated test URI supplied |
-| New benchmark/protocol tests | 48 passed, included in the full total |
+| Full Python suite with both native test URI opt-ins and prepared real encoder | **579 passed, zero skipped** |
+| Default Python suite without native/encoder opt-ins | 566 passed, 13 skipped |
+| New practical benchmark tests | 48 included in the full total; four require real MongoDB |
+| Existing native application tests | All eight passed against a private disposable MongoDB process |
 | JavaScript syntax | All nine scripts passed |
-| Local API/DOM harness | Passed with bundled synthetic data; no MongoDB writes |
-| Frozen real WDC development suite | All 11 methods, five measured repetitions in each of both modes, one discarded warmup per warm worker |
-| Repetition/mode prediction checks | Identical decisions and scores across all measured repetitions |
-| Legacy development prediction parity | All 3,542 labeled rows identical, maximum score difference zero |
-| New development diagnostic coverage | 5,665 candidate rows, including all unknown pairs across 11 methods |
-| Saved V1.4 development and test error analysis | Audited counts and original metric denominators reproduced without model inference |
-| Synthetic reservation/protocol workflow | Successful release, pending-label rejection, leakage checks, malformed-label failure, timeout and persistent exposure ledger tested |
-| Wheel metadata | Version 1.5.0 and `benchmarks`/psutil optional dependency verified |
-| Wheel source integrity | All 65 application modules/assets match tested source bytes |
-| Extracted-wheel compatibility | All seven frozen models load; saved development analysis reproduces outside the source checkout |
-| Extracted-wheel actual inference | All 11 methods scored the disclosed 87-pair WDC regression subset, including real local MiniLM |
+| Local API/DOM harness | Passed with synthetic preview data; no database deployment writes |
+| Real frozen five-model native pilot | All five models and all four controls passed at 1,000, 10,000 and 100,000 enrollments |
+| Final pilot counts | 27 fresh database trials; six operations per case, two measured operations and one warmup per operation |
+| Native data/result audit | Complete fact/type/relationship reconstruction before queries and after write restoration; equivalent result/parameter hashes across all layouts/models |
+| Namespace cleanup audit | All generated benchmark and test fixture namespaces were cleaned |
+| Sealed planning and invalid-input tests | Hash/path/case population changes, malformed data, unsafe URI targets and invalid budgets rejected |
+| Mapping tests | Real models in experiments; deliberate wrong-score doubles only in unit tests for abstention/collision/assisted correction contracts |
+| Ownership and interruption handling | Changed ownership refuses cleanup; retention and timeout/failed-state behavior tested |
+| Guide commands | All nine shell blocks pass Bash and zsh syntax checks; both full model commands contain exactly the five declared candidates |
+| Image identity | Official MongoDB 7.0.48 multi-platform image/tag verified for Linux amd64 and arm64; digest pinned in compose.benchmark.yaml |
+| Wheel metadata/source | Version 1.6.0; all 75 application modules/assets match tested source bytes |
+| Extracted-wheel native pilot | All five frozen models and four controls passed at 1,000 enrollments outside the source checkout |
 | Git whitespace check | Passed |
 
-The full suite explicitly uses `DOCIFY_TEST_ENCODER` and `ORT_DISABLE_TELEMETRY=1`. Without the prepared encoder, its one native-encoder smoke test is skipped. There is one upstream AnyIO/pytest deprecation warning. No rendered-browser walkthrough or live MongoDB benchmark was performed. The DOM harness initially could not reach a server launched in a separate execution session; the completed check starts the server and harness together, waits for readiness and cleans up its temporary local state.
+The complete native run explicitly supplies `DOCIFY_TEST_BENCHMARK_URI`, `DOCIFY_TEST_MONGODB_URI`, `DOCIFY_TEST_ENCODER` and `ORT_DISABLE_TELEMETRY=1`. Default skips are eight existing native application tests, four new native benchmark tests and one real-encoder smoke test. Ordinary tests never download an encoder/database or use a production URI. One upstream AnyIO/pytest deprecation warning remains. No rendered-browser walkthrough or Atlas benchmark was performed.
 
-## Frozen compatibility and real repeated development experiment
+## Native runtime and package evidence
 
-No inference, feature extraction, training, threshold selection or model-fingerprint source was changed. The original five classical/lexical models and two semantic heads load unchanged. The pinned encoder remains revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`, ONNX SHA-256 `6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452`, tokenizer SHA-256 `be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037`. Its two files total 90,871,461 bytes. Inference uses local verified files with telemetry disabled before ONNX Runtime import and one numerical-library thread.
+Native verification uses the vendor's MongoDB **7.0.48**, downloaded from the official release manifest and SHA-256 checked before extracting only the `mongod` executable. Archive SHA-256: `0412c4e1fad0ae2bb6503ba79c5bdcbd71b09c8a71e04f9173f28d40d101916b`. MongoDB git version: `6937736f0539a5d4c8edb2970255b9369cb385a5`.
 
-The archive SHA-256 stays `e3c5f4c4313ac7c000f9c6531383a6d21e56658378c2698f5ff757688feda7e7`. Development uses 18 table pairs, 3,828 instance rows, 322 explicit labels (59 positive, 263 negative) and 193 unknown candidate pairs per method. No training or test-driven selection occurs.
+The hosted workspace has no Docker engine. A MongoDB 8.0 binary could not initialize its CPU discovery in this environment. The supported MongoDB 7.0 binary initially failed while opening its default Unix listener; the documented `--nounixsocket` option resolved startup, and all completed native checks use TCP loopback with that setting. No privileged tracing, namespace change or access-control override was used. Docker Compose execution itself remains to be checked on the user's machine, although its exact image is verified and its server version/options match the native tests apart from the explicitly different resource limits.
 
-The completed development run uses 66 isolated workers: five fresh workers and one warm worker per method. Each warm worker has one discarded warmup and five measured repetitions. Every method/mode has five measured scoring samples; all scores and decisions match the first canonical pass. All 11 quality counts/ratios also match the saved V1.4 development output exactly. The run took approximately 401 seconds overall on the validation host.
+Validation host: Linux x86-64, Python 3.12.14, PyMongo 4.20.2, NumPy 2.3.5, ONNX Runtime 1.32.0 and tokenizers 0.23.3. Native servers bind random loopback ports, use private temporary data directories and a 256 MiB WiredTiger cache, and are stopped after verification. The compose service separately pins a two-CPU, 4 GiB container with a 1 GiB WiredTiger cache on port 27018. Server version, observed engine/cache size, write concern and measurement settings are recorded; native figures must not be treated as measurements of that Docker configuration or of the user's Mac.
 
-| Method | Development F1 | Labeled FP / FN | Unknown proposals | Cold median scoring, seconds | Warm median scoring, seconds | Maximum scoring-window RSS, MiB |
-| --- | ---: | --- | ---: | ---: | ---: | ---: |
-| gradient-boosting | 0.559 | 8 / 33 | 10 | 0.0509 | 0.0513 | 31.42 |
-| tfidf | 0.744 | 17 / 14 | 8 | 0.0544 | 0.0488 | 35.85 |
-| tfidf-rules | 0.736 | 20 / 13 | 11 | 0.1040 | 0.1040 | 35.91 |
-| semantic | 0.677 | 25 / 16 | 10 | 14.3750 | 14.2740 | 590.03 |
-| semantic-rules | 0.689 | 21 / 17 | 9 | 14.6034 | 14.0258 | 594.00 |
+The final extracted wheel runs from outside the checkout with its own `PYTHONPATH`; its isolated child workers also import the wheel. It loads the existing five frozen model artifacts and verified local MiniLM encoder, creates its own fresh corpus/plan, runs actual MongoDB operations, validates results and cleans only generated collections. It does not substitute mocks for the database or the encoder.
 
-Environment: Python 3.12.14, NumPy 2.3.5, scikit-learn 1.8.0, ONNX Runtime 1.32.0, tokenizers 0.23.3 and psutil 7.2.2; Linux x86-64 validation container reporting AMD EPYC 9V45, nine logical CPUs/affinity entries and approximately 10.45 GB host-visible RAM. Available cgroup files are reported without assuming host counts equal container limits. Worker numerical-library thread limits are one.
+## Actual five-model scale check
 
-These measurements validate the instrumentation on a shared development host. Other verification work ran during portions of this check, machine load/thermals were not controlled, and these figures should not be presented as a controlled performance study. They are not the user's Mac measurements. Re-run the documented command on an otherwise idle machine before using latency/memory claims in a paper. Full distributions, setup/substage timings, worker environments and sample counts stay in local output. The run plan SHA-256 is `1e864dca520c3a8588b40e6a9694238e376150c0cba015a3276b0911eeb3df7a`; summary file SHA-256 is `4c3c04d10fe81d91d25feeea887c093cc764738184972d575a4c661f3fdf3395`.
+The final clean, uniform, seed-42 student-read experiment has these logical populations:
 
-Cold means a new Python process/session, not flushed filesystem caches. Warm reuses loaded corpus/profiles/model/encoder but computes fresh text/features/embeddings on every pass. Scoring time excludes loading, profiling, encoder construction, metrics and diagnostics. Those setup stages are recorded separately. This differs from V1.4's timing scope, so smaller raw V1.5 stage numbers do not establish an algorithmic speedup. Sampling current RSS every 20 ms plus boundaries includes native pages and loaded state but can miss short spikes. Linux current-image VmHWM and potentially inherited resource lifetime peaks are separate audit fields; lifetime high-water values are not used as primary measurements. RSS is total resident state during the selected window, not incremental model RAM.
+| Enrollments | Students | Courses | Runnable cases | Model mapping outcomes |
+| ---: | ---: | ---: | ---: | --- |
+| 1,000 | 200 | 15 | 9 | All five: 13/13 correct, no corrections |
+| 10,000 | 2,000 | 50 | 9 | All five: 13/13 correct, no corrections |
+| 100,000 | 20,000 | 158 | 9 | All five: 13/13 correct, no corrections |
 
-## Error analysis and regression scope
+Each size runs a minimal-index referenced baseline, three workload-indexed layout controls, and five model pipelines. Across all nine cases at each size, full canonical fact hashes match, query parameters/results match, timed mutation outcomes match and the final database state returns to the original source facts. Every worker's namespace record and cleanup status are retained locally. The final scale check has one fresh trial and two measured operations per query after one warmup; an earlier developmental scale check also ran five measured operations per query. These are load/correctness checks, not the five-trial/100-operation experiment recommended for the user's performance study. One million enrollments is accepted by declared streaming/staging budgets but was not natively exercised in this verification.
 
-Saved V1.4 test analysis preserves 87 evaluated table pairs and 1,239 explicit labels after the two already documented overlap exclusions. TF-IDF has 139 TP / 45 FP / 66 FN, and semantic/rules has 150 TP / 56 FP / 55 FN. They disagree on 76 labeled decisions: each agrees with reference labels in 38 of those cases. Different F1 values can coexist with equal labeled accuracy because positive/negative error distributions differ.
+For this clean schema, all five models and the student-embedded layout control share exactly the same physical design hash. This is expected: the models recover the same facts and one shared workload/cardinality policy selects the same layout and indexes. Small timing differences within that group are not evidence that one matching model independently designed a faster database. The measured model preparation costs, mapping outcomes, blocked cases on other inputs, and separate physical-layout/index controls are the appropriate distinctions.
 
-The new exploratory paired table-pair bootstrap, seed 42 and 2,000 Python `random.Random` resamples, gives an observed semantic/rules minus TF-IDF F1 difference of approximately 0.0153 with percentile endpoints approximately [-0.0302, 0.0654]. This includes zero. It is descriptive, assumes independent clusters without proving independence, omits training-seed uncertainty and multiple-comparison adjustment, and does not establish significance. It uses a different RNG from the paper's prior NumPy analysis. Partial unknown pairs never enter error denominators.
+Full native tests separately cover student-read and write-heavy matrix runs, all three physical layouts, course roster/transcript/term result equivalence, grade changes and enrollment insertion/restoration. Handcrafted mapping errors test raw rejection versus explicitly oracle-assisted correction. A tight embedded-child budget tests ineligible layouts and fallback to referenced documents.
 
-Legacy JSONL saved only labeled details. The analysis explicitly marks unknown details unavailable while retaining the original aggregate proposal totals; empty unknown-detail exports must not be interpreted as zero proposals. New suite outputs record every candidate. Types in new diagnostics are inferred evidence, not type ground truth. HTML escapes input text and uses no scripts/external assets; CSV formula-prefix strings are escaped. Detailed reports contain source headers and local paths and should be reviewed before sharing.
+## Measurement and scientific limits
 
-The extracted-wheel regression run explicitly uses `--test-purpose regression --overlap-policy exclude`, one cold repetition, all seven frozen heads and four controls, and the real local encoder. It is an inference/package compatibility check, not a repeated test performance study. The official selected population and exact exclusions remain visible. Previously examined WDC test data is not an untouched final holdout, and it was not used for V1.5 model selection.
+- Current learners remain **column matchers**, not physical-design predictors. V1.6 adds one documented, non-trained rule planner, and does not assign layouts based on model name or observed test latency. It uses the declared workload and actual staged cardinalities; children exceeding the recorded array/document budget make embedding ineligible. Plans and implementation/source/model/staging identities are sealed and rechecked.
+- This is an experimental **synthetic CLI pipeline**, not the production review/import UI. Every source has a supplied entity role/canonical schema and independent reference examples from a different seed. It does not infer arbitrary entity types or foreign keys in unfamiliar real-world files. All scale/seed/header/skew variants belong to one `synthetic-school-v1` generator family, not independent research corpora.
+- Strict mapping requires all logical facts and types to survive. Invalid required mappings are blocked before database writes, and do not receive a speed ranking based on fewer imported rows. Optional oracle-assisted corrections are counted explicitly; they represent neither automatic model success nor measured human effort.
+- Input generation uses streaming CSV. SQLite staging validates full typed facts/keys/relationships independently of MongoDB layout compilation; its time is reported as staging/truth-audit overhead. It is not pure production transformation time. Model inference, planner work, document generation, acknowledged writes, collection creation and index building are separate fields.
+- Reference controls separate layout effects from indexing effects. All designs share a maximum of three secondary indexes and the same logical access requirements, rather than arbitrary equal field paths. Mandatory root `_id` indexes remain. Data/index bytes and physical document counts are recorded, while import throughput uses logical source rows so embedding is not rewarded solely for reducing physical document count.
+- Query timing fully consumes returned cursors. SQL oracle comparison, mutation state checks/restoration, `explain` and full-data verification are outside query timings. Query sort, limit, projection and selected parameters are identical in business meaning across layouts. Write parameters include the known student/course/enrollment IDs for every design; parent discovery from an enrollment ID alone is outside this workload. `explain` is a separate diagnostic because it bypasses the ordinary plan cache.
+- Workloads are **validation-warmed, single-client measurements**. Databases are loaded and fully verified before warmups; server/OS caches are not flushed. Case/trial order is shuffled by recorded seed and scale order follows the request. Per-query raw samples, median/p95 and serial rates are retained. A weighted mean estimates the declared operation mix; it is not concurrent throughput.
+- Each database trial has a fresh client worker without an encoder session. Its current RSS includes native client allocations and staging/query activity. Per-model preparation RAM is not measured in isolated workers. Whole-mongod RSS sampling and verified same-host CPU/I/O cover loading, checks and workloads and can include other clients/monitoring. Docker may prevent same-host CPU/I/O identification; unavailable values remain null. Sampling can miss peaks.
+- Load/verification work ran on a shared development host with other checks during portions of the run. No reported validation-host timings establish a controlled speedup or statistical significance. Use the documented five fresh trials and 100 operations per query on an otherwise idle fixed-resource server before drawing performance conclusions.
+- Namespace ownership and loopback-only targeting are practical protections, not authorization to use production servers. Fresh random `docify_bench_v16_*` names are never reused; cleanup checks the token and allowed collections and never invokes database-wide drop. A namespace lease is written before claims so interrupted workers can be inspected. Timeouts/interruptions may leave a generated namespace and a failed run, never a final success summary.
+- Best observed candidate layouts are descriptive comparison results, not held-out design-model selection. Training a design ranker, evaluating independent real corpora, production integration, concurrent workloads, cold-cache behavior and human review costs remain separate research work.
 
-## Independent corpus and release workflow
-
-No actual independent second corpus or new reference labels have been acquired, independently reviewed or evaluated in this release. Successful/error release checks use small, explicitly synthetic engineering fixtures. The new workflow supports a future researcher-curated corpus in the existing WDC-shaped paired-CSV archive format with namespaced IDs, declared source/target lineage groups, source/label provenance and supplied reference corpora. It is not a generic adapter for arbitrary public dataset formats.
-
-Reservation validates hashes/group separation/cross-role exact-byte overlap without parsing annotations. Freeze rejects pending-review labels and records exact model files, thresholds, baseline and labeled-pair policy. Release revalidates identity/group/reference records and training/selection overlap, permits no exclusions, and exclusively writes an exposure ledger before workers may parse test annotations. Concurrent/second releases are refused. Failed or interrupted scoring stays exposed and retains a failed run-state/logs; it does not restore freshness. A checksum identifies accidental changes, not researcher authenticity. Other commands/direct local file access or edited/copied reservations can bypass this procedural workflow; actual independence, prior exposure, licensing and annotation quality still need a research record.
-
-Use development diagnostics for later optimization. Production learned-model integration, independently labeled row-conversion evaluation, human review time, database schema/index quality and real MongoDB workloads remain future work. Prior V1.4 experimental details remain available in the V1.4 commit history and upgrade guide.
+The frozen WDC/NASDAQ matching and conversion experiments remain available through their existing commands and prior guides. No feature-fingerprint source used by the existing model artifacts changed in V1.6. The production MongoDB writer's only change is a docstring clarifying the separate experimental benchmark writer.
