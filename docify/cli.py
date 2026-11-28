@@ -117,6 +117,18 @@ def main():
     physical.add_argument("--minimum-margin", type=float, default=0.)
     physical.add_argument("--max-children", type=int, default=10000)
     physical.add_argument("--output", type=Path, required=True)
+    compass_prepare = commands.add_parser("prepare-compass-import", help="Lease empty disposable collections for an optional manual Compass CSV parity check")
+    compass_prepare.add_argument("--manifest", type=Path, required=True)
+    compass_prepare.add_argument("--output", type=Path, required=True)
+    compass_prepare.add_argument("--confirm-benchmark-writes", action="store_true")
+    compass_check = commands.add_parser("check-compass-import", help="Read-only verification of manually imported CSVs against their pinned facts and structure")
+    compass_check.add_argument("--session", type=Path, required=True)
+    compass_check.add_argument("--output", type=Path, required=True)
+    compass_check.add_argument("--compass-version")
+    compass_check.add_argument("--type-notes")
+    compass_cleanup = commands.add_parser("cleanup-compass-import", help="Remove only the leased generated manual-import collections after ownership checks")
+    compass_cleanup.add_argument("--session", type=Path, required=True)
+    compass_cleanup.add_argument("--confirm-benchmark-writes", action="store_true")
     database = commands.add_parser("benchmark-database", help="Run isolated MongoDB loading/query trials from a reviewed plan")
     database.add_argument("--plan", type=Path, required=True)
     matrix = commands.add_parser("database-suite", help="Generate, plan and benchmark several sizes/workloads in one command")
@@ -151,6 +163,16 @@ def main():
         uvicorn.run("docify.api:app", host="127.0.0.1", port=args.port)
         return
     try:
+        if args.command in {"prepare-compass-import", "check-compass-import", "cleanup-compass-import"}:
+            from .workload_compass import prepare_compass_import, check_compass_import, cleanup_compass_import
+            if args.command == "prepare-compass-import":
+                report=prepare_compass_import(args.manifest,output=args.output,confirm_writes=args.confirm_benchmark_writes)
+            elif args.command == "check-compass-import":
+                report=check_compass_import(args.session,output=args.output,compass_version=args.compass_version,type_notes=args.type_notes)
+            else:
+                report=cleanup_compass_import(args.session,confirm_writes=args.confirm_benchmark_writes)
+            print(dumps(report,indent=2))
+            return
         if args.command == "prepare-workload":
             from .workload_data import prepare_school
             report = prepare_school(output=args.output, rows=args.rows, seed=args.seed, variant=args.variant, distribution=args.distribution)

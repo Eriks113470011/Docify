@@ -12,12 +12,12 @@ from .benchmark_support import file_sha, read_json, write_json
 from .matching_model import digest
 from .wdc_experiments import code_hashes
 from .workload_data import Corpus, build_stage, load_school, oracle_mappings
-from .workload_design import LAYOUTS, WORKLOADS, choose_design, describe_stage, design_for
+from .workload_design import CSV_LAYOUT, PHYSICAL_LAYOUTS, LAYOUTS, WORKLOADS, choose_design, describe_stage, design_for
 from .workload_mapping import FIVE_MODELS, mapping_cases, run_mapper
-from .workload_mongo import readonly_stage
+from .workload_mongo import csv_fields, readonly_stage
 
 MODULES = ("workload_data.py","workload_mapping.py","workload_design.py","workload_queries.py","workload_mongo.py",
-    "workload_plan.py","workload_worker.py","workload_runner.py","workload_reports.py","workload_suite.py")
+    "workload_plan.py","workload_worker.py","workload_runner.py","workload_reports.py","workload_suite.py","workload_compass.py")
 
 
 def implementation_hashes():
@@ -47,6 +47,12 @@ def prepare_database_plan(manifest, *, model_paths, encoder_path, output, worklo
         with closing(readonly_stage(output/"oracle.sqlite")) as connection: profile=describe_stage(connection,max_children=max_children)
         cases=[]
         oracle_artifact={"path":"oracle.sqlite","sha256":file_sha(output/"oracle.sqlite")}
+        csv_design=design_for(CSV_LAYOUT,workload=workload,profile=profile,indexes='minimal',source_fields=csv_fields(corpus))
+        cases.append({'name':'csv-import','arm':'csv-import-control','status':'ready','stage':oracle_artifact,'facts':facts,
+            'design':csv_design,'mapping':None,'preparation':{'mapping_seconds':0.,'staging_and_truth_validation_seconds':oracle_stage_seconds,'planner_seconds':0.},
+            'ingestion':{'method':'automated-typed-csv','field_types':'String; credits and grade Int32',
+                'source_headers_preserved':True,'compass_client_measured':False,
+                'scope':'Emulates the stored shape of a typed Compass CSV import; does not time the Compass application or its type inference.'}})
         for name,layout,indexes in [("baseline","referenced","minimal"),*(('layout-'+layout,layout,'workload') for layout in LAYOUTS)]:
             design=design_for(layout,workload=workload,profile=profile,indexes=indexes)
             cases.append({"name":name,"arm":"baseline" if name=="baseline" else "layout-control","status":"ready" if design["eligible"] else "ineligible",
@@ -74,13 +80,15 @@ def prepare_database_plan(manifest, *, model_paths, encoder_path, output, worklo
                     case['preparation']['staging_and_truth_validation_seconds']=time.perf_counter()-started
                     case['blocked_reason']=str(error);stage.unlink(missing_ok=True)
                 cases.append(case)
-        definition={"format":"docify.database-plan","format_version":1,"docify_version":__version__,
+        definition={"format":"docify.database-plan","format_version":2,"docify_version":__version__,
             "manifest":str(manifest.resolve()),"manifest_sha256":corpus_sha,"corpus":corpus.model_dump(),"models":inventory,
             "encoder":str(encoder_path.resolve()) if encoder_identity else None,"encoder_identity":encoder_identity,
             "workload":workload,"mapping_policy":mapping_policy,"minimum_margin":margin,"cases":cases,
             "sampling_and_profiling_seconds":sampling_seconds,"preparation_seconds":time.perf_counter()-before,
             "implementation_sha256":implementation_hashes(),
             "notes":["Synthetic engineering workload; no new real-data generalization or independent research holdout claim.",
+                "csv-import streams the pinned CSVs into separate collections with source headers, generated ObjectIds, explicit String/Int32 types, no custom indexes and no validators. Query adapters use business fields and preserve identical results.",
+                "CSV loading times measure this Python importer, not Compass GUI import time. Compass type inference/defaults are not assumed; an optional manual import parity check is available.",
                 "Experimental CLI planner/loader benchmark, not production UI integration. Preparation includes SQL staging and truth-audit overhead, reported separately from MongoDB operations.",
                 "The five frozen column matchers use a shared rule-based physical planner, not five trained physical-design models.",
                 "Every accepted pipeline preserves all source facts. Invalid automatic mappings are blocked, not silently repaired or benchmarked on fewer rows.",
@@ -102,14 +110,14 @@ def read_database_plan(path, *, check_sources=True):
     raw=read_json(path)
     if not isinstance(raw,dict) or set(raw)!={"definition","sha256"} or not isinstance(raw['definition'],dict):raise ValueError("Invalid sealed database plan")
     d=raw['definition']
-    if raw['sha256']!=digest(d) or d.get('format')!='docify.database-plan' or type(d.get('format_version')) is not int or d['format_version']!=1:raise ValueError("Database-plan format/checksum mismatch")
+    if raw['sha256']!=digest(d) or d.get('format')!='docify.database-plan' or type(d.get('format_version')) is not int or d['format_version']!=2:raise ValueError("Database-plan format/checksum mismatch; prepare a new plan with this version")
     if d.get('implementation_sha256')!=implementation_hashes():raise ValueError("Benchmark implementation changed; prepare a new plan")
-    Corpus.model_validate(d.get('corpus'))
+    validated_corpus=Corpus.model_validate(d.get('corpus'))
     if d.get('workload') not in WORKLOADS or d.get('mapping_policy') not in {'strict','oracle-assisted'}:raise ValueError("Invalid plan workload/policy")
     cases=d.get('cases')
-    valid_names={'baseline',*('layout-'+layout for layout in LAYOUTS),*('model-'+kind for kind in FIVE_MODELS)}
-    if not isinstance(cases,list) or not 4<=len(cases)<=9 or len({c.get('name') for c in cases})!=len(cases):raise ValueError("Invalid practical case inventory")
-    required={'baseline',*('layout-'+layout for layout in LAYOUTS)}
+    valid_names={'csv-import','baseline',*('layout-'+layout for layout in LAYOUTS),*('model-'+kind for kind in FIVE_MODELS)}
+    if not isinstance(cases,list) or not 5<=len(cases)<=10 or len({c.get('name') for c in cases})!=len(cases):raise ValueError("Invalid practical case inventory")
+    required={'csv-import','baseline',*('layout-'+layout for layout in LAYOUTS)}
     expected=required|{'model-'+m['kind'] for m in d.get('models',[])}
     if {c.get('name') for c in cases}!=expected:raise ValueError('Case inventory differs from the baseline, controls and frozen models')
     reference=next(c for c in cases if c['name']=='baseline').get('facts')
@@ -123,9 +131,12 @@ def read_database_plan(path, *, check_sources=True):
         if stage.get('path') not in {'oracle.sqlite',*('model-'+kind+'.sqlite' for kind in FIVE_MODELS)}:raise ValueError("Invalid staging path")
         file=path.parent/stage['path']
         if file.is_symlink() or not file.is_file() or file.stat().st_size>1024**3 or file_sha(file)!=stage.get('sha256'):raise ValueError("Staging identity or file budget changed")
-        if design.get('layout') not in LAYOUTS or design.get('indexes') not in {'minimal','workload'} or design.get('workload')!=d['workload']:raise ValueError("Invalid physical design")
-        canonical=design_for(design['layout'],workload=d['workload'],profile=design['profile'],indexes=design['indexes'])
+        if design.get('layout') not in PHYSICAL_LAYOUTS or design.get('indexes') not in {'minimal','workload'} or design.get('workload')!=d['workload']:raise ValueError("Invalid physical design")
+        if (c['name']=='csv-import') != (design['layout']==CSV_LAYOUT):raise ValueError('CSV import identity differs from its control arm')
+        if design['layout']==CSV_LAYOUT and design.get('source_fields')!=csv_fields(validated_corpus):raise ValueError('CSV source field contract changed')
+        canonical=design_for(design['layout'],workload=d['workload'],profile=design['profile'],indexes=design['indexes'],source_fields=design.get('source_fields'))
         if any(design.get(key)!=canonical[key] for key in ('physical_design_sha256','secondary_indexes','workload_weights','eligible')) or not design['eligible']:raise ValueError("Physical design differs from declared policy")
+        if design['layout']==CSV_LAYOUT and any(design.get(k)!=canonical[k] for k in ('identity_policy','schema_validation')):raise ValueError('CSV identity/validation policy changed')
     if check_sources:
         corpus,sha=load_school(Path(d['manifest']))
         if sha!=d['manifest_sha256'] or corpus.model_dump()!=d['corpus']:raise ValueError("Plan corpus changed")

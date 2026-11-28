@@ -1,4 +1,39 @@
-# Verification for Docify 1.6.0
+# Verification for Docify 1.6.1
+
+This update is based on V1.6 commit `49a626b550b5bd29de889fcdb7eac71feb950d21`, tree `699ba233f11d473fee550df58735fcfcbdb2c458`. Its draft is stacked on the still-open V1.6 branch; neither V1.5 nor V1.6 is merged by this update. Publication preserves the remote base tree, including legacy entries absent from the local checkout. Data, frozen models, encoder files, generated plans, leases and reports remain outside source control.
+
+## Checks performed for this update
+
+| Check | Result |
+| --- | --- |
+| Full suite with both native MongoDB test settings and real encoder | **597 passed, zero skipped** on final code |
+| Default suite without native/encoder opt-ins | 575 passed, 22 expected skips |
+| Practical benchmark tests | 66 total, including 13 native tests; 18 tests added in this update |
+| Real five-model scaling check | All ten cases passed at 1,000, 10,000 and 100,000 enrollments; 30 fresh database trials |
+| Mapping/correctness | All five frozen models mapped 13/13 columns with no oracle corrections; exact full-fact, parameter and operation-result parity across all cases |
+| CSV control | Streams actual pinned source CSVs, retains clean/aliased headers, creates ObjectIds and uses only default indexes without validators |
+| Manual import check | Independently populated CSV fixtures passed read-only parity checks; wrong types/IDs, duplicate IDs, missing parents, extra fields/indexes and validators rejected |
+| Read-only behavior | Document/index write methods forbidden during successful manual parity verification |
+| Native cleanup | All generated owned trial and fixture collections removed; token/namespace guards retained |
+| Console progress | Source row count and workload shown separately from per-operation repetitions |
+| JavaScript syntax | All nine scripts passed |
+| Guide commands | All nine complete Bash blocks also pass zsh syntax checks |
+| Wheel | Metadata 1.6.1; all 76 application modules/assets byte-identical to source |
+| Extracted-wheel MongoDB check | All five controls passed on 1,000 enrollments outside the checkout, including the new CSV arm |
+| Compatibility | Existing frozen matching, generator and mapping modules retain their bytes; no retraining or production writer changes |
+| Git whitespace | Passed |
+
+The final native suite passed in 69.40 seconds on this host. One upstream AnyIO/pytest deprecation warning remains. Native checks use the SHA-256-verified MongoDB 7.0.48 vendor binary described below, private random TCP loopback ports and a 256 MiB WiredTiger cache. Servers are stopped afterward. The pinned Docker Compose configuration is unchanged; these host checks are not performance measurements of the user's Docker/Mac environment.
+
+The scale check uses one trial, two measured repetitions and one warmup per operation. It is a correctness/scale check, not the recommended five-trial/100-repetition performance study. Each worker verifies all facts before measurement and after mutation restoration. The installed-wheel check uses one measured repetition plus one warmup per operation. No latency winner or statistical improvement is inferred from these shared-host runs.
+
+**Compass boundary:** no actual Compass GUI automation or importer timing was performed here. Native manual-import fixtures use an independent CSV DictReader plus PyMongo inserts to simulate the stored data. User-facing commands reserve disposable empty collections and audit a subsequent user import without database writes. The automated `csv-import` arm reproduces a declared typed stored shape; explicit String/Int32 types are not assumed to be Compass's untouched inference defaults. CSV versus canonical baseline also differs in validators and header/identifier conventions, so their difference is not an isolated causal identifier effect.
+
+New plans use format version 2 and include the added control and implementation identities. Previous sealed plans require regeneration; completed HTML/JSON/CSV reports remain intact. All five matchers still use the same rule planner. Cost-based physical design selection and independent real-data validation remain future work.
+
+---
+
+# Historical verification for Docify 1.6.0
 
 V1.6 is based on the reviewed V1.5 branch at GitHub commit `20998851c497f09f372b280f4a63f270117ff779`, tree `afad775bd4f0ec19bb8aeb2ae1eae25cb92eb3f3`. V1.5 PR #12 is still open, so the V1.6 draft is stacked on that branch rather than merging either release automatically. The remote base-tree overlay preserves all legacy entries absent from the local checkout. Raw datasets, encoder files, learned heads, generated staging databases and experiment outputs are excluded from publication.
 

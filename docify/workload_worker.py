@@ -66,11 +66,11 @@ def summarize_explain(value):
 def run_trial(request):
     from pymongo import timeout
     from .matching_model import digest
-    from .workload_data import FIELDS, School, fact_digest
-    from .workload_design import QUERY_NAMES, WORKLOADS, choose_design, describe_stage
-    from .workload_mongo import (OwnedDatabase, benchmark_client, create_indexes, load_documents, readonly_stage, storage_stats, verify_facts)
+    from .workload_data import FIELDS, School, fact_digest, load_school
+    from .workload_design import CSV_LAYOUT, QUERY_NAMES, WORKLOADS, choose_design, describe_stage
+    from .workload_mongo import (OwnedDatabase, benchmark_client, create_indexes, load_documents, readonly_stage, storage_stats, verify_facts, verify_csv_structure)
     from .workload_plan import read_database_plan
-    from .workload_queries import enrollment_value, execute_read, mutate, oracle, parameters, query_pipeline
+    from .workload_queries import enrollment_value, execute_read, mutate, oracle, parameters, read_command
 
     definition,sha=read_database_plan(Path(request['plan']),check_sources=False)
     if sha!=request['plan_sha256']:raise ValueError('Worker plan identity changed')
@@ -83,6 +83,8 @@ def run_trial(request):
         raise ValueError('Invalid retention or batch setting')
     config=School.model_validate(definition['corpus']['config'])
     layout=case['design']['layout'];stage=Path(request['plan']).parent/case['stage']['path']
+    source_fields=case['design'].get('source_fields')
+    corpus=load_school(Path(definition['manifest']))[0] if layout==CSV_LAYOUT else None
     client=benchmark_client();owned=OwnedDatabase(client,layout=layout,keep=request['keep_databases'])
     write_json(Path(request['folder'])/'namespace.json',{'database':owned.name,'owner_token':owned.token,
         'case':case['name'],'trial':request['trial'],'plan_sha256':sha,'status':'allocated-before-claim; inspect response or database ownership before cleanup'})
@@ -97,9 +99,10 @@ def run_trial(request):
             if case['arm']=='model-pipeline' and choose_design(actual_profile,definition['workload'])['physical_design_sha256']!=case['design']['physical_design_sha256']:
                 raise ValueError('Model pipeline design differs from the shared selection policy')
             before=time.perf_counter();db=owned.claim();create_seconds=time.perf_counter()-before
-            load=load_documents(db,connection,layout,batch_size=request['batch_size'])
+            load=load_documents(db,connection,layout,batch_size=request['batch_size'],manifest=Path(definition['manifest']),corpus=corpus)
             indexes=create_indexes(db,layout,case['design']['indexes'])
-            before=time.perf_counter();verify_facts(db,layout,case['facts'],Path(request['folder'])/'verify-before.sqlite')
+            if layout==CSV_LAYOUT:verify_csv_structure(db)
+            before=time.perf_counter();verify_facts(db,layout,case['facts'],Path(request['folder'])/'verify-before.sqlite',source_fields=source_fields)
             before_verification=time.perf_counter()-before
             results={}
             for query in QUERY_NAMES:
@@ -109,7 +112,7 @@ def run_trial(request):
                     expected=oracle(connection,query,p) if query not in {'grade_update','enrollment_insert'} else None
                     before=time.perf_counter();cpu=time.process_time()
                     if expected is not None:
-                        with timeout(timeout_ms/1000):actual=execute_read(db,layout,query,p,timeout_ms=timeout_ms)
+                        with timeout(timeout_ms/1000):actual=execute_read(db,layout,query,p,timeout_ms=timeout_ms,source_fields=source_fields)
                         seconds=time.perf_counter()-before;cpu_seconds=time.process_time()-cpu
                         if actual!=expected:raise ValueError('Logical query result differs from independent SQL oracle: '+query)
                         checks.append(digest(actual))
@@ -117,11 +120,11 @@ def run_trial(request):
                         touched=False
                         try:
                             touched=True
-                            with timeout(timeout_ms/1000):result=mutate(db,layout,query,p)
+                            with timeout(timeout_ms/1000):result=mutate(db,layout,query,p,source_fields=source_fields)
                             seconds=time.perf_counter()-before;cpu_seconds=time.process_time()-cpu
                             if not result.acknowledged:raise ValueError('Write acknowledgement unavailable')
                             key=p['enrollment_id'] if query=='grade_update' else p['inserted_id']
-                            actual=enrollment_value(db,layout,p,key)
+                            actual=enrollment_value(db,layout,p,key,source_fields=source_fields)
                             expected={field:p[field] for field in FIELDS['enrollments']}
                             if query=='grade_update':expected['grade']=p['new_grade']
                             else:expected['enrollment_id']=p['inserted_id']
@@ -129,8 +132,8 @@ def run_trial(request):
                             checks.append(digest(actual))
                         finally:
                             if touched:
-                                with timeout(timeout_ms/1000):mutate(db,layout,query,p,undo=True)
-                                restored=enrollment_value(db,layout,p,p['enrollment_id'] if query=='grade_update' else p['inserted_id'])
+                                with timeout(timeout_ms/1000):mutate(db,layout,query,p,undo=True,source_fields=source_fields)
+                                restored=enrollment_value(db,layout,p,p['enrollment_id'] if query=='grade_update' else p['inserted_id'],source_fields=source_fields)
                                 original={field:p[field] for field in FIELDS['enrollments']} if query=='grade_update' else None
                                 if restored!=original:raise ValueError('Mutation restoration failed; trial invalid')
                     if index>=warmups:times.append(seconds);cpu_times.append(cpu_seconds)
@@ -140,20 +143,19 @@ def run_trial(request):
                 if query not in {'grade_update','enrollment_insert'}:
                     try:
                         p=params[0]
-                        if query=='student_lookup':command={'find':'students','filter':{'_id':p['student_id']},'projection':{'_id':0,**{f:1 for f in FIELDS['students']}}}
-                        else:
-                            collection,pipeline=query_pipeline(layout,query,p);command={'aggregate':collection,'pipeline':pipeline,'cursor':{}}
+                        command=read_command(layout,query,p,source_fields=source_fields)
                         value=db.command('explain',command,verbosity='executionStats',maxTimeMS=timeout_ms)
                         results[query]['explain']=summarize_explain(value)
                     except Exception as error:results[query]['explain_unavailable']=type(error).__name__
-            before=time.perf_counter();verify_facts(db,layout,case['facts'],Path(request['folder'])/'verify-after.sqlite')
+            before=time.perf_counter();verify_facts(db,layout,case['facts'],Path(request['folder'])/'verify-after.sqlite',source_fields=source_fields)
+            if layout==CSV_LAYOUT:verify_csv_structure(db)
             after_verification=time.perf_counter()-before
             storage=storage_stats(db,layout)
             weights=WORKLOADS[definition['workload']]
             weighted=sum(weights[q]*results[q]['latency_seconds']['mean'] for q in QUERY_NAMES)/sum(weights.values())
             report={'format':'docify.database-trial','format_version':1,'plan_sha256':sha,'case':case['name'],
                 'trial':request['trial'],'physical_design_sha256':case['design']['physical_design_sha256'],'layout':layout,'index_policy':case['design']['indexes'],
-                'database':owned.name,'server':{k:server.get(k) for k in ('version','gitVersion','storageEngines')},
+                'database':owned.name,'ingestion':case.get('ingestion'),'server':{k:server.get(k) for k in ('version','gitVersion','storageEngines')},
                 'write_concern':{'w':1,'j':True},'collection_creation_seconds':create_seconds,'load':load,'indexes':indexes,
                 'verification_seconds':{'before_queries':before_verification,'after_restoration':after_verification},'facts':case['facts'],
                 'queries':results,'weighted_mean_operation_seconds':weighted,'storage':storage,

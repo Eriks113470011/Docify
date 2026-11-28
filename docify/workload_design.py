@@ -7,6 +7,8 @@ from .matching_model import digest
 from .workload_data import stage_rows
 
 LAYOUTS = ("referenced", "student-embedded", "course-embedded")
+CSV_LAYOUT = "csv-import"
+PHYSICAL_LAYOUTS = (*LAYOUTS, CSV_LAYOUT)
 QUERY_NAMES = ("student_lookup", "transcript", "roster", "term_summary", "grade_update", "enrollment_insert")
 WORKLOADS = {
     "student-read": dict(zip(QUERY_NAMES, (20,60,5,5,5,5))),
@@ -37,9 +39,25 @@ def describe_stage(connection, *, max_children=10_000):
         "max_children_policy": max_children, "eligible": eligible, "eligibility_reasons": reasons}
 
 
-def design_for(layout, *, workload, profile, indexes="workload"):
-    if layout not in LAYOUTS or workload not in WORKLOADS or indexes not in {"minimal","workload"}:
+def design_for(layout, *, workload, profile, indexes="workload", source_fields=None):
+    if layout not in PHYSICAL_LAYOUTS or workload not in WORKLOADS or indexes not in {"minimal","workload"}:
         raise ValueError("Unsupported layout, workload or index policy")
+    if layout == CSV_LAYOUT:
+        from .workload_data import FIELDS
+        if indexes != "minimal" or not isinstance(source_fields, dict) or set(source_fields) != set(FIELDS):
+            raise ValueError("CSV imports require source field names and only the default _id index")
+        for table, fields in FIELDS.items():
+            mapping = source_fields[table]
+            if not isinstance(mapping, dict) or set(mapping) != set(fields) or len(set(mapping.values())) != len(fields):
+                raise ValueError("Invalid CSV field contract")
+            if any(not isinstance(v, str) or not v or '.' in v or v.startswith('$') or v == '_id' for v in mapping.values()):
+                raise ValueError("Unsupported CSV field name")
+        definition = {"layout": layout, "indexes": indexes, "secondary_indexes": {}, "source_fields": source_fields,
+            "identity_policy": "generated-objectid", "schema_validation": "none", "workload": workload,
+            "workload_weights": WORKLOADS[workload], "eligible": True, "eligibility_reason": "Separate CSV collections; no embedding",
+            "profile": profile, "secondary_index_budget": 0, "planner": "declared-csv-import-control-v1"}
+        physical = {k: definition[k] for k in ("layout", "secondary_indexes", "source_fields", "identity_policy", "schema_validation")}
+        return {**definition, "physical_design_sha256": digest(physical)}
     secondary={table:[[list(field) for field in index] for index in items] for table,items in INDEXES[layout].items()} if indexes=="workload" else {}
     definition = {"layout": layout, "indexes": indexes, "secondary_indexes": secondary,
         "workload": workload, "workload_weights": WORKLOADS[workload], "eligible": profile["eligible"][layout],
