@@ -1,6 +1,6 @@
 # Docify
 
-**V1.4: reviewed MongoDB ingestion with offline rule, lexical NLP and frozen semantic embedding experiments.**
+**V1.5: reviewed MongoDB ingestion with repeatable offline matching benchmarks and error analysis.**
 
 Docify profiles CSV, Excel and JSON sources, suggests schemas and mappings, and lets you review conversions before assembling MongoDB documents. Its merge workflow supports one-to-one objects, one-to-many arrays, exact-key joins, conflict review and lineage. Saved pipelines can be reused on renamed or reordered files. A read-only database comparison shows new, changed and unchanged documents before approved imports.
 
@@ -28,6 +28,12 @@ DOCIFY_COLLECTION=students
 ```
 
 Restart with `python3 -m docify.cli serve --env-file .env`. The explicit file overrides stale exported settings and a missing file is an error. Normal startup automatically reads `.env`, with existing exported environment variables taking priority. Values are loaded without dollar-sign interpolation. Connection credentials remain on the server. Keep your existing working `.env` when upgrading; `.env.example` is only a template. `compose.yaml` provides an optional local MongoDB service for Docker users.
+
+## Repeatable benchmark experiments in V1.5
+
+`benchmark-suite` compares frozen models in isolated fresh-process and warm-session workers with repeated scoring, native-inclusive RSS samples, prediction parity checks, explicit label/proposal counts and JSON/CSV/static HTML reports. `analyze-benchmark` audits saved errors and baseline disagreements without rerunning models. `reserve-benchmark` and `freeze-benchmark` prepare a procedural single-release holdout workflow for a future independently sourced, reviewed CSV-pair corpus. No new real corpus or labels are bundled; existing WDC test results remain regression evidence.
+
+Install `.[benchmarks]` in addition to the dependencies needed for your models. No model retraining is needed. See [UPGRADE-v1.5.md](UPGRADE-v1.5.md) for commands using your existing model files, report definitions, measurement limits and the second-corpus format. These measurements evaluate column matching, not MongoDB throughput or complete row conversion.
 
 ## Semantic matching in V1.4
 

@@ -70,6 +70,38 @@ def main():
     wdc_evaluate.add_argument("--overlap-policy", choices=("error", "exclude"), default="error")
     wdc_evaluate.add_argument("--output", type=Path, required=True)
     wdc_evaluate.add_argument("--measure-memory", action="store_true", help="Replay scoring to measure Python allocations separately from timing")
+    suite = commands.add_parser("benchmark-suite", help="Repeat frozen matchers in isolated workers and export audited errors/reports")
+    suite.add_argument("--manifest", type=Path, required=True)
+    suite.add_argument("--model", type=Path, action="append", required=True)
+    suite.add_argument("--encoder", type=Path)
+    suite.add_argument("--split", choices=("development", "test"), default="development")
+    suite.add_argument("--baseline", default="tfidf")
+    suite.add_argument("--mode", choices=("cold-process", "warm-session"), action="append")
+    suite.add_argument("--repeats", type=int, default=5)
+    suite.add_argument("--warmups", type=int, default=1)
+    suite.add_argument("--worker-timeout", type=int, default=300, help="Seconds allowed per scoring/warmup pass, plus startup allowance")
+    suite.add_argument("--bootstrap-repeats", type=int, default=2000)
+    suite.add_argument("--detail-limit", type=int, default=200)
+    suite.add_argument("--overlap-policy", choices=("error", "exclude"), default="error")
+    suite.add_argument("--test-purpose", choices=("regression",))
+    suite.add_argument("--protocol", type=Path, help="Frozen protocol for a one-release reserved holdout")
+    suite.add_argument("--output", type=Path, required=True)
+    analysis = commands.add_parser("analyze-benchmark", help="Analyze existing WDC/suite predictions without rerunning or fitting models")
+    analysis.add_argument("--run", type=Path, required=True)
+    analysis.add_argument("--baseline", default="tfidf")
+    analysis.add_argument("--bootstrap-repeats", type=int, default=2000)
+    analysis.add_argument("--detail-limit", type=int, default=200)
+    analysis.add_argument("--output", type=Path, required=True)
+    reservation = commands.add_parser("reserve-benchmark", help="Pin a reviewed CSV-pair corpus and declared lineage groups without parsing annotations")
+    reservation.add_argument("--manifest", type=Path, required=True)
+    reservation.add_argument("--groups", type=Path, required=True)
+    reservation.add_argument("--reference-manifest", type=Path, action="append", default=[])
+    reservation.add_argument("--output", type=Path, required=True)
+    frozen_suite = commands.add_parser("freeze-benchmark", help="Freeze models, thresholds and baseline before a reserved test release")
+    frozen_suite.add_argument("--reservation", type=Path, required=True)
+    frozen_suite.add_argument("--model", type=Path, action="append", required=True)
+    frozen_suite.add_argument("--baseline", default="tfidf")
+    frozen_suite.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "serve":
         if args.env_file is not None:
@@ -81,6 +113,35 @@ def main():
         uvicorn.run("docify.api:app", host="127.0.0.1", port=args.port)
         return
     try:
+        if args.command == "benchmark-suite":
+            from .benchmark_runner import benchmark_suite
+            report = benchmark_suite(args.manifest, model_paths=args.model, encoder_path=args.encoder, split=args.split,
+                baseline=args.baseline, repeats=args.repeats, warmups=args.warmups, modes=args.mode or ("cold-process", "warm-session"),
+                worker_timeout=args.worker_timeout, bootstrap_repeats=args.bootstrap_repeats, detail_limit=args.detail_limit,
+                overlap_policy=args.overlap_policy, test_purpose=args.test_purpose, protocol_path=args.protocol, output=args.output)
+            print(dumps({"output": str(args.output), "split": report["split"], "purpose": report["purpose"],
+                "evaluated": report["evaluated"], "methods": len(report["methods"]), "repeats": report["repeats"],
+                "modes": report["modes"], "plan_sha256": report["plan_sha256"]}, indent=2))
+            return
+        if args.command == "analyze-benchmark":
+            from .benchmark_analysis import analyze_benchmark
+            report = analyze_benchmark(args.run, baseline=args.baseline, bootstrap_repeats=args.bootstrap_repeats,
+                detail_limit=args.detail_limit, output=args.output)
+            print(dumps({"output": str(args.output), "split": report["split"], "baseline": report["baseline"],
+                "labeled_error_counts": report["labeled_error_counts"], "diagnostic_coverage": report["diagnostic_coverage"]}, indent=2))
+            return
+        if args.command == "reserve-benchmark":
+            from .benchmark_protocol import reserve_benchmark
+            report = reserve_benchmark(args.manifest, groups_path=args.groups, reference_manifests=args.reference_manifest, output=args.output)
+            print(dumps({"output": str(args.output), "corpus": report["declarations"]["corpus_name"],
+                "split_table_pairs": report["split_table_pairs"], "annotations_parsed": False}, indent=2))
+            return
+        if args.command == "freeze-benchmark":
+            from .benchmark_protocol import freeze_benchmark
+            report = freeze_benchmark(args.reservation, model_paths=args.model, baseline=args.baseline, output=args.output)
+            print(dumps({"output": str(args.output), "baseline": report["baseline"], "models": len(report["models"]),
+                "test_annotations_parsed": False}, indent=2))
+            return
         if args.command == "prepare-encoder":
             from .semantic_encoder import prepare_encoder
             print(dumps({"output": str(args.output), **prepare_encoder(args.output)}, indent=2))
