@@ -159,7 +159,7 @@ def test_offline_planning_never_connects_to_mongodb(corpus,tmp_path,monkeypatch)
     def forbidden(*args,**kwargs):raise AssertionError('Offline planning connected to MongoDB')
     monkeypatch.setattr(module,'MongoClient',forbidden)
     report=prepare_database_plan(corpus[0],model_paths=[],encoder_path=None,output=tmp_path/'offline')
-    assert len(report['cases'])==4 and all(c['status']=='ready' for c in report['cases'])
+    assert len(report['cases'])==5 and all(c['status']=='ready' for c in report['cases'])
 
 
 @pytest.mark.parametrize('uri',['mongodb://example.com:27017','mongodb://127.0.0.1:27018/production','not-a-uri','mongodb://127.0.0.1:27018,example.com:27017/'])
@@ -210,7 +210,7 @@ def native_server(tmp_path_factory):
 def test_native_all_layouts_full_facts_queries_mutations_and_cleanup(plan,tmp_path,native_server,monkeypatch):
     uri,client=native_server;monkeypatch.setenv('DOCIFY_BENCHMARK_URI',uri)
     report=benchmark_database(plan,output=tmp_path/'run',confirm_writes=True,trials=2,iterations=3,warmups=1)
-    assert len(report['trials'])==8 and len(report['cases'])==4
+    assert len(report['trials'])==10 and len(report['cases'])==5
     assert all(c['status']=='passed' for c in report['cases'].values())
     assert read_json(tmp_path/'run/run-state.json')['status']=='complete'
     for trial in report['trials']:
@@ -252,7 +252,7 @@ def test_native_size_workload_matrix_runs_end_to_end(tmp_path,native_server,monk
     monkeypatch.setenv('DOCIFY_BENCHMARK_URI',native_server[0])
     result=database_suite(output=tmp_path/'matrix',model_paths=[],encoder_path=None,rows=(100,200),workloads=('student-read','write-heavy'),
         trials=1,iterations=1,warmups=0,confirm_writes=True)
-    assert len(result['runs'])==4 and all(r['passed_cases']==4 for r in result['runs'])
+    assert len(result['runs'])==4 and all(r['passed_cases']==5 for r in result['runs'])
     assert (tmp_path/'matrix/scale-results.csv').exists()
 
 
@@ -278,6 +278,7 @@ def test_worker_timeout_keeps_failed_state_and_does_not_publish_summary(plan,tmp
         def __exit__(self,*args):pass
         def server_info(self):return {'version':'7.0.48','gitVersion':'test'}
     monkeypatch.setattr(mongo,'benchmark_client',Client)
+    monkeypatch.setattr(runner,'environment',lambda:{'test':'worker-timeout'})
     def timeout(*args,**kwargs):raise subprocess.TimeoutExpired(args[0],1)
     monkeypatch.setattr(runner.subprocess,'run',timeout)
     with pytest.raises(ValueError,match='timed out'):
@@ -288,7 +289,158 @@ def test_worker_timeout_keeps_failed_state_and_does_not_publish_summary(plan,tmp
 
 def test_different_case_fact_populations_are_rejected_before_writes(plan):
     raw=read_json(plan)
-    raw['definition']['cases'][1]['facts']=deepcopy(raw['definition']['cases'][1]['facts'])
-    raw['definition']['cases'][1]['facts']['counts']['enrollments']-=1
+    raw['definition']['cases'][2]['facts']=deepcopy(raw['definition']['cases'][2]['facts'])
+    raw['definition']['cases'][2]['facts']['counts']['enrollments']-=1
     raw['sha256']=digest(raw['definition']);write_json(plan,raw)
     with pytest.raises(ValueError,match='complete business facts'):read_database_plan(plan)
+
+
+@pytest.mark.parametrize('variant',['clean','aliases'])
+def test_csv_import_contract_preserves_headers_and_uses_business_field_joins(tmp_path,variant):
+    from bson import ObjectId
+    from docify.workload_mongo import csv_documents,csv_fields
+    from docify.workload_queries import query_pipeline,read_command
+    root=tmp_path/'source';prepare_school(output=root,rows=100,variant=variant)
+    corpus,_=load_school(root/'manifest.json');fields=csv_fields(corpus)
+    report=prepare_database_plan(root/'manifest.json',model_paths=[],encoder_path=None,output=tmp_path/'plan')
+    csv_case=next(c for c in report['cases'] if c['name']=='csv-import')
+    business_case=next(c for c in report['cases'] if c['name']=='baseline')
+    assert csv_case['facts']==business_case['facts']
+    assert csv_case['design']['physical_design_sha256']!=business_case['design']['physical_design_sha256']
+    assert csv_case['design']['source_fields']==fields and not csv_case['ingestion']['compass_client_measured']
+    rows=list(csv_documents(root/'manifest.json',corpus,'courses'))
+    assert all(isinstance(r['_id'],ObjectId) and type(r[fields['courses']['credits']]) is int for r in rows)
+    assert len({r['_id'] for r in rows})==corpus.config.courses
+    assert set(rows[0])=={'_id',*corpus.sources['courses'].headers}
+    p=next(canonical_rows(corpus.config,'enrollments'))
+    command=read_command('csv-import','student_lookup',p,source_fields=fields)
+    assert command['filter']=={fields['students']['student_id']:p['student_id']}
+    for query,axis in [('transcript','course'),('roster','student'),('term_summary','course')]:
+        _,pipeline=query_pipeline('csv-import',query,p,source_fields=fields)
+        lookup=next(stage['$lookup'] for stage in pipeline if '$lookup' in stage)
+        assert lookup['foreignField']==fields[axis+'s'][axis+'_id'] and lookup['foreignField']!='_id'
+
+
+@pytest.mark.parametrize('change',['source_fields','identity','validation','layout','inventory'])
+def test_csv_plan_cannot_silently_gain_optimized_identity_or_drop_control(plan,change):
+    raw=read_json(plan);definition=raw['definition'];case=next(c for c in definition['cases'] if c['name']=='csv-import')
+    if change=='source_fields':case['design']['source_fields']['students']['student_id']='_id'
+    elif change=='identity':case['design']['identity_policy']='business-key'
+    elif change=='validation':case['design']['schema_validation']='strict'
+    elif change=='layout':case['design']['layout']='referenced'
+    else:definition['cases'].remove(case)
+    raw['sha256']=digest(definition);write_json(plan,raw)
+    with pytest.raises(ValueError):read_database_plan(plan)
+
+
+def test_compass_session_requires_explicit_creation_and_cleanup_confirmation(tmp_path,monkeypatch):
+    import docify.workload_compass as module
+    monkeypatch.setattr(module,'benchmark_client',lambda:pytest.fail('Unconfirmed command connected'))
+    with pytest.raises(ValueError,match='confirm-benchmark-writes'):
+        module.prepare_compass_import(tmp_path/'missing.json',output=tmp_path/'session')
+    with pytest.raises(ValueError,match='confirm-benchmark-writes'):
+        module.cleanup_compass_import(tmp_path/'missing.json')
+    assert not (tmp_path/'session').exists()
+
+
+def populate_manual_import(client,database,manifest,corpus):
+    """Independent simulation of user import: CSV DictReader and PyMongo-generated IDs."""
+    import csv
+    for table in FIELDS:
+        with (manifest.parent/(table+'.csv')).open(newline='') as handle:
+            rows=list(csv.DictReader(handle))
+        integer_fields={'credits','credit_hours','grade','final_grade'}
+        for row in rows:
+            for field in integer_fields & row.keys():row[field]=int(row[field])
+        client[database][table].insert_many(rows)
+
+
+def test_native_alias_csv_import_all_operations_and_manual_readonly_parity(tmp_path,native_server,monkeypatch):
+    from bson import ObjectId
+    from pymongo.synchronous.collection import Collection
+    from docify.workload_compass import prepare_compass_import,check_compass_import,cleanup_compass_import
+    from docify.workload_queries import execute_read,mutate,enrollment_value
+    uri,client=native_server;monkeypatch.setenv('DOCIFY_BENCHMARK_URI',uri)
+    root=tmp_path/'source';prepare_school(output=root,rows=100,variant='aliases',distribution='skewed')
+    manifest=root/'manifest.json';corpus,_=load_school(manifest)
+    imported=prepare_compass_import(manifest,output=tmp_path/'session',confirm_writes=True)
+    db=client[imported['database']]
+    try:
+        populate_manual_import(client,db.name,manifest,corpus)
+        assert all(isinstance(r['_id'],ObjectId) for r in db.enrollments.find({}))
+        with monkeypatch.context() as patch:
+            def forbidden(*args,**kwargs):pytest.fail('Read-only Compass parity check attempted a document/index write')
+            for name in ('insert_one','insert_many','update_one','update_many','replace_one','delete_one','delete_many','drop','create_index'):
+                patch.setattr(Collection,name,forbidden)
+            checked=check_compass_import(tmp_path/'session/session.json',output=tmp_path/'check',compass_version='test-simulation',type_notes='Explicit integer types')
+        assert checked['status']=='passed' and checked['structure']['secondary_indexes']==0
+        assert checked['facts']['counts']['enrollments']==100
+        assert len(checked['read_checks'])==4
+        fields=checked['source_fields']
+        with closing(readonly_stage(tmp_path/'session/plan/oracle.sqlite')) as connection:
+            for query in ('grade_update','enrollment_insert'):
+                p=parameters(connection,corpus.config,query,0)
+                result=mutate(db,'csv-import',query,p,source_fields=fields)
+                assert result.acknowledged
+                key=p['enrollment_id'] if query=='grade_update' else p['inserted_id']
+                value=enrollment_value(db,'csv-import',p,key,source_fields=fields)
+                expected={f:p[f] for f in FIELDS['enrollments']}
+                if query=='grade_update':expected['grade']=p['new_grade']
+                else:expected['enrollment_id']=p['inserted_id']
+                assert value==expected
+                mutate(db,'csv-import',query,p,undo=True,source_fields=fields)
+                restored=enrollment_value(db,'csv-import',p,key,source_fields=fields)
+                assert restored==({f:p[f] for f in FIELDS['enrollments']} if query=='grade_update' else None)
+    finally:
+        cleanup_compass_import(tmp_path/'session/session.json',confirm_writes=True)
+    assert db.name not in client.list_database_names()
+
+
+@pytest.mark.parametrize('change',['index','type','identity','extra-field','duplicate','missing-parent','validator'])
+def test_native_manual_import_must_match_complete_plain_csv_contract(tmp_path,native_server,monkeypatch,change):
+    from docify.workload_compass import prepare_compass_import,check_compass_import,cleanup_compass_import
+    uri,client=native_server;monkeypatch.setenv('DOCIFY_BENCHMARK_URI',uri)
+    root=tmp_path/'source';prepare_school(output=root,rows=100)
+    manifest=root/'manifest.json';corpus,_=load_school(manifest)
+    imported=prepare_compass_import(manifest,output=tmp_path/'session',confirm_writes=True)
+    db=client[imported['database']]
+    try:
+        populate_manual_import(client,db.name,manifest,corpus)
+        if change=='index':db.students.create_index('student_id')
+        elif change=='type':db.enrollments.update_one({}, {'$set':{'grade':'70'}})
+        elif change=='identity':
+            row=db.students.find_one({});db.students.delete_one({'_id':row['_id']});row['_id']=row['student_id'];db.students.insert_one(row)
+        elif change=='extra-field':db.students.update_one({}, {'$set':{'extra':True}})
+        elif change=='duplicate':
+            row=db.students.find_one({});row.pop('_id');db.students.insert_one(row)
+        elif change=='missing-parent':db.students.delete_one({})
+        else:db.command('collMod','students',validator={'student_id':{'$type':'string'}})
+        with pytest.raises(ValueError):check_compass_import(tmp_path/'session/session.json',output=tmp_path/'check')
+        assert read_json(tmp_path/'check/run-state.json')['status']=='failed'
+        assert not (tmp_path/'check/summary.json').exists()
+    finally:cleanup_compass_import(tmp_path/'session/session.json',confirm_writes=True)
+
+
+def test_native_csv_baseline_comparison_reports_and_size_progress(plan,tmp_path,native_server,monkeypatch,capsys):
+    import csv
+    monkeypatch.setenv('DOCIFY_BENCHMARK_URI',native_server[0])
+    report=benchmark_database(plan,output=tmp_path/'run',confirm_writes=True,trials=1,iterations=2,warmups=1)
+    csv_case=report['cases']['csv-import']
+    csv_trial=next(t for t in report['trials'] if t['case']=='csv-import')
+    assert csv_trial['indexes']['budget']==0 and not csv_trial['indexes']['secondary_indexes']
+    assert csv_case['weighted_improvement_vs_csv_percent']==0
+    assert csv_case['relative_to_csv_import']==dict.fromkeys(csv_case['queries'],0.)
+    assert all(c['facts']==csv_case['facts'] for c in report['cases'].values())
+    assert csv_case['design']['physical_design_sha256']!=report['cases']['baseline']['design']['physical_design_sha256']
+    assert all(len(c['queries'])==6 for c in report['cases'].values())
+    assert '100 enrollment rows; student-read' in capsys.readouterr().err
+    records=list(csv.DictReader((tmp_path/'run/queries.csv').open()))
+    assert len(records)==30 and 'median_latency_improvement_vs_csv_percent' in records[0]
+    html=(tmp_path/'run/report.html').read_text()
+    assert 'Weighted improvement vs CSV' in html and 'not measured Compass importer speed' in html
+
+
+def test_compass_cli_commands_explain_manual_parity_and_owned_cleanup():
+    for command in ('prepare-compass-import','check-compass-import','cleanup-compass-import'):
+        result=subprocess.run([sys.executable,'-m','docify.cli',command,'--help'],text=True,capture_output=True)
+        assert result.returncode==0 and ('--session' in result.stdout or '--manifest' in result.stdout)

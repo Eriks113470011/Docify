@@ -1,5 +1,7 @@
 # Docify V1.6: practical MongoDB workload benchmarks
 
+This guide records the original V1.6 experiment. For current commands and the added CSV import baseline, use [UPGRADE-v1.6.1.md](UPGRADE-v1.6.1.md). V1.6.1 creates five controls, or ten cases with all five models; prepare new plans after upgrading.
+
 V1.6 adds an experimental CLI pipeline that generates related data, runs the five frozen matching models, records explicit database-design decisions, loads isolated MongoDB collections, verifies every business fact and measures equivalent queries and mutations. The five candidates are gradient boosting, TF-IDF, TF-IDF plus rules, semantic and semantic plus rules. Existing model files work without retraining.
 
 The physical planner is a new **shared rule policy**, not five independently trained database designers. Model identity never selects a layout. Correct mappings of the same data/workload should produce the same design; reports group identical physical designs and do not attribute their timing differences to learned-model quality. The resulting cost records can support a separately trained design selector later.

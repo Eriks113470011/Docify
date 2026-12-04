@@ -4,7 +4,7 @@ from __future__ import annotations
 import random
 
 from .workload_data import FIELDS, identifier
-from .workload_design import QUERY_NAMES
+from .workload_design import CSV_LAYOUT, QUERY_NAMES
 
 RESULT_LIMIT = 100
 
@@ -47,32 +47,59 @@ def enrollment_pipeline(layout, query, p):
     return table,[{"$match":root_match},{"$unwind":"$enrollments"},{"$match":{"enrollments."+key:p[key]}},{"$project":projection}]
 
 
-def query_pipeline(layout, query, p):
+def query_pipeline(layout, query, p, *, source_fields=None):
     if query not in {"transcript","roster","term_summary"}: raise ValueError("Unsupported aggregation query")
-    collection,pipeline = enrollment_pipeline(layout,query,p)
+    if layout == CSV_LAYOUT:
+        fields = source_fields['enrollments']
+        key = 'student_id' if query == 'transcript' else 'course_id' if query == 'roster' else 'term'
+        collection = 'enrollments'
+        pipeline = [{'$match':{fields[key]:p[key]}},
+            {'$project':{'_id':0,**{f:'$'+fields[f] for f in FIELDS['enrollments']}}}]
+    else:
+        collection,pipeline = enrollment_pipeline(layout,query,p)
     axis = "student" if query == "roster" else "course"
+    parent_fields = source_fields[axis+'s'] if layout == CSV_LAYOUT else {f:f for f in FIELDS[axis+'s']}
     if layout != axis+"-embedded":
-        pipeline += [{"$lookup":{"from":axis+"s","localField":axis+"_id","foreignField":"_id","as":"_"+axis}}, {"$unwind":"$_"+axis}]
+        foreign = parent_fields[axis+'_id'] if layout == CSV_LAYOUT else '_id'
+        pipeline += [{"$lookup":{"from":axis+"s","localField":axis+"_id","foreignField":foreign,"as":"_"+axis}}, {"$unwind":"$_"+axis}]
     if query == "term_summary":
-        pipeline += [{"$group":{"_id":"$_course.department","count":{"$sum":1},"sum_grade":{"$sum":"$grade"}}},
+        pipeline += [{"$group":{"_id":"$_course."+parent_fields['department'],"count":{"$sum":1},"sum_grade":{"$sum":"$grade"}}},
             {"$project":{"_id":0,"department":"$_id","count":1,"sum_grade":1}},{"$sort":{"department":1}}]
     else:
         projection = {"_id":0, **{field:1 for field in FIELDS["enrollments"]}}
-        projection.update({"student_name":"$_student.name","email":"$_student.email","student_department":"$_student.department"} if query == "roster"
-            else {"course_title":"$_course.title","credits":"$_course.credits","course_department":"$_course.department"})
+        outputs = {'student_name':'name','email':'email','student_department':'department'} if query == 'roster' else {'course_title':'title','credits':'credits','course_department':'department'}
+        projection.update({out:'$_'+axis+'.'+parent_fields[field] for out,field in outputs.items()})
         pipeline += [{"$project":projection},{"$sort":{"enrollment_id":1}},{"$limit":RESULT_LIMIT}]
     return collection,pipeline
 
 
-def execute_read(db, layout, query, p, *, timeout_ms):
+def read_command(layout, query, p, *, source_fields=None):
     if query == "student_lookup":
-        return list(db.students.find({"_id":p["student_id"]},{"_id":0, **{field:1 for field in FIELDS["students"]}}).max_time_ms(timeout_ms))
-    collection,pipeline=query_pipeline(layout,query,p)
+        fields = source_fields['students'] if layout == CSV_LAYOUT else None
+        projection = {f:'$'+fields[f] for f in FIELDS['students']} if fields else {f:1 for f in FIELDS['students']}
+        return {'find':'students','filter':{fields['student_id'] if fields else '_id':p['student_id']},'projection':{'_id':0,**projection}}
+    collection,pipeline=query_pipeline(layout,query,p,source_fields=source_fields)
+    return {'aggregate':collection,'pipeline':pipeline,'cursor':{}}
+
+
+def execute_read(db, layout, query, p, *, timeout_ms, source_fields=None):
+    command=read_command(layout,query,p,source_fields=source_fields)
+    if 'find' in command:
+        return list(db.students.find(command['filter'],command['projection']).max_time_ms(timeout_ms))
+    collection,pipeline=command['aggregate'],command['pipeline']
     return list(db[collection].aggregate(pipeline,allowDiskUse=False,maxTimeMS=timeout_ms))
 
 
-def mutate(db, layout, query, p, *, undo=False):
+def mutate(db, layout, query, p, *, undo=False, source_fields=None):
     if query not in {"grade_update","enrollment_insert"}: raise ValueError("Unknown mutation")
+    if layout == CSV_LAYOUT:
+        fields=source_fields['enrollments']
+        if query == 'grade_update':
+            return db.enrollments.update_one({fields['enrollment_id']:p['enrollment_id']},
+                {'$set':{fields['grade']:p['grade'] if undo else p['new_grade']}})
+        if undo:return db.enrollments.delete_one({fields['enrollment_id']:p['inserted_id']})
+        row={fields[f]:p[f] for f in FIELDS['enrollments']};row[fields['enrollment_id']]=p['inserted_id']
+        return db.enrollments.insert_one(row)
     if layout == "referenced":
         if query == "grade_update":
             return db.enrollments.update_one({"_id":p["enrollment_id"]},{"$set":{"grade":p["grade"] if undo else p["new_grade"]}})
@@ -89,7 +116,10 @@ def mutate(db, layout, query, p, *, undo=False):
     return collection.update_one(root,{"$push":{"enrollments":row}})
 
 
-def enrollment_value(db, layout, p, key):
+def enrollment_value(db, layout, p, key, *, source_fields=None):
+    if layout == CSV_LAYOUT:
+        fields=source_fields['enrollments']
+        return db.enrollments.find_one({fields['enrollment_id']:key},{'_id':0,**{f:'$'+fields[f] for f in FIELDS['enrollments']}})
     if layout == "referenced": return db.enrollments.find_one({"_id":key},{"_id":0})
     axis="student" if layout=="student-embedded" else "course"
     root=db[axis+"s"].find_one({"_id":p[axis+"_id"],"enrollments.enrollment_id":key},{"_id":0,"enrollments":{"$elemMatch":{"enrollment_id":key}}})

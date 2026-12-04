@@ -49,7 +49,7 @@ def benchmark_database(plan, *, output, confirm_writes=False, trials=5, iteratio
                 'iterations':iterations,'warmups':warmups,'timeout_ms':timeout_ms,'batch_size':batch_size,'keep_databases':keep_databases}
             write_json(folder/'request.json',request)
             command=[sys.executable,'-m','docify.workload_worker','--request',str((folder/'request.json').resolve()),'--response',str((folder/'response.json').resolve())]
-            print(f'Database benchmark: {label}; {iterations} measured operations per query',file=sys.stderr,flush=True)
+            print(f"Database benchmark: {definition['corpus']['config']['enrollments']:,} enrollment rows; {definition['workload']}; {label}; {iterations} measured operations per query",file=sys.stderr,flush=True)
             before=time.perf_counter()
             with (folder/'worker.log').open('w',encoding='utf-8') as log:
                 try:result=subprocess.run(command,stdout=log,stderr=subprocess.STDOUT,timeout=worker_timeout,
