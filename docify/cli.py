@@ -102,6 +102,44 @@ def main():
     frozen_suite.add_argument("--model", type=Path, action="append", required=True)
     frozen_suite.add_argument("--baseline", default="tfidf")
     frozen_suite.add_argument("--output", type=Path, required=True)
+    school = commands.add_parser("prepare-workload", help="Generate pinned synthetic students, courses and enrollments; no database writes")
+    school.add_argument("--rows", type=int, default=1000, help="Number of logical enrollments, 100..1000000")
+    school.add_argument("--seed", type=int, default=42)
+    school.add_argument("--variant", choices=("clean", "aliases"), default="clean")
+    school.add_argument("--distribution", choices=("uniform", "skewed"), default="uniform")
+    school.add_argument("--output", type=Path, required=True)
+    physical = commands.add_parser("plan-database", help="Freeze five-model mapping and shared physical-design plans offline")
+    physical.add_argument("--manifest", type=Path, required=True)
+    physical.add_argument("--model", type=Path, action="append", default=[])
+    physical.add_argument("--encoder", type=Path)
+    physical.add_argument("--workload", choices=("student-read", "course-read", "write-heavy"), default="student-read")
+    physical.add_argument("--mapping-policy", choices=("strict", "oracle-assisted"), default="strict")
+    physical.add_argument("--minimum-margin", type=float, default=0.)
+    physical.add_argument("--max-children", type=int, default=10000)
+    physical.add_argument("--output", type=Path, required=True)
+    database = commands.add_parser("benchmark-database", help="Run isolated MongoDB loading/query trials from a reviewed plan")
+    database.add_argument("--plan", type=Path, required=True)
+    matrix = commands.add_parser("database-suite", help="Generate, plan and benchmark several sizes/workloads in one command")
+    matrix.add_argument("--rows", type=int, nargs="+", default=[1000])
+    matrix.add_argument("--workload", choices=("student-read", "course-read", "write-heavy"), nargs="+", default=["student-read"])
+    matrix.add_argument("--model", type=Path, action="append", default=[])
+    matrix.add_argument("--encoder", type=Path)
+    matrix.add_argument("--seed", type=int, default=42)
+    matrix.add_argument("--variant", choices=("clean", "aliases"), default="clean")
+    matrix.add_argument("--distribution", choices=("uniform", "skewed"), default="uniform")
+    matrix.add_argument("--mapping-policy", choices=("strict", "oracle-assisted"), default="strict")
+    matrix.add_argument("--minimum-margin", type=float, default=0.)
+    matrix.add_argument("--max-children", type=int, default=10000)
+    for command in (database, matrix):
+        command.add_argument("--output", type=Path, required=True)
+        command.add_argument("--confirm-benchmark-writes", action="store_true")
+        command.add_argument("--trials", type=int, default=5)
+        command.add_argument("--iterations", type=int, default=100)
+        command.add_argument("--warmups", type=int, default=10)
+        command.add_argument("--timeout-ms", type=int, default=30000)
+        command.add_argument("--worker-timeout", type=int, default=1800)
+        command.add_argument("--batch-size", type=int, default=500)
+        command.add_argument("--keep-databases", action="store_true")
     args = parser.parse_args()
     if args.command == "serve":
         if args.env_file is not None:
@@ -113,6 +151,32 @@ def main():
         uvicorn.run("docify.api:app", host="127.0.0.1", port=args.port)
         return
     try:
+        if args.command == "prepare-workload":
+            from .workload_data import prepare_school
+            report = prepare_school(output=args.output, rows=args.rows, seed=args.seed, variant=args.variant, distribution=args.distribution)
+            print(dumps({"output": str(args.output), "config": report["config"], "family": report["family"]}, indent=2))
+            return
+        if args.command == "plan-database":
+            from .workload_plan import prepare_database_plan
+            report = prepare_database_plan(args.manifest, model_paths=args.model, encoder_path=args.encoder, output=args.output,
+                workload=args.workload, mapping_policy=args.mapping_policy, margin=args.minimum_margin, max_children=args.max_children)
+            print(dumps({"output": str(args.output), "models": len(report["models"]), "cases": [{"name": c["name"], "status": c["status"], "layout": (c["design"] or {}).get("layout")} for c in report["cases"]]}, indent=2))
+            return
+        if args.command in {"benchmark-database", "database-suite"}:
+            options = dict(output=args.output, confirm_writes=args.confirm_benchmark_writes, trials=args.trials, iterations=args.iterations,
+                warmups=args.warmups, timeout_ms=args.timeout_ms, worker_timeout=args.worker_timeout, batch_size=args.batch_size, keep_databases=args.keep_databases)
+            if args.command == "database-suite":
+                from .workload_suite import database_suite
+                report = database_suite(model_paths=args.model, encoder_path=args.encoder, rows=args.rows, workloads=args.workload,
+                    seed=args.seed, variant=args.variant, distribution=args.distribution, mapping_policy=args.mapping_policy,
+                    margin=args.minimum_margin, max_children=args.max_children, **options)
+                result = {"output": str(args.output), "runs": report["runs"]}
+            else:
+                from .workload_runner import benchmark_database
+                report = benchmark_database(args.plan, **options)
+                result = {"output": str(args.output), "workload": report["workload"], "cases": {name: c["status"] for name,c in report["cases"].items()}}
+            print(dumps(result, indent=2))
+            return
         if args.command == "benchmark-suite":
             from .benchmark_runner import benchmark_suite
             report = benchmark_suite(args.manifest, model_paths=args.model, encoder_path=args.encoder, split=args.split,

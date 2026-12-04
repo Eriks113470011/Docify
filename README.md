@@ -1,6 +1,6 @@
 # Docify
 
-**V1.5: reviewed MongoDB ingestion with repeatable offline matching benchmarks and error analysis.**
+**V1.6: practical MongoDB import, database-design and query workload experiments.**
 
 Docify profiles CSV, Excel and JSON sources, suggests schemas and mappings, and lets you review conversions before assembling MongoDB documents. Its merge workflow supports one-to-one objects, one-to-many arrays, exact-key joins, conflict review and lineage. Saved pipelines can be reused on renamed or reordered files. A read-only database comparison shows new, changed and unchanged documents before approved imports.
 
@@ -28,6 +28,12 @@ DOCIFY_COLLECTION=students
 ```
 
 Restart with `python3 -m docify.cli serve --env-file .env`. The explicit file overrides stale exported settings and a missing file is an error. Normal startup automatically reads `.env`, with existing exported environment variables taking priority. Values are loaded without dollar-sign interpolation. Connection credentials remain on the server. Keep your existing working `.env` when upgrading; `.env.example` is only a template. `compose.yaml` provides an optional local MongoDB service for Docker users.
+
+## Practical database benchmarks in V1.6
+
+`database-suite` generates pinned student/course/enrollment data, evaluates the five selected frozen matchers, applies one explicit shared layout/index policy, loads isolated local MongoDB namespaces, and measures equivalent queries and updates after full data/result correctness checks. It compares a minimal-index baseline, three layout controls and model pipelines across configurable sizes and access patterns. Reports separate model preparation, loading, query latency, storage and resources, and group models that produce identical physical designs.
+
+This is an experimental synthetic CLI benchmark with a shared rule planner, not five trained database designers or production UI model integration. Incorrect automatic mappings are blocked; optional oracle-assisted corrections are labeled. Start with the dedicated server in `compose.benchmark.yaml` and the complete smoke/pilot/scaling commands in [UPGRADE-v1.6.md](UPGRADE-v1.6.md). The benchmark uses its own loopback URI and generated owned namespaces; existing model files need no retraining.
 
 ## Repeatable benchmark experiments in V1.5
 

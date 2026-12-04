@@ -1,4 +1,4 @@
-"""The only module allowed to write to MongoDB. Preview never calls it."""
+"""Production MongoDB writes. Isolated benchmark writes live in workload_mongo; previews never write."""
 from __future__ import annotations
 
 from .engine import mongo_document
