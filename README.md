@@ -1,6 +1,6 @@
 # Docify
 
-**V1.6.1: practical MongoDB benchmarks with an ordinary CSV import control and optional Compass parity checks.**
+**V1.7: compare frozen Docify matchers with pinned open source Valentine configurations on shared inputs.**
 
 Docify profiles CSV, Excel and JSON sources, suggests schemas and mappings, and lets you review conversions before assembling MongoDB documents. Its merge workflow supports one-to-one objects, one-to-many arrays, exact-key joins, conflict review and lineage. Saved pipelines can be reused on renamed or reordered files. A read-only database comparison shows new, changed and unchanged documents before approved imports.
 
@@ -28,6 +28,14 @@ DOCIFY_COLLECTION=students
 ```
 
 Restart with `python3 -m docify.cli serve --env-file .env`. The explicit file overrides stale exported settings and a missing file is an error. Normal startup automatically reads `.env`, with existing exported environment variables taking priority. Values are loaded without dollar-sign interpolation. Connection credentials remain on the server. Keep your existing working `.env` when upgrading; `.env.example` is only a template. `compose.yaml` provides an optional local MongoDB service for Docker users.
+
+## External matching comparisons in V1.7
+
+`prepare-external` explicitly downloads and verifies the NLTK resources used by Valentine 1.0.0. `benchmark-external` compares COMA schema-only, COMA with values, Cupid and DistributionBased with existing frozen Docify models. All methods receive the same capped table rows and retain their native normalization and decision policies. Missing external proposals retain null scores, and unlisted labels remain unknown.
+
+Reports include precision, recall, F1, scoring time, whole-worker memory, F1 point differences and time reductions versus a declared baseline. Cold-process and warm-session modes retain repeated prediction checks, frozen input identities, logs and candidate evidence. See [UPGRADE-v1.7.md](UPGRADE-v1.7.md) for complete setup and run commands.
+
+This adds research CLI comparisons; the application suggestion workflow and database planner keep their existing behavior. Development and explicitly declared WDC regression runs do not establish independent holdout superiority or a comparison with an external database designer. The shared row window differs from historical full-table runs: rerun all compared methods together.
 
 ## Practical database benchmarks in V1.6.1
 

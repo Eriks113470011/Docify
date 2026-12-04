@@ -1,4 +1,35 @@
-# Verification for Docify 1.6.1
+# Verification for Docify 1.7.0
+
+V1.7 is based on `main` after the V1.5, V1.6 and V1.6.1 pull requests were merged. Parent commit: `f3532a93358337607b74ccec186b047a637a4531`; base tree: `9009bd2b9d10517626d271315743740e55c83a48`. Publication overlays the changed UTF-8 source and documentation files onto that remote tree, preserving unrelated legacy entries absent from the local checkout. Datasets, frozen models, encoders, prepared language archives and generated reports are excluded from source publication.
+
+## Checks actually performed for V1.7
+
+| Check | Result |
+| --- | --- |
+| Full suite with real encoder and prepared external resources | **610 passed, 21 skipped** in 93.83 seconds; the existing MongoDB integration checks were not enabled for this matching milestone |
+| New external tests | 34 tests included in that full run; 29 pass and five native tests skip when external resources are not opted in |
+| Native external fixture execution | All four pinned Valentine configurations scored with socket connections forbidden; the complete suite exercised two cold workers and two measured passes in one warm worker per method |
+| Frozen-model compatibility | Existing gradient boosting, TF–IDF, TF–IDF + rules, semantic and semantic + rules artifacts loaded without retraining |
+| Real WDC development pilot | Nine configurations; 18 table pairs, 36 tables, 713 sampled rows, 322 explicit labels (59 positive, 263 negative) |
+| Retained candidate evidence | 515 positional candidates per method; 4,635 rows across the nine configurations; absent native proposals retain null scores |
+| Resource preparation | Four pinned NLTK archives; 228 verified extracted files; bundle identity `13cb2bd270107e0d083b4ca8689f2d30aed18dbb5c07e22fd053bf805d548fbe` |
+| Wheel | Version 1.7.0; all 81 application modules/assets match source bytes |
+| Extracted-wheel check | COMA schema-only completed the real 18-pair WDC development pilot from outside the source checkout |
+| Compatibility source check | All ten frozen matching/training/encoder source files retain their V1.6.1 bytes |
+| Guide commands | All five complete Bash blocks passed syntax checks |
+| Git whitespace | Passed |
+
+The full run enables `DOCIFY_TEST_EXTERNAL_RESOURCES` and `DOCIFY_TEST_ENCODER`, and sets `ORT_DISABLE_TELEMETRY=1`. One upstream AnyIO/pytest deprecation warning remains. The new tests cover sparse/zero-score proposals, explicit versus unknown labels, many-to-one matches, shared row windows, ambiguous headers, overlap declarations, invalid protocols, repeated evidence drift, checksum/path handling, offline native execution and report escaping.
+
+The nine-configuration pilot uses one cold measured pass, no warmup and the shared first-20-row window. It validates execution and evidence on a shared Linux/Python 3.12 workspace; it is not the recommended repeated Mac performance study. COMA with values obtained development F1 about 0.783 and Docify TF–IDF about 0.739 under this input protocol. These observations do not establish a universal winner, independent generalization, or a controlled speed advantage. All methods must be rerun together for final timing comparisons, and settings must not be tuned on the already inspected test split.
+
+The implementation fingerprints inputs, code, native defaults, package versions, resources, thresholds and encoder identity. Native external returned-proposal selection and frozen Docify thresholds remain distinct declared policies. Unlisted labels are unknown; no global one-to-one filter or row-conversion ground truth is added. Scores and decisions must agree on repetitions within tolerance `1e-9`. Sampled RSS describes the whole worker rather than incremental model memory, and a warm worker contributes one independent worker-memory observation.
+
+This milestone adds external **matching** comparisons only. It leaves the application suggestion workflow, MongoDB writes and shared database layout planner unchanged. Controlled schema noise, a prospectively reserved external holdout, DBSR/DocDesign integration and external database-design performance comparisons remain future work. The historical verification sections below record their original release context; their references to then-open PRs are not the current repository state.
+
+---
+
+# Historical verification for Docify 1.6.1
 
 This update is based on V1.6 commit `49a626b550b5bd29de889fcdb7eac71feb950d21`, tree `699ba233f11d473fee550df58735fcfcbdb2c458`. Its draft is stacked on the still-open V1.6 branch; neither V1.5 nor V1.6 is merged by this update. Publication preserves the remote base tree, including legacy entries absent from the local checkout. Data, frozen models, encoder files, generated plans, leases and reports remain outside source control.
 

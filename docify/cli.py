@@ -86,6 +86,24 @@ def main():
     suite.add_argument("--test-purpose", choices=("regression",))
     suite.add_argument("--protocol", type=Path, help="Frozen protocol for a one-release reserved holdout")
     suite.add_argument("--output", type=Path, required=True)
+    external_prepare = commands.add_parser("prepare-external", help="Explicitly download and verify pinned external matching resources")
+    external_prepare.add_argument("--output", type=Path, required=True)
+    external = commands.add_parser("benchmark-external", help="Compare pinned Valentine configurations with frozen Docify matchers on shared inputs")
+    external.add_argument("--manifest", type=Path, required=True)
+    external.add_argument("--resources", type=Path, required=True)
+    external.add_argument("--model", type=Path, action="append", default=[])
+    external.add_argument("--encoder", type=Path)
+    external.add_argument("--external", choices=("valentine-coma-schema", "valentine-coma-values", "valentine-cupid", "valentine-distribution"), action="append")
+    external.add_argument("--baseline", default="valentine-coma-values")
+    external.add_argument("--split", choices=("development", "test"), default="development")
+    external.add_argument("--test-purpose", choices=("regression",))
+    external.add_argument("--overlap-policy", choices=("error", "exclude"), default="error")
+    external.add_argument("--sample-rows", type=int, default=20)
+    external.add_argument("--mode", choices=("cold-process", "warm-session"), action="append")
+    external.add_argument("--repeats", type=int, default=5)
+    external.add_argument("--warmups", type=int, default=1)
+    external.add_argument("--worker-timeout", type=int, default=600)
+    external.add_argument("--output", type=Path, required=True)
     analysis = commands.add_parser("analyze-benchmark", help="Analyze existing WDC/suite predictions without rerunning or fitting models")
     analysis.add_argument("--run", type=Path, required=True)
     analysis.add_argument("--baseline", default="tfidf")
@@ -163,6 +181,21 @@ def main():
         uvicorn.run("docify.api:app", host="127.0.0.1", port=args.port)
         return
     try:
+        if args.command == "prepare-external":
+            from .external_resources import prepare_external_resources
+            print(dumps(prepare_external_resources(args.output), indent=2))
+            return
+        if args.command == "benchmark-external":
+            from .external_benchmark import benchmark_external
+            from .external_matching import CONFIGURATIONS
+            report = benchmark_external(args.manifest, output=args.output, resources=args.resources,
+                model_paths=args.model, encoder_path=args.encoder, external_methods=args.external or tuple(CONFIGURATIONS),
+                baseline=args.baseline, split=args.split, test_purpose=args.test_purpose, overlap_policy=args.overlap_policy,
+                sample_rows=args.sample_rows, modes=args.mode or ("cold-process", "warm-session"),
+                repeats=args.repeats, warmups=args.warmups, worker_timeout=args.worker_timeout)
+            print(dumps({"output": str(args.output), "purpose": report["purpose"], "evaluated": report["evaluated"],
+                "methods": len(report["methods"]), "plan_sha256": report["plan_sha256"]}, indent=2))
+            return
         if args.command in {"prepare-compass-import", "check-compass-import", "cleanup-compass-import"}:
             from .workload_compass import prepare_compass_import, check_compass_import, cleanup_compass_import
             if args.command == "prepare-compass-import":
