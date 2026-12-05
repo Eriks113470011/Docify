@@ -2,6 +2,27 @@
 
 V1.7 is based on `main` after the V1.5, V1.6 and V1.6.1 pull requests were merged. Parent commit: `f3532a93358337607b74ccec186b047a637a4531`; base tree: `9009bd2b9d10517626d271315743740e55c83a48`. Publication overlays the changed UTF-8 source and documentation files onto that remote tree, preserving unrelated legacy entries absent from the local checkout. Datasets, frozen models, encoders, prepared language archives and generated reports are excluded from source publication.
 
+## Development error-analysis addition — December 5, 2026
+
+The `analyze-external` command analyzes a completed development comparison without rescoring, fitting, threshold search, encoder access or database operations. It audits all stored configurations, then exports a chosen pair's missed matches, false positives, shared errors, unresolved disagreements and per-table counts. Native absent scores remain null; genuinely returned zero scores remain native proposals. The command verifies the sealed plan, completed-summary checksum, candidate matrices, labels, decisions, metrics and denominators and rejects regression before reading its prediction rows.
+
+| Analysis check | Result |
+| --- | --- |
+| Full suite with real encoder and prepared external resources | **656 passed, 21 skipped**, 102.80 seconds; MongoDB opt-ins remain disabled |
+| New analyzer tests | 34 passed; 80 external matching/solver/analysis tests in total |
+| Integrity checks | Duplicate/missing/ambiguous candidates, mismatched labels/headers, null/zero-score policies, wrong decisions, counts, ratios, methods, checksums, failed state and changing input files covered |
+| Read-only behavior | Source bytes retained; network and scorer calls forbidden during successful analysis; existing output is never overwritten |
+| Split guard | Regression rejected before opening its candidate predictions |
+| Real saved development pilot | All nine configurations audited; 18 table pairs, 322 labels, 4,635 rows |
+| Paired known errors | Four true matches only COMA finds, three only TF–IDF finds; 14 false positives only TF–IDF makes, nine only COMA makes; 13 shared errors |
+| Unresolved evidence | 193 unknown pairs; 11 differing proposals exported without declaring either method correct |
+| Portable wheel | All 83 application files match source; real saved-run analysis completed outside the checkout with imports of Valentine, ONNX Runtime, scikit-learn, NLTK, pandas, PuLP, NumPy, psutil and PyMongo explicitly forbidden |
+| Documentation/compatibility | Seven complete Bash blocks passed syntax checks; all ten frozen model/training/encoder sources unchanged |
+
+The diagnostic run uses the saved Linux development pilot from the CBC correction, whose aggregate scores match the supplied Mac development HTML report. The Mac candidate-level files were not supplied, so individual Mac error identities have not been independently checked; the new command lets the user audit that exact run locally without repeating matching. Pilot TF–IDF has TP/FP/FN = 44/16/15; COMA with values has 45/11/14. The observed TF–IDF-minus-COMA F1 difference is −4.31 percentage points. The exploratory paired table-pair bootstrap (2,000 resamples, seed 42, 18 clusters) gives a percentile 95% interval of approximately −9.69 to +1.94 points. This is development evidence with unverified cluster independence, not statistical significance, an independent holdout, a measured model improvement or a Mac runtime result.
+
+Models and thresholds are unchanged. This command produces diagnostic evidence; it does not fit corrections from the inspected regression set, create exception mappings or claim a new holdout has been acquired. The same 16 upstream deprecation warnings described below remain in the full run. Earlier verification counts are retained as historical records of their respective changes.
+
 ## CBC compatibility correction — December 5, 2026
 
 The Mac traceback identifies PuLP's bundled `osx/i64/cbc` executable failing with `OSError: [Errno 86] Bad CPU type in executable` during Valentine's correlation clustering. Small matching fixtures did not guarantee that this optimization branch was exercised. The correction adds a real integer optimization preflight, an explicit `--cbc` path, bundled-to-PATH fallback after a failed probe, and a scoped redirect to `PuLP.COIN_CMD`. It preserves Valentine's optimization model and arguments and restores the original factory afterward, including on exceptions. No installed package files are edited.

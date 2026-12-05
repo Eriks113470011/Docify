@@ -109,6 +109,43 @@ ORT_DISABLE_TELEMETRY=1 python3 -m docify.cli benchmark-external \
 open benchmark-runs/wdc-v17-regression-002/report.html
 ```
 
+## 5. Inspect development errors without rerunning the models
+
+After updating the V1.7 branch, analyze the completed Mac development run directly. This needs only the saved run folder and Docify's normal application dependencies; the command does not open raw datasets, model paths, an encoder or a database, and does not rerun Valentine. The original run is preserved.
+
+```bash
+git switch codex/v1.7-external-baselines
+git pull --ff-only origin codex/v1.7-external-baselines
+python3 -m docify.cli analyze-external \
+  --run benchmark-runs/wdc-v17-development-002 \
+  --baseline valentine-coma-values --method tfidf \
+  --bootstrap-repeats 2000 --detail-limit 100 \
+  --output benchmark-runs/wdc-v17-development-errors-001
+open benchmark-runs/wdc-v17-development-errors-001/report.html
+```
+
+The command audits all saved configurations, then compares the chosen pair. It requires a complete development run with `summary.json`, `plan.json`, `run-state.json` and the full `candidate-results.jsonl`. HTML alone does not contain the candidate-level evidence required for this analysis. A ZIP of those files can be analyzed on another machine without changing the absolute source/model/resource paths in its stored plan, since none of those paths are opened.
+
+| Analysis file | Meaning |
+| --- | --- |
+| `analysis.json` | Audited counts, paired outcomes, input hashes and exploratory uncertainty |
+| `report.html`, `report.md` | Readable comparison; HTML includes bounded example rows |
+| `missed-by-method.csv` | Labeled true matches found by the baseline and missed by the compared method |
+| `missed-by-baseline.csv` | Labeled true matches found by the compared method and missed by the baseline |
+| `extra-false-positives.csv` | Labeled non-matches proposed only by the compared method |
+| `baseline-false-positives.csv` | Labeled non-matches proposed only by the baseline |
+| `shared-errors.csv` | Explicit-label mistakes made by both methods |
+| `errors.csv`, `errors-by-table.csv` | Complete paired known-error rows and per-table outcome counts |
+| `unknown-disagreements.csv` | Differing proposals with no supplied truth label; neither method is declared correct |
+
+The analyzer preserves native zero-score proposals and null scores for absent proposals. It checks all methods' candidate identity, labels, complete positional matrices, frozen decision policies, metrics and denominators. It verifies the plan and completed-summary checksums and records input-file hashes. These checks detect inconsistency and accidental changes; self-computed hashes do not authenticate an author and the analyzer does not reproduce matching scores.
+
+Read paired positive and negative outcomes separately. A method can miss a few matches the baseline finds while recovering other matches the baseline misses; its F1 gap can also be driven by false positives. Native COMA scores and classifier scores have different meanings, so do not compare them as calibrated probabilities. Annotation errors or ambiguous ontology mappings still require separate review.
+
+The bootstrap resamples whole table pairs with a fixed seed and reports a percentile 95% interval for the F1 difference. The readable report uses percentage points; raw bootstrap values in JSON use F1 fractions. It is exploratory: table-pair independence is unverified, development has already informed selection, and no multiple-comparison or training-seed uncertainty is included. Use findings to design prospective experiments, not to assert independent improvement.
+
+This command deliberately rejects test/regression runs before reading their prediction rows. Keep model-development decisions on development evidence, retain the existing thresholds, and freeze an independent evaluation before inspecting it. This update does not retrain models, add hand-coded exception mappings, or claim a new holdout has been acquired.
+
 ## What is fixed and what is measured
 
 Before parsing the selected evaluation labels, the plan freezes the manifest/archive identities, model definitions and thresholds, encoder identity, dependency versions and Valentine source fingerprint, Docify source hashes, resource identity, input-window hashes, selected CBC executable identity when needed, and measurement settings.
@@ -160,7 +197,7 @@ Candidate artifacts retain column headers; treat them as project data. Raw cell 
 ```bash
 python3 -m pytest tests/test_external_matching.py -q
 DOCIFY_TEST_EXTERNAL_RESOURCES="$PWD/model-runs/valentine-resources-001" \
-  python3 -m pytest tests/test_external_matching.py tests/test_external_solver.py -q
+  python3 -m pytest tests/test_external_matching.py tests/test_external_solver.py tests/test_external_analysis.py -q
 ORT_DISABLE_TELEMETRY=1 \
 DOCIFY_TEST_EXTERNAL_RESOURCES="$PWD/model-runs/valentine-resources-001" \
 DOCIFY_TEST_ENCODER="$PWD/model-runs/minilm-encoder-001" \

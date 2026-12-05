@@ -105,6 +105,13 @@ def main():
     external.add_argument("--warmups", type=int, default=1)
     external.add_argument("--worker-timeout", type=int, default=600)
     external.add_argument("--output", type=Path, required=True)
+    external_analysis = commands.add_parser("analyze-external", help="Audit saved development-only external matching errors without rescoring")
+    external_analysis.add_argument("--run", type=Path, required=True)
+    external_analysis.add_argument("--baseline", default="valentine-coma-values")
+    external_analysis.add_argument("--method", default="tfidf")
+    external_analysis.add_argument("--bootstrap-repeats", type=int, default=2000)
+    external_analysis.add_argument("--detail-limit", type=int, default=100)
+    external_analysis.add_argument("--output", type=Path, required=True)
     analysis = commands.add_parser("analyze-benchmark", help="Analyze existing WDC/suite predictions without rerunning or fitting models")
     analysis.add_argument("--run", type=Path, required=True)
     analysis.add_argument("--baseline", default="tfidf")
@@ -182,6 +189,13 @@ def main():
         uvicorn.run("docify.api:app", host="127.0.0.1", port=args.port)
         return
     try:
+        if args.command == "analyze-external":
+            from .external_analysis import analyze_external
+            report = analyze_external(args.run, output=args.output, baseline=args.baseline, method=args.method,
+                bootstrap_repeats=args.bootstrap_repeats, detail_limit=args.detail_limit)
+            print(dumps({"output": str(args.output), "split": report["split"], "baseline": report["baseline"],
+                "method": report["method"], "evaluated": report["evaluated"], "outcomes": report["outcomes"]}, indent=2))
+            return
         if args.command == "prepare-external":
             from .external_resources import prepare_external_resources
             print(dumps(prepare_external_resources(args.output), indent=2))

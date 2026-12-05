@@ -37,6 +37,8 @@ Reports include precision, recall, F1, scoring time, whole-worker memory, F1 poi
 
 DistributionBased now checks its CBC optimizer before any matching worker starts. If the bundled binary cannot run on Apple Silicon, install native CBC with `brew install cbc` and use `--cbc /opt/homebrew/bin/cbc` (or the binary under `brew --prefix cbc`). The selected executable is tested, fingerprinted and passed to Valentine's existing optimization through PuLP; scoring rules are unchanged. The upgrade guide includes a solver-only development pilot and retry instructions.
 
+`analyze-external` audits a completed development run and compares two frozen methods without scoring again. It exports missed matches, extra false positives, errors shared by both methods, unresolved disagreements and an exploratory paired table-pair bootstrap interval. It verifies stored policies, full candidate coverage, metric counts and run checksums, preserves missing native scores as null, and keeps the regression split out of this model-development workflow. No raw datasets, encoder or optional matching dependencies are needed to inspect the saved evidence. See the upgrade guide for the command using `wdc-v17-development-002`.
+
 This adds research CLI comparisons; the application suggestion workflow and database planner keep their existing behavior. Development and explicitly declared WDC regression runs do not establish independent holdout superiority or a comparison with an external database designer. The shared row window differs from historical full-table runs: rerun all compared methods together.
 
 ## Practical database benchmarks in V1.6.1
