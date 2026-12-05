@@ -1,6 +1,6 @@
 # Docify
 
-**V1.8: test unit and quantity features with matched lexical ablations, preserving the frozen baselines.**
+**V1.9: compare Docify and Valentine inside the same reviewed import workflow, then measure an optional profile refinement.**
 
 Docify profiles CSV, Excel and JSON sources, suggests schemas and mappings, and lets you review conversions before assembling MongoDB documents. Its merge workflow supports one-to-one objects, one-to-many arrays, exact-key joins, conflict review and lineage. Saved pipelines can be reused on renamed or reordered files. A read-only database comparison shows new, changed and unchanged documents before approved imports.
 
@@ -28,6 +28,12 @@ DOCIFY_COLLECTION=students
 ```
 
 Restart with `python3 -m docify.cli serve --env-file .env`. The explicit file overrides stale exported settings and a missing file is an error. Normal startup automatically reads `.env`, with existing exported environment variables taking priority. Values are loaded without dollar-sign interpolation. Connection credentials remain on the server. Keep your existing working `.env` when upgrading; `.env.example` is only a template. `compose.yaml` provides an optional local MongoDB service for Docker users.
+
+## Shared import comparison in V1.9
+
+`prepare-import-comparison` creates completely labeled synthetic application tasks at 100, 1,000 and optional 10,000 source rows. `benchmark-imports` compares the existing hybrid, a new bounded column-format/conversion refinement, COMA with values, and the **same refinement applied to COMA**. Optional frozen classical/text/measurement model files are accepted as additional configurations. All use the same source/reference sample window, target schema, one-to-one import resolver, preview engine and, with `--backend mongodb`, the actual application comparison, destination validation, unique checks, guarded writes and isolated import journal. Reports separate unassisted results from oracle-reviewed corrections; final business facts and no-write replay are checked for both systems. Generated evaluation families remain separate until a one-use frozen protocol is released.
+
+`propose-import` exposes the new reference-aware matcher as an opt-in application CLI that creates an **unapproved** review plan compatible with the existing `preview` command. It never imports data, confirms mappings or changes the web application's default suggestions. Formatting resemblance does not establish semantic equivalence. See [UPGRADE-v1.9.md](UPGRADE-v1.9.md) for Mac setup, pilot, scaling, real-corpus format and final-evaluation instructions. Existing WDC matching and physical database-design benchmarks keep their existing protocols.
 
 ## Measurement-feature experiments in V1.8
 
