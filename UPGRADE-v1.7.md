@@ -22,6 +22,31 @@ Resource preparation explicitly downloads four SHA-256 pinned NLTK archives (`pu
 
 Valentine 1.0.0's native Python COMA implementation is used; this configuration does not launch the historical Java COMA application. Its NLTK fallback normally calls a downloader even when resources exist. The adapter replaces only that acquisition function with a check against the prepared local bundle; tokenization, linguistic similarity and matching are unchanged. Matching workers do not need to download language resources.
 
+## Apple Silicon CBC compatibility
+
+DistributionBased uses the CBC mixed integer solver. Some PuLP 3.x packages bundle an Intel-only macOS binary; an Apple Silicon Mac can therefore fail with `OSError: [Errno 86] Bad CPU type in executable` even though the small matching fixtures pass. A fixture may never reach the optimization branch that starts CBC.
+
+Install the native Homebrew solver before retrying. V1.7 now tests CBC on a tiny integer optimization before starting any matching workers. It tries the bundled solver and then `cbc` on `PATH`; `--cbc` explicitly selects a binary and disables silent fallback. Installation alone did not redirect the original Valentine implementation, which explicitly requested the bundled solver. The adapter now scopes that binary selection to `PuLP.COIN_CMD` while preserving Valentine's optimization model and arguments (`msg=False`, `options=["RandomS", "42"]`). It does not edit installed packages or substitute another matching algorithm.
+
+```bash
+brew install cbc
+ORT_DISABLE_TELEMETRY=1 python3 -m docify.cli benchmark-external \
+  --manifest benchmark-runs/wdc-main-001/manifest.json \
+  --resources model-runs/valentine-resources-001 \
+  --cbc "$(brew --prefix cbc)/bin/cbc" \
+  --external valentine-distribution --baseline valentine-distribution \
+  --split development --sample-rows 20 \
+  --mode cold-process --repeats 1 --warmups 0 \
+  --output benchmark-runs/wdc-v17-cbc-pilot-002
+open benchmark-runs/wdc-v17-cbc-pilot-002/report.html
+```
+
+The solver's resolved path, version, binary SHA-256 and successful integer probe are retained in `plan.json` and `summary.json` as `cbc_solver`. Workers verify that identity before and after use. Solver builds can differ between hosts. CBC child-process wall time is included in matching time; Python-worker CPU time and RSS do not include the solver child's CPU or memory.
+
+Keep the failed `*-001` runs as diagnostic evidence. They retain completed worker files but are not complete comparisons, and this update does not automatically resume them. After the CBC-only pilot succeeds, rerun the full commands below with new output names such as `wdc-v17-development-002` and `wdc-v17-regression-002`. Add the same explicit `--cbc` argument to those commands to pin the native solver. Do not combine old timings with the new run or overwrite old directories. The existing prepared NLTK bundle and frozen models can be reused.
+
+Homebrew installation reference: https://formulae.brew.sh/formula/cbc. PuLP solver-path reference: https://coin-or.github.io/pulp/guides/how_to_configure_solvers.html. Valentine 1.0.0 still constrains PuLP below 4.0; upgrading PuLP across that bound is not required for this fix.
+
 ## 2. Run an external-only development pilot
 
 Use the existing WDC manifest, not an archive filename invented for a future dataset. This pilot checks installation and output before spending time on repeated runs.
@@ -32,20 +57,21 @@ ORT_DISABLE_TELEMETRY=1 python3 -m docify.cli benchmark-external \
   --resources model-runs/valentine-resources-001 \
   --split development --sample-rows 20 \
   --mode cold-process --repeats 1 --warmups 0 \
-  --output benchmark-runs/wdc-v17-external-pilot-001
-open benchmark-runs/wdc-v17-external-pilot-001/report.html
+  --output benchmark-runs/wdc-v17-external-pilot-002
+open benchmark-runs/wdc-v17-external-pilot-002/report.html
 ```
 
 All four external configurations run by default. To run one, pass `--external valentine-coma-schema --baseline valentine-coma-schema`, for example. A baseline must be included in the run. Logs are under `workers/<configuration>-<mode>-<number>/worker.log`. A failed worker leaves `run-state.json` marked `failed`; do not report partial results as a completed comparison.
 
 ## 3. Compare all five existing Docify models
 
-These filenames match the existing local runs discussed for the project. Check that they exist before running; if your boosted model has another run-directory name, change that one path to its existing `model.json`. The runner verifies model and encoder identities and does not retrain or modify them.
+These filenames match the existing local runs discussed for the project. Check that they exist before running; if your boosted model has another run-directory name, change that one path to its existing `model.json`. The runner verifies model and encoder identities and does not retrain or modify them. The complete Mac commands below explicitly select Homebrew CBC. On other systems, use your CBC executable path or omit `--cbc` for automatic verified selection.
 
 ```bash
 ORT_DISABLE_TELEMETRY=1 python3 -m docify.cli benchmark-external \
   --manifest benchmark-runs/wdc-main-001/manifest.json \
   --resources model-runs/valentine-resources-001 \
+  --cbc "$(brew --prefix cbc)/bin/cbc" \
   --model model-runs/wdc-main-boosted-001/model.json \
   --model model-runs/wdc-v13-tfidf-002/model.json \
   --model model-runs/wdc-v13-combined-002/model.json \
@@ -55,8 +81,8 @@ ORT_DISABLE_TELEMETRY=1 python3 -m docify.cli benchmark-external \
   --split development --sample-rows 20 \
   --baseline valentine-coma-values \
   --repeats 5 --warmups 1 --worker-timeout 600 \
-  --output benchmark-runs/wdc-v17-development-001
-open benchmark-runs/wdc-v17-development-001/report.html
+  --output benchmark-runs/wdc-v17-development-002
+open benchmark-runs/wdc-v17-development-002/report.html
 ```
 
 Both measurement modes run unless `--mode` restricts them. Keep the machine plugged in and quiet for local timing comparisons, and record the actual environment in the paper. The runner pins common numerical-library thread counts to one and executes workers sequentially. This is not a controlled claim about the hardware used in another paper.
@@ -69,6 +95,7 @@ Only run the already inspected test split with a regression declaration and the 
 ORT_DISABLE_TELEMETRY=1 python3 -m docify.cli benchmark-external \
   --manifest benchmark-runs/wdc-main-001/manifest.json \
   --resources model-runs/valentine-resources-001 \
+  --cbc "$(brew --prefix cbc)/bin/cbc" \
   --model model-runs/wdc-main-boosted-001/model.json \
   --model model-runs/wdc-v13-tfidf-002/model.json \
   --model model-runs/wdc-v13-combined-002/model.json \
@@ -78,13 +105,13 @@ ORT_DISABLE_TELEMETRY=1 python3 -m docify.cli benchmark-external \
   --split test --test-purpose regression --overlap-policy exclude \
   --sample-rows 20 --baseline valentine-coma-values \
   --repeats 5 --warmups 1 --worker-timeout 600 \
-  --output benchmark-runs/wdc-v17-regression-001
-open benchmark-runs/wdc-v17-regression-001/report.html
+  --output benchmark-runs/wdc-v17-regression-002
+open benchmark-runs/wdc-v17-regression-002/report.html
 ```
 
 ## What is fixed and what is measured
 
-Before parsing the selected evaluation labels, the plan freezes the manifest/archive identities, model definitions and thresholds, encoder identity, dependency versions and Valentine source fingerprint, Docify source hashes, resource identity, input-window hashes and measurement settings.
+Before parsing the selected evaluation labels, the plan freezes the manifest/archive identities, model definitions and thresholds, encoder identity, dependency versions and Valentine source fingerprint, Docify source hashes, resource identity, input-window hashes, selected CBC executable identity when needed, and measurement settings.
 
 Every compared configuration receives the first `--sample-rows` rows of each table, with cells clipped to 160 characters, before profiling. The default is 20; supported limits are 1–1000. Native per-method normalization and internal limits remain. External random row subsampling is disabled. Raw headers remain unchanged, positional column identity is retained, and ambiguous empty or duplicate headers fail explicitly rather than being renamed silently.
 
@@ -133,7 +160,7 @@ Candidate artifacts retain column headers; treat them as project data. Raw cell 
 ```bash
 python3 -m pytest tests/test_external_matching.py -q
 DOCIFY_TEST_EXTERNAL_RESOURCES="$PWD/model-runs/valentine-resources-001" \
-  python3 -m pytest tests/test_external_matching.py -q
+  python3 -m pytest tests/test_external_matching.py tests/test_external_solver.py -q
 ORT_DISABLE_TELEMETRY=1 \
 DOCIFY_TEST_EXTERNAL_RESOURCES="$PWD/model-runs/valentine-resources-001" \
 DOCIFY_TEST_ENCODER="$PWD/model-runs/minilm-encoder-001" \

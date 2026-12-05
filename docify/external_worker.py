@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import time
@@ -10,6 +11,7 @@ import traceback
 from .benchmark_support import MAX_REPORT_BYTES, RssSampler, environment, file_sha, read_json, write_json
 from .external_matching import external_scores, prediction_rows, sampled_entries, summarize
 from .external_resources import configure_offline_nltk, package_identity, verify_resources
+from .external_solver import configured_cbc
 from .matching_model import digest
 from .wdc_data import collect_pairs, load_wdc
 from .wdc_experiments import corpus_summary, load_benchmark_model, model_kind, score_benchmark_model
@@ -34,6 +36,15 @@ def check_rows(rows, reference=None):
 
 
 def score_request(request, sampler):
+    if digest(request["plan"]) != request["plan_sha256"]:
+        raise ValueError("Worker plan checksum mismatch")
+    context = (configured_cbc(request["plan"]["cbc_solver"])
+        if request["method"] == "valentine-distribution" else nullcontext())
+    with context:
+        return _score_request(request, sampler)
+
+
+def _score_request(request, sampler):
     plan, method = request["plan"], request["method"]
     if digest(plan) != request["plan_sha256"]:
         raise ValueError("Worker plan checksum mismatch")

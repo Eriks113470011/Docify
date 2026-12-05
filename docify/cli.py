@@ -93,6 +93,7 @@ def main():
     external.add_argument("--resources", type=Path, required=True)
     external.add_argument("--model", type=Path, action="append", default=[])
     external.add_argument("--encoder", type=Path)
+    external.add_argument("--cbc", type=Path, help="Explicit CBC executable for DistributionBased; tested and fingerprinted before workers start")
     external.add_argument("--external", choices=("valentine-coma-schema", "valentine-coma-values", "valentine-cupid", "valentine-distribution"), action="append")
     external.add_argument("--baseline", default="valentine-coma-values")
     external.add_argument("--split", choices=("development", "test"), default="development")
@@ -192,7 +193,7 @@ def main():
                 model_paths=args.model, encoder_path=args.encoder, external_methods=args.external or tuple(CONFIGURATIONS),
                 baseline=args.baseline, split=args.split, test_purpose=args.test_purpose, overlap_policy=args.overlap_policy,
                 sample_rows=args.sample_rows, modes=args.mode or ("cold-process", "warm-session"),
-                repeats=args.repeats, warmups=args.warmups, worker_timeout=args.worker_timeout)
+                repeats=args.repeats, warmups=args.warmups, worker_timeout=args.worker_timeout, cbc_path=args.cbc)
             print(dumps({"output": str(args.output), "purpose": report["purpose"], "evaluated": report["evaluated"],
                 "methods": len(report["methods"]), "plan_sha256": report["plan_sha256"]}, indent=2))
             return

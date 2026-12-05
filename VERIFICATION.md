@@ -2,7 +2,29 @@
 
 V1.7 is based on `main` after the V1.5, V1.6 and V1.6.1 pull requests were merged. Parent commit: `f3532a93358337607b74ccec186b047a637a4531`; base tree: `9009bd2b9d10517626d271315743740e55c83a48`. Publication overlays the changed UTF-8 source and documentation files onto that remote tree, preserving unrelated legacy entries absent from the local checkout. Datasets, frozen models, encoders, prepared language archives and generated reports are excluded from source publication.
 
-## Checks actually performed for V1.7
+## CBC compatibility correction — December 5, 2026
+
+The Mac traceback identifies PuLP's bundled `osx/i64/cbc` executable failing with `OSError: [Errno 86] Bad CPU type in executable` during Valentine's correlation clustering. Small matching fixtures did not guarantee that this optimization branch was exercised. The correction adds a real integer optimization preflight, an explicit `--cbc` path, bundled-to-PATH fallback after a failed probe, and a scoped redirect to `PuLP.COIN_CMD`. It preserves Valentine's optimization model and arguments and restores the original factory afterward, including on exceptions. No installed package files are edited.
+
+The selected CBC path, version and binary SHA-256 are frozen in the plan and summary and checked in workers. Preflight failure creates no benchmark output directory and starts no matching workers. An invalid explicit path fails rather than silently choosing another executable. The corrected source extends published V1.7 commit `9a0554b64302e55604d868b6638544146a473624`.
+
+| Correction check | Result |
+| --- | --- |
+| Full suite with real encoder and prepared external resources | **622 passed, 21 skipped**, 131.98 seconds; MongoDB opt-ins remain disabled |
+| Additional tests | 12 solver tests; 46 external matching/solver tests in total |
+| Architecture failure | Simulated errno 86 verifies native-PATH fallback and explicit-path failure behavior |
+| Actual CBC invocation | Integer optimum 2 verified; actual Valentine clustering solved with the chosen binary and original `RandomS 42` argument |
+| Guard behavior | Invalid/incomplete/fractional probe results, executable mutation and preflight-before-workers covered; factory restored on success and failure |
+| Real WDC development pilot with explicit CBC path | All nine configurations completed on 18 table pairs and 322 explicit labels |
+| Matching compatibility | All 4,635 retained candidate rows identical to the original Linux pilot |
+| Wheel | All 82 application modules/assets match source; extracted-wheel DistributionBased WDC pilot completed outside the checkout |
+| Documentation/compatibility | Six complete Bash blocks passed syntax checks; all ten frozen model/training/encoder sources retain their bytes |
+
+Native validation uses the existing Linux/Python 3.12 workspace with PuLP 3.3.2 and CBC 2.10.3, executable SHA-256 `2e17077752aa52b06385ad248c9e90bb4f1ce34038c34c94e1012ca6adea5cc7`. It verifies the adapter and real optimization branch; it does not claim an observed Apple Silicon/Homebrew run. The guide provides a native Mac CBC pilot for that remaining check. Upstream PuLP 4.0 migration deprecations and the existing AnyIO/pytest deprecation produce 16 warnings in this run; there are no test failures.
+
+Matching wall time includes the CBC child process. The existing Python-worker CPU and RSS fields exclude that child's CPU and memory. Different CBC builds can affect ties and resource use; their identities must remain attached to reported results. Prior failed run directories are preserved, and this correction does not claim automatic resume or combine their measurements with new runs. Prepared NLTK resources and frozen model files remain reusable.
+
+## Initial V1.7 checks
 
 | Check | Result |
 | --- | --- |

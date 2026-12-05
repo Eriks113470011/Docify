@@ -13,6 +13,7 @@ from .benchmark_protocol import model_inventory
 from .benchmark_support import distribution, environment, file_sha, read_json, write_json
 from .external_matching import CONFIGURATIONS, sampled_entries
 from .external_resources import package_identity, verify_resources
+from .external_solver import select_cbc, verify_cbc
 from .matching_model import digest
 from .wdc_data import identity, load_wdc, overlaps
 
@@ -25,7 +26,7 @@ def benchmark_external(manifest_path, *, output, resources, model_paths=(), enco
                        external_methods=tuple(CONFIGURATIONS), split="development", test_purpose=None,
                        overlap_policy="error", sample_rows=20, repeats=5, warmups=1,
                        modes=("cold-process", "warm-session"), worker_timeout=600,
-                       baseline="valentine-coma-values"):
+                       baseline="valentine-coma-values", cbc_path=None):
     output = Path(output)
     if output.exists():
         raise ValueError("Choose a new benchmark directory; existing results are never overwritten")
@@ -41,6 +42,8 @@ def benchmark_external(manifest_path, *, output, resources, model_paths=(), enco
         raise ValueError("Choose unique supported external configurations")
     if not modes or len(set(modes)) != len(modes) or any(m not in {"cold-process", "warm-session"} for m in modes):
         raise ValueError("Choose unique cold-process and/or warm-session modes")
+    if cbc_path is not None and "valentine-distribution" not in external_methods:
+        raise ValueError("--cbc applies only when valentine-distribution is included")
     models, inventory = model_inventory(model_paths) if model_paths else ([], [])
     manifest_path, resources = Path(manifest_path), Path(resources)
     manifest, manifest_sha, entries = load_wdc(manifest_path)
@@ -65,12 +68,14 @@ def benchmark_external(manifest_path, *, output, resources, model_paths=(), enco
     methods += [{"name": name, "type": "external", "configuration": CONFIGURATIONS[name], "threshold": None} for name in external_methods]
     if baseline not in {m["name"] for m in methods}:
         raise ValueError("Baseline must be one of the included matching configurations")
+    cbc_solver = select_cbc(cbc_path) if "valentine-distribution" in external_methods else None
     plan = {"format": "docify.external-plan", "format_version": 1, "docify_version": __version__,
         "created_at": datetime.now(timezone.utc).isoformat(), "manifest": str(manifest_path.resolve()),
         "manifest_sha256": manifest_sha, "archive_sha256": manifest.archive.sha256, "split": split,
         "purpose": "development" if split == "development" else "previously-inspected-regression",
         "official_selected_table_pairs": len(selected), "excluded_pairs": excluded_names,
         "resources": str(resources.resolve()), "resources_sha256": resource_sha, "package": package,
+        "cbc_solver": cbc_solver,
         "methods": methods, "baseline": baseline, "sample_rows": sample_rows, "sampled_inputs": sampled,
         "encoder": str(Path(encoder_path).resolve()) if encoder_details is not None else None,
         "encoder_identity": encoder_details, "repeats": repeats, "warmups": warmups, "modes": list(modes),
@@ -144,14 +149,18 @@ def benchmark_external(manifest_path, *, output, resources, model_paths=(), enco
             from .semantic_encoder import verify_encoder
             if verify_encoder(Path(encoder_path)) != encoder_details:
                 raise ValueError("Frozen encoder changed during the comparison")
+        if cbc_solver is not None:
+            verify_cbc(cbc_solver)
         report = {"format": "docify.external-benchmark", "format_version": 1, "plan_sha256": plan_sha,
             "split": split, "purpose": plan["purpose"], "evaluated": population, "sample_rows": sample_rows,
             "excluded_pairs": excluded_names, "methods": results, "package": package, "baseline": baseline,
+            "cbc_solver": cbc_solver,
             "notes": [plan["input_policy"], plan["decision_policy"], plan["label_policy"],
                 "This shared-window protocol differs from historical full-table Docify runs; rerun every compared method together.",
                 "Matching wall time includes method-specific input construction, feature generation, fresh semantic encoding and native external selection. Common profiling, library imports, model/encoder loading and metric calculations are outside that timer.",
                 "Cold uses fresh workers. Warm reuses one worker with native caches and fresh semantic encoding each pass. OS caches are uncontrolled.",
                 "RSS is sampled whole-worker resident memory, not incremental model RAM. One warm-worker peak is one process observation.",
+                "When included, DistributionBased uses a preflight-tested CBC executable through PuLP.COIN_CMD, retaining Valentine's optimization model and solver arguments. Its path, version and binary hash are frozen; solver builds can differ across hosts. Matching wall time includes CBC execution; worker CPU time and RSS exclude the CBC child process.",
                 "Ranking is recall in each method's returned list, with no invented positions for unreturned pairs. Complete proposal-set accuracy is available only for fully labeled tables.",
                 "External configurations retain native defaults at one process; no global one-to-one filtering, test tuning, database operations or new independent holdout claim."]}
         from .external_reports import publish_reports

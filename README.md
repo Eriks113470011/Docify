@@ -35,6 +35,8 @@ Restart with `python3 -m docify.cli serve --env-file .env`. The explicit file ov
 
 Reports include precision, recall, F1, scoring time, whole-worker memory, F1 point differences and time reductions versus a declared baseline. Cold-process and warm-session modes retain repeated prediction checks, frozen input identities, logs and candidate evidence. See [UPGRADE-v1.7.md](UPGRADE-v1.7.md) for complete setup and run commands.
 
+DistributionBased now checks its CBC optimizer before any matching worker starts. If the bundled binary cannot run on Apple Silicon, install native CBC with `brew install cbc` and use `--cbc /opt/homebrew/bin/cbc` (or the binary under `brew --prefix cbc`). The selected executable is tested, fingerprinted and passed to Valentine's existing optimization through PuLP; scoring rules are unchanged. The upgrade guide includes a solver-only development pilot and retry instructions.
+
 This adds research CLI comparisons; the application suggestion workflow and database planner keep their existing behavior. Development and explicitly declared WDC regression runs do not establish independent holdout superiority or a comparison with an external database designer. The shared row window differs from historical full-table runs: rerun all compared methods together.
 
 ## Practical database benchmarks in V1.6.1

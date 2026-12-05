@@ -175,6 +175,8 @@ def test_native_suite_repeats_shared_populations_and_preserves_evidence(corpus, 
     report = benchmark_external(corpus, output=output, resources=resources,
         model_paths=[tmp_path / "model/model.json"], repeats=2, warmups=1)
     assert len(report["methods"]) == 5 and report["evaluated"]["labeled_pairs"] == 4
+    assert report["cbc_solver"]["probe"] == "integer-optimum-2"
+    assert json.loads((output / "plan.json").read_text())["definition"]["cbc_solver"] == report["cbc_solver"]
     for result in report["methods"].values():
         assert result["modes"]["cold-process"]["worker_count"] == 2
         assert result["modes"]["warm-session"]["worker_count"] == 1
