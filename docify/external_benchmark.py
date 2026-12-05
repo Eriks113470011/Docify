@@ -45,6 +45,8 @@ def benchmark_external(manifest_path, *, output, resources, model_paths=(), enco
     if cbc_path is not None and "valentine-distribution" not in external_methods:
         raise ValueError("--cbc applies only when valentine-distribution is included")
     models, inventory = model_inventory(model_paths) if model_paths else ([], [])
+    if any(m.format == "docify.measurement-pair-matcher" and m.definition.sample_rows != sample_rows for m in models):
+        raise ValueError("Measurement model sample rows must equal the shared --sample-rows setting")
     manifest_path, resources = Path(manifest_path), Path(resources)
     manifest, manifest_sha, entries = load_wdc(manifest_path)
     identities = [identity(c) for c in manifest.cases if c.split == "train" or split == "test" and c.split == "development"]

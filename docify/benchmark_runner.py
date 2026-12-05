@@ -48,6 +48,8 @@ def benchmark_suite(manifest_path, *, model_paths, output, split="development", 
     if test_purpose not in {None, "regression"}:
         raise ValueError("Unknown test purpose")
     models, inventory = model_inventory(model_paths)
+    if any(m.format == "docify.measurement-pair-matcher" for m in models):
+        raise ValueError("Measurement models require shared capped inputs; use benchmark-external")
     names = [m["kind"] for m in inventory]
     if baseline not in {*METHODS, *names}:
         raise ValueError("Choose a baseline included in the comparison")

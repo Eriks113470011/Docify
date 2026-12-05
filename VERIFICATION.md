@@ -1,4 +1,45 @@
-# Verification for Docify 1.7.0
+# Verification for Docify 1.8.0
+
+V1.8 is stacked on published V1.7 commit `b180fdb80ac3b43b9637b85cd135878df4965b17` (draft PR #15). It adds separate measurement models and extends the benchmark model dispatcher without changing any of the nine legacy feature/training/encoder source files. Frozen model artifacts and the production MongoDB workflow are unchanged. Generated models, corpora, vocabularies and reports remain outside source publication.
+
+## Checks completed for V1.8
+
+| Check | Result |
+| --- | --- |
+| Full suite with real encoder and external resources | **687 passed, 21 skipped**, 105.77 seconds; MongoDB opt-ins remain disabled |
+| New measurement tests | 31 passed with native external integration enabled |
+| Feature behavior | Unit aliases, powers, unknown/ambiguous/damaged/compound units, quantities, qualifiers and non-veto behavior covered |
+| Training integrity | Fixed design written before label parsing; only explicit train labels passed to four fits; development used for the declared threshold grid; test labels not parsed |
+| Artifact checks | Corrupt checksums, embedded base, feature order, dimensions, finite weights and provenance rejected; deterministic model identities verified |
+| Input protocol | Shared sample-row mismatch, uncapped inputs and unsupported legacy evaluation rejected |
+| Compatibility | All five existing model families load; all 515 frozen TF–IDF development candidate rows byte-equivalent as parsed JSON to V1.7 |
+| Real training experiment | 71 train pairs, 1,055 labels (177 positive, 878 negative); 18 development pairs, 322 labels; four fixed ablations |
+| Repeated development comparison | Six configurations; five cold workers and five warm measured passes per method; complete reports and repeat checks passed |
+| Saved-error analysis | New combined model audited against both frozen TF–IDF and the matched retraining control |
+| Wheel | Version 1.8.0; all 86 application files match source bytes |
+| Portable inference | All four extracted-wheel models scored 515 development candidates outside the checkout with imports of scikit-learn, NumPy, ONNX Runtime, pandas, PuLP, Valentine and PyMongo forbidden |
+| Guide | All six complete Bash blocks passed syntax checks |
+
+The initial experiment fits the same frozen TF–IDF vocabulary/IDF with a matched lexical control and three feature ablations. Classifier weights use training labels only. Each ablation uses the declared development F1/precision/threshold selection grid. Feature definitions and fitting settings were not changed after observing these development outcomes.
+
+| Configuration | Selected threshold | Development TP | FP | FN | F1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original frozen TF–IDF | 0.75 | 44 | 16 | 15 | 0.7395 |
+| Matched lexical control | 0.85 | 41 | 11 | 18 | 0.7387 |
+| Unit features | 0.80 | 44 | 15 | 15 | 0.7458 |
+| Quantity/qualifier features | 0.80 | 43 | 13 | 16 | 0.7478 |
+| Combined features | 0.80 | 43 | 13 | 16 | 0.7478 |
+| COMA with values | Native selection | 45 | 11 | 14 | 0.7826 |
+
+At these development-selected operating points, the combined model fixes four of the original model's false positives, introduces one new false positive and loses one correct match. Against the retraining control it recovers two correct matches while making two more false positives overall. The ablations therefore do not establish a uniform improvement in precision and recall, and COMA still has higher development F1. The observed F1 change versus the frozen original is approximately +0.83 percentage points, not an independent or statistically established gain.
+
+Training coverage is a material limit: among the 1,055 explicit training labels, **zero pairs have two recognized explicit units** under the conservative parser. Consequently `unit_both_known`, `unit_equal`, `unit_scale_difference` and `unit_dimension_difference` all retain zero fitted coefficients. Unit-one-known has support in 45 training pairs and unit ambiguity in 25. Quantity conflict has support in 18 pairs; qualifier conflict in seven. This is evidence that additional independently labeled training coverage is needed for direct unit-conflict learning. No development examples were copied into training and no manual unit veto or exception mapping was added.
+
+Validation is Linux/Python 3.12, not the user's Mac. Repeated scoring and memory outputs verify execution but are not controlled performance claims: the full tests ran concurrently on the shared host. Baselines and the new models use the same first-20-row/cell-clipping protocol for comparison. The development set informed this feature design and threshold selection; the previously inspected WDC test set was not evaluated for this change. An independent evaluation and external database-design comparison remain future work. The existing 16 upstream deprecation warnings remain.
+
+---
+
+# Historical verification for Docify 1.7.0
 
 V1.7 is based on `main` after the V1.5, V1.6 and V1.6.1 pull requests were merged. Parent commit: `f3532a93358337607b74ccec186b047a637a4531`; base tree: `9009bd2b9d10517626d271315743740e55c83a48`. Publication overlays the changed UTF-8 source and documentation files onto that remote tree, preserving unrelated legacy entries absent from the local checkout. Datasets, frozen models, encoders, prepared language archives and generated reports are excluded from source publication.
 
