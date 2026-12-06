@@ -1,6 +1,8 @@
 # Docify 1.10: final benchmark adjustments
 
-This release extends the development benchmark, not the claims attached to earlier results. It retains the original frozen TF–IDF and measurement models and the pinned Valentine COMA-with-values baseline. No model retraining or holdout evaluation is part of this upgrade.
+**Completed evaluation status (December 6, 2026):** the Mac development and reserved family-transfer runs described here have now completed. See [final measured results](docs/BENCHMARK_RESULTS.md). Commands below retain the original preparation/freeze sequence for reproduction with new output paths; previously evaluated holdouts must not be presented as unseen after further tuning.
+
+This release extends the development benchmark, not the claims attached to earlier results. It retains the original frozen TF–IDF and measurement models and the pinned Valentine COMA-with-values baseline. No model retraining was part of implementing this upgrade; the subsequent completed Mac holdout evaluation is documented separately.
 
 ## What the four Valentine scenarios mean
 
@@ -128,7 +130,7 @@ python3 -m docify.cli freeze-import-comparison \
   --output benchmark-runs/final-v110-nested-frozen-001
 ```
 
-To release holdout later, repeat the corresponding benchmark command with `--split holdout`, the matching frozen `--protocol .../protocol.json`, identical models/window/trial/backend/mode settings, and a new output directory. The claim marker is single-use, including after a failed evaluation. No holdout was evaluated while implementing this release.
+To release holdout later, repeat the corresponding benchmark command with `--split holdout`, the matching frozen `--protocol .../protocol.json`, identical models/window/trial/backend/mode settings, and a new output directory. The claim marker is single-use, including after a failed evaluation. No holdout was evaluated while implementing this release. The subsequent frozen Mac evaluations are now complete; see the final results linked above.
 
 ## Reporting the contributions
 

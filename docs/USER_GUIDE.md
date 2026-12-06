@@ -1,0 +1,167 @@
+# Docify application guide
+
+Detailed behavior of the local review and import application in V1.10.0. Start with the [README](../README.md) for installation and the [benchmark results](BENCHMARK_RESULTS.md) for research measurements.
+
+## Review and import
+
+
+1. Upload sources or load **Try the student demo** / **Try the merge demo**.
+2. Review target schemas, each mapping or explicit skip, and the main dataset/relationships. Confirm the review and validate documents.
+3. Resolve or explicitly reject merge conflicts and validate again until no conflicts remain.
+4. Choose the database and collection, then **Compare with MongoDB**. This reads relevant fields and destination constraints without creating a collection or index; a proposed record-key index can require checking the full collection.
+5. Review new/changed/unchanged counts, before/after values, relationship removals and both destination checks. Fix blocking violations/conflicts; explicitly acknowledge each unavailable check if choosing to continue unchecked. Download the reports if needed.
+6. Approve both the database changes and the MongoDB write, then import.
+7. Open **Import history** to inspect the outcome, known rejection details and downloads. Compare again before another attempt.
+
+Reviewed imports insert new records, conditionally update changed records and skip unchanged business data, including metadata rewrites. Unrelated database fields are preserved. Missing optional scalar fields are omitted from updates. Merge arrays replace their configured relationship snapshots, including empty arrays; a missing optional related object unsets its configured destination field. Upload complete related-file exports for the main keys in that run. Main documents absent from a batch are never deleted.
+
+Reviews expire after ten minutes. Revalidating or changing the workflow clears the comparison. Before document writes, Docify checks the reviewed preview, saved pipeline version, destination validation policy and relevant destination values again. Unique inserts and expected-value updates guard later races. Batches are not a transaction: some writes can succeed while others fail. Existing collection validators are preserved; approved writes into a new collection install the generated validator and unique record-key index. The account needs the relevant read/write, index and collection permissions.
+
+The interface requires comparison for both workflows. The legacy flat API path without a comparison token retains upsert behavior for compatibility.
+
+## Saved pipelines and the next-batch demo
+
+
+After validating the merge demo, enter a pipeline name and select **Save validated workflow as new**. A definition stores schemas, mappings, conversion rules, duplicate policies, direct relationships, dataset-role signatures and destination names. Uploaded rows, samples, the MongoDB URI and per-run conflict choices are not saved. **Save new version** increments the current version and retains the previous definition. Open **Pipeline versions** to compare or restore retained rules.
+
+For the baseline merge demo, expect **2 accepted main documents, 5 attached related rows and 1 unmatched enrollment**. On an empty collection, comparison shows 2 new records; import inserts 2.
+
+Then load **Load next batch demo**, choose the saved pipeline and **Match uploaded files**. Review the role assignments, select **Check column and type changes**, acknowledge, and **Apply saved workflow**. Review/validate the loaded rules. Expect **3 accepted main documents, 7 attached related rows and 1 unmatched enrollment**. Compare against the baseline: **1 new (Jules), 1 changed (Sam's GPA 3.2 → 3.6), 1 unchanged (Ana)**. Import yields 3 total documents. Comparing again shows 3 unchanged and a repeat import attempts 0 document writes.
+
+Role matching uses headers and observed type names instead of filenames or upload order. Assignments require review. Missing required mapped columns block loading until explicitly replaced. Added columns start skipped; optional missing columns and changed observed types require review. The saved conversion rules still apply. `static/pipeline_demo/students_drift.csv` demonstrates renamed columns, a new Phone column and a nonnumeric GPA. Every unassigned upload must be explicitly ignored.
+
+## Searchable record previews
+
+
+Accepted, Rejected, Exact duplicates and Unmatched tabs now browse the complete stored category with 25/50/100-item pages, literal text search and primary-source filters. Rejected entries add field/code diagnostics, with both filters matching the same issue. Facet counts describe the whole category and count entries once per field/code. Download every matching entry, including original values/provenance, independently of the visible page.
+
+**These are view filters. Comparison and import still use the entire validated accepted batch.** The browser and write acknowledgment explicitly display that full count. Browsing neither changes documents nor consumes approvals, and hiding a blocking record does not bypass destination checks. Source filtering uses the entry's primary source; text search also covers its nested original values and issue text.
+
+Try **the large preview demo**: two synthetic CSV files yield 150 accepted documents, four rejected entries and one exact duplicate after the preset schema/mappings are reviewed. Search for `00135` to find an entry beyond the initial 100-record API sample. The existing preview POST shape remains compatible; the new read-only record endpoint supplies full-category pages and filtered downloads.
+
+Filters operate on in-memory stored previews; this is not streaming ingestion or a higher batch/record limit. Conflict resolution and database/history report sampling remain unchanged. See [UPGRADE-v0.9.md](../UPGRADE-v0.9.md) for the demo, import-scope check, exact search semantics and API parameters.
+
+## Pipeline version history
+
+
+**Save new version** now retains the prior configuration instead of overwriting it. Open **Pipeline versions** to inspect schemas, mappings, conversion rules, relationships, source-role signatures and destinations. Compare any retained version with the current one, download the selected rules or full comparison, and restore an earlier configuration as a new version. Restoring v1 after v2 creates v3 and keeps both earlier snapshots.
+
+Restoration changes saved rules and destination names; it does not write or undo MongoDB documents. Affected database reviews/exports are invalidated, and the restored current workflow must be matched to files, applied, reviewed, validated and compared before importing. Import-history details link to the retained pipeline rules used for that attempt. Viewing/restoring versions works without an upload session or MongoDB connection.
+
+New snapshots live in local SQLite, with atomic version increments, expected-version checks and checksums for accidental snapshot corruption. The application appends versions and never rewrites prior snapshot rows. Existing JSON pipelines are read without rewriting their files; their current definition is retained on the first subsequent save/restore. Versions overwritten before V0.7 cannot be recovered. Checksums are not an externally signed/tamper-proof audit mechanism.
+
+Limits: 100 pipelines, 100 retained snapshots per pipeline, 2 MiB per snapshot and 100 displayed diff paths. Full downloads retain every reported change. Stable role/field lists have individual changes when their identifiers and order match; reordered/resized lists are shown as whole changed values. New saves fail at the limit without pruning history. See [UPGRADE-v0.7.md](../UPGRADE-v0.7.md) for the v1 → v2 → v3 restoration walkthrough and API routes.
+
+## Portable pipeline files
+
+
+Open a retained version in **Pipeline versions** and choose **Download portable pipeline**. In the receiving installation, use **Transfer pipelines** to preview the JSON, inspect its rules and source-role signatures, enter a local name/database/collection, acknowledge the review, and save a separate pipeline at v1. The source pipeline and its history are preserved. Existing V0.7 rule snapshots are accepted too, with an explicit no-transfer-checksum label.
+
+Portable bundles contain configuration rather than source records, runtime MongoDB credentials or local identity/history. They use a versioned format and SHA-256 accidental-change check; the checksum does not authenticate the author. Strict JSON/model and header/relationship checks run with zero source rows. File hints never open paths or URLs. Past approvals, ignored-upload references and record-specific conflict decisions are reset.
+
+File review and configuration copying require neither upload sessions nor MongoDB. After saving, match source files to the new pipeline, review/validate and compare before approved document writes. A transfer does not grant MongoDB write approval or automatically apply a workflow. The receiving environment supplies its own connection settings.
+
+Files and normalized definitions are limited to 2 MiB. Five pending reviews are kept in memory for ten minutes each; the oldest is evicted when another is added. Successful confirmation consumes the review so replay cannot create extra copies. Failed storage transactions leave no partial copy and can be retried. See [UPGRADE-v0.8.md](../UPGRADE-v0.8.md) for transfer/copy/reuse acceptance steps and API contracts.
+
+## Destination schema checks
+
+
+Comparison sends complete planned post-images to MongoDB for read-only schema matching. Existing fields preserved by an update, Docify metadata, generated IDs for inserts, relationship replacements and configured unsets are included. Only new/changed documents are checked; unchanged documents receive no writes and are not revalidated.
+
+The check uses MongoDB's own `$jsonSchema` matcher through database-level `$documents` aggregation. It does not create temporary collections, insert test records, modify validators, or use `$out`/`$merge`. It requires a server supporting these operations (MongoDB 6.0+) and permission to inspect collection rules and run the read-only check. For a new collection, it checks the validator Docify would install after write approval.
+
+- A confirmed blocking violation disables import for the entire batch. Correct the sources, validate and compare again. The API independently enforces this; the unchecked option cannot bypass a known failure.
+- `warn` reports violations without treating them as blocking. `moderate` skips updates to existing documents already invalid under the validator. `off`, no validator and no-write batches are labeled explicitly rather than reported as fully schema-checked.
+- Standalone `$jsonSchema` validators are supported. Query/combined validators, insufficient inspection/aggregation permissions, unsupported server capabilities and exceeded resource budgets are reported as **unavailable**, never as a pass. Continuing then requires the separate unchecked-validation acknowledgement; this choice is stored in history.
+- The full native schema decides pass/fail. Up to 64 common rule probes provide field explanations, each also evaluated by MongoDB. Some arrays, logical alternatives or uncommon rules can fail the full check without an isolated field explanation. Display values come from the reviewed business document, not raw server errors or unrelated stored values.
+
+The interface shows the first 100 affected documents; **Download destination check** and the full audit include all reported results. Metadata, full destination images and prepared write IDs remain private server-side state, not part of the exported audit.
+
+Before any approved document writes, Docify rechecks the collection identity, validator/settings/collation, preview and relevant data. Schema-checked changed records also re-read their complete prior image and use MongoDB whole-document equality in conditional updates. This broadens conflict detection to preserved fields; it uses MongoDB comparison semantics rather than a byte-level lock or a transaction. Insert IDs checked in preflight are reused in the actual insert. The ten-minute approval period starts when the checks finish.
+
+The schema check alone does not establish unique-index compatibility. V0.6 adds the separate index check described above; write permissions, network reliability and later rule/data changes remain possible failure sources. V0.4 partial/uncertain outcome reporting remains necessary. The compatible legacy flat API path without a comparison remains available; preflight applies to reviewed imports and both workflows in the interface.
+
+Read-only budgets: 100 candidate documents per aggregation command, 14 MiB command/protected-update budget, 64 MiB of full existing update images and a 30-second check budget. Each server operation is bounded. Exceeded budgets produce an explicit unavailable result; use smaller documents/batches or consciously choose unchecked behavior.
+
+## Unique-index checks
+
+
+Comparison now checks unique values among planned new/changed documents and against existing destination records, including records outside the upload. The review shows the incoming key/source row, index and fields without exporting unrelated destination values or IDs. Known conflicts block the whole batch in the UI and API. The download and full audit retain all results; the screen samples 100 issues. History stores a compact check summary and any explicit unchecked-index choice.
+
+MongoDB performs grouping and destination equality matching. V0.6 supports ascending/descending single or compound unique indexes on identifier-style top-level scalar fields with simple collation, including ordinary sparse membership and missing/null semantics. Updates can retain their own unique values. Existing full unique record-key indexes with custom names are reused. When the required index must be created, the check also inspects unrelated existing record keys and detects conflicting index names before writes.
+
+Partial unique indexes, non-simple collations, dotted index fields, planned arrays/objects, uncommon BSON types, missing permissions and exceeded budgets are explicitly **unavailable**, with reasons. Continuing requires a separate unchecked-index acknowledgment. It cannot bypass conflicts already detected in supported indexes. The schema acknowledgment and index acknowledgment are independent. Values currently held by another record must be released in a separate import, even if that record would release them in this same unordered batch.
+
+Index definitions and native conflict queries are rechecked before index/document writes. Complete update images checked for uniqueness are also re-read and guarded, including when no schema validator exists. Concurrent changes after that recheck can still cause error 11000; MongoDB remains the final authority and existing partial/uncertain reporting still applies. A passing check does not prove write permissions or transaction guarantees.
+
+Index-check limits: 1,000 planned writes, 32 unique/proposed indexes, 128 total index definitions/1 MiB metadata, 14 MiB commands, 64 MiB full update-image reads and a 30-second budget with bounded operations and no disk spilling. A proposed record-key index may require a full collection scan. These read-only checks require MongoDB 6.0+ and collection/index inspection plus data-read permissions. Comparison creates or modifies no collections, indexes, validators or documents.
+
+See [UPGRADE-v0.6.md](../UPGRADE-v0.6.md) for installation and a duplicate-email acceptance test. Comparison adds `unique_validation`; its full export is `/api/sessions/{session_id}/export/{preview_id}/unique_validation`. Reviewed import accepts `confirm_unchecked_indexes` independently of `confirm_unchecked_validation`. The legacy flat API import without comparison remains compatible and runs neither preflight check.
+
+## Import history and rejection details
+
+
+History records the attempt time, actual reviewed destination, workflow mode, saved pipeline ID/version when present, preview ID, plan hash, accepted count, reported write counts and outcome. Unapproved requests, invalid/missing previews and comparisons alone do not create an import entry. No existing imports are backfilled.
+
+| Outcome | Meaning |
+| --- | --- |
+| Running | An approved attempt started; a final result has not been recorded |
+| Completed | The importer reported a complete acknowledged result, including a no-write unchanged run |
+| Partially completed | Some writes were acknowledged and other known writes failed or conflicted |
+| Failed | The attempt failed without an acknowledged successful record result |
+| Blocked before writes | A stale/expired review or unavailable pipeline prevented document writes |
+| Outcome uncertain | An import-stage exception or acknowledgement failure prevents establishing the complete result |
+| Interrupted | A previous server process left an unfinished journal entry; detected when history is next opened |
+
+The journal is started before connecting for an import. If it cannot be started, the request performs no MongoDB document writes. If saving the final journal entry fails after MongoDB returns, the API still returns the acknowledged import report with `history_saved: false` and a warning. Do not mistake a history storage problem for a confirmed database failure. After a restart, an unfinished entry becomes interrupted; compare again to establish the current database state. Run a single server worker using the state directory.
+
+MongoDB error `121` indicates a destination validation rejection. For supported error details, Docify displays the field path, expected rule, received type and a bounded display value from the reviewed input. Nested object and array item paths are supported. Common rules include BSON type, required fields, numeric bounds, string/item length bounds, allowed values and patterns. Raw driver messages, server descriptions/reasons, server-supplied considered values, raw operations and connection settings are not copied into the report. Unsupported or missing details remain explicitly unavailable; Docify does not invent an explanation or change the destination validator.
+
+**Download failed database records** contains every known per-record rejection for that attempt: its key, source location, MongoDB code, interpreted issues and the complete reviewed business document, using Extended JSON for dates. Successful documents are not retained in the journal. Unknown acknowledgements and concurrent conditional-update misses are not assigned guessed per-record outcomes, so the rejection export does not establish all outcomes of an uncertain import. Correct original sources and create a fresh preview/comparison before retrying. The export is a diagnostic JSON envelope, not an automatic replay file.
+
+## Local persistence
+
+
+Start the server from the same project directory, or set an absolute `DOCIFY_STATE_DIR` in `.env`:
+
+```text
+DOCIFY_STATE_DIR=/absolute/path/to/docify-state
+```
+
+Defaults are `docify_state/pipelines.sqlite3` for retained pipeline snapshots and `docify_state/history.sqlite3` for import history. Existing `docify_state/pipelines/<id>.json` files remain unchanged legacy backups; SQLite becomes authoritative for each updated pipeline. New database files use owner-only permissions. Older releases cannot read new SQLite pipeline versions. Back up this directory if you need the definitions or reports. Known rejected document values are retained locally for downloads; there is no automatic retention cleanup in this milestone. Stop the server before replacing/restoring the journal. The state directory and `.env` should stay out of Git. Adding an ignore rule does not untrack files already committed.
+
+Pending pipeline-file reviews remain in memory for ten minutes and do not survive restart. Upload sessions and database comparisons remain in memory, expire after one hour/ten minutes respectively, and disappear on restart. History and definitions survive. Import history and pipeline versions are available without a configured MongoDB connection. Run one server per state directory during imports; active-import coordination is local to the process.
+
+## Application API
+
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /api/sessions/{session_id}/compare` | Review changes and sampled schema/unique-index reports |
+| `GET /api/sessions/{session_id}/previews/{preview_id}/records` | Read-only search, source/error filters and complete-category pages; `download=true` exports all matches |
+| `POST /api/preview-browser-demo` | Analyze the bundled synthetic large preview demo |
+| `GET /api/pipelines/{id}/versions` | List retained pipeline versions |
+| `GET /api/pipelines/{id}/versions/{version}/bundle` | Download a portable configuration |
+| `POST /api/pipeline-imports/preview` | Validate/stage a pipeline JSON file for review |
+| `POST /api/pipeline-imports/{review_id}/confirm` | Save a new pipeline from reviewed rules |
+| `GET /api/pipelines/{id}/versions/{version}/export` | Download the rules used for a version |
+| `GET /api/pipelines/{id}/diff?from_version=1&to_version=2` | Compare rules; add `download=true` for the full report |
+| `POST /api/pipelines/{id}/versions/{version}/restore` | Restore earlier rules as a new current version |
+| `GET /api/sessions/{session_id}/export/{preview_id}/destination_validation` | Complete destination-check report |
+| `GET /api/imports?limit=50&offset=0` | Newest-first summary page; limit 1–100; returns total and next offset |
+| `GET /api/imports/{run_id}` | Persisted metadata, counts and first 100 known rejection explanations |
+| `GET /api/imports/{run_id}/failed` | Complete diagnostic download of known rejected reviewed documents |
+
+Reviewed imports accept `confirm_unchecked_validation: true` only to acknowledge an unavailable check; it cannot override known violations. History entries now retain a compact `destination_validation` summary and `unchecked_validation_confirmed`. Existing history entries need no migration.
+
+Successful import responses include `run_id`, `history_saved`, `failed_total`, and up to 100 failure explanations alongside existing counts. The history/export retain every known rejection even when the response sample is limited.
+
+## Conversion rules and limits
+
+
+Identifiers and keys retain leading zeros. Keys must be required, non-nullable strings or integers. Matching across datasets is exact and type-aware: `00101` differs from `101`. Unknown values are not silently converted into null tokens. Decimal-to-integer conversions and imprecise numeric conversions are rejected. Ambiguous dates require an explicit `mdy` or `dmy` rule; dates normalize to UTC. Nested object/array schemas and validation are supported in merge assembly. No fuzzy identity resolution, LLM conflict resolution, cross-collection references or chained joins are implemented.
+
+The flat student demo expects **5 accepted documents, 5 rejected records and 2 exact duplicates**. Flat mode retains the first valid document for a differing repeated key; merge mode requires explicit conflict choices. Related rows with conversion errors reject their matching assembled main document, preventing an incomplete relationship snapshot. Full audits retain source lineage, transformation decisions, conflicts and unmatched rows.
+
+This is a local development tool with no accounts. It binds to `127.0.0.1`, checks host headers and blocks cross-origin writes. Do not expose it publicly. Limits: 10 files, 10 MiB/file, 25 MiB/session, 25,000 source records, 500 fields, five concurrent upload sessions, 100 saved pipelines, 100 retained snapshots per pipeline (2 MiB each) and a 64 MiB projected database-read budget per comparison. It is not an end-to-end streaming system or a background-job service.
+

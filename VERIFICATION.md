@@ -1,9 +1,11 @@
 # Verification for Docify 1.10.0
 
-V1.10 is stacked on V1.9 commit `660f89315e72aa4e917f5e640abcfe0029d3c901`. It adds a separate four-scenario matching experiment, nested JSON import fixtures, detailed MongoDB phase timings and opt-in batching of unchanged uniqueness predicates. Existing models and the nine legacy matching/training/encoder implementations are unchanged. The browser's suggestion and row-wise checking defaults are preserved.
+V1.10 builds on V1.9 commit `660f89315e72aa4e917f5e640abcfe0029d3c901`. It adds a separate four-scenario matching experiment, nested JSON import fixtures, detailed MongoDB phase timings and opt-in batching of unchanged uniqueness predicates. Existing models and the nine legacy matching/training/encoder implementations are unchanged. The browser's suggestion and row-wise checking defaults are preserved.
 
 ## Completed checks
 
+- Pre-merge validation of the combined V1.7–V1.10 application and tests: **766 passed, 13 skipped**, 16 upstream warnings, 118.32 seconds. This run used native Valentine, the prepared encoder and a fresh isolated MongoDB 7.0.48 process. All generated namespaces were removed and the server was shut down. Publication changes are documentation and aggregate results only; the 96 application files remain identical to the evaluated V1.10 implementation.
+- Final documentation/package checks: 32 relative links resolve, all 10 complete Bash blocks in the changed Markdown files pass `bash -n`, every frontend JavaScript file passes `node --check`, compact result fields match the supplied holdout summaries exactly, and Git whitespace checks pass. A rebuilt 1.10.0 wheel contains all 96 application files byte-identical to source; its SHA-256 is `0ce629129c4e63abecd095a0d535dbfa7df0d67289832373e4f86eacc5595539`.
 - Full suite with native Valentine, the prepared MiniLM encoder, and a fresh dedicated MongoDB 7.0.48 server: **766 passed, 13 skipped**, 16 upstream warnings, 128.97 seconds. The remaining skips are unrelated opt-in workload integrations. No generated benchmark/test namespaces remained after the suite.
 - The 1.10.0 wheel includes all **96 application files**, byte-identical to source, and prepared the final benchmark inputs outside the source checkout. Wheel SHA-256: `b57e677622e8caf48ff2281a7f7f45e44cb4d20d71309a1a1af148fa2f21730a`.
 - Seven complete Bash blocks in `UPGRADE-v1.10.md` passed shell syntax checks.
@@ -12,7 +14,7 @@ V1.10 is stacked on V1.9 commit `660f89315e72aa4e917f5e640abcfe0029d3c901`. It a
 
 ## Four-scenario development evidence
 
-This completed Linux/Python 3.12 run used 48 synthetic development pairs, three domain families, flat/nested representations, clean/noisy target headers, 100 rows per table, the same first 20 sampled rows per method, and three cold trials each. Join fixtures interleave common and unique entities so the sampled prefix preserves the intended overlap. The 48 reserved family-transfer cases have not been scored.
+This completed Linux/Python 3.12 run used 48 synthetic development pairs, three domain families, flat/nested representations, clean/noisy target headers, 100 rows per table, the same first 20 sampled rows per method, and three cold trials each. Join fixtures interleave common and unique entities so the sampled prefix preserves the intended overlap. At this implementation-validation stage the 48 reserved family-transfer cases had not been scored. The subsequent completed Mac holdout is recorded below and in [BENCHMARK_RESULTS.md](docs/BENCHMARK_RESULTS.md).
 
 | Scenario | COMA-with-values F1 | Original TF-IDF F1 | Measurement TF-IDF F1 |
 | --- | ---: | ---: | ---: |
@@ -41,7 +43,17 @@ For original TF-IDF, initial uniqueness validation fell from 7.802 to 2.010 seco
 
 A separate batched nested-import run completed **30 development cases at 100/1,000 rows**, one trial per configuration. All three methods required zero corrections out of 240 field decisions, and all 30 automatic and reviewed database states were correct, including ordered nested object arrays, empty/null arrays, missing required arrays, invalid nested items, preserved existing fields and unchanged replay. A separate **single dirty nested case at 10,000 rows** passed for all three configurations; that check establishes chunking/correctness, not a completed repeated 10,000-row performance campaign.
 
-Both new evaluation protocols were frozen without releasing annotations. Neither protocol has an evaluation-claim marker, and no generated benchmark namespace remained after complete runs.
+The hosted implementation-validation protocols were frozen without releasing annotations. The later user-run Mac protocols were released for the completed final holdouts recorded below; they must not be reused as unseen evaluations. No generated namespace remained after the hosted validation runs.
+
+## Completed final Mac holdouts — December 6, 2026
+
+The final user-supplied relatedness and nested-import reports were checked against the frozen protocols supplied earlier. Both holdout plan hashes match their frozen plan definitions; methods, models, thresholds, row windows, repetitions, backend/mode settings and source-family inventories match. Every method has three complete trials with deterministic outcome hashes. All relatedness candidate confusion matrices were independently recomputed, and common-view hashes agree across methods/repetitions. The 810 nested database-arm audits and 810 no-write replay audits passed; owned collections were removed. This review does not independently authenticate hardware allocation or reconstruct missing external raw inputs.
+
+On 48 relatedness holdout tasks, COMA / original TF-IDF / measurement TF-IDF achieved F1 **86.44% / 85.00% / 88.31%**. The measurement model has **1.87 percentage points higher F1**, **15.63% fewer false proposals**, **56.77% less matching time** and **83.61% less Python worker peak RSS** than COMA. All methods retain every true pair. COMA wins unionable F1; both join categories improve from 48.00% to 80.00% with the measurement model. Join ranking is already correct for COMA.
+
+On 45 nested import holdout tasks at 100/1,000/10,000 rows, all methods have zero corrections out of 360 decisions and all automatic/reviewed MongoDB states correct. Complete reviewed machine medians are **130.778 / 129.715 / 130.816 seconds**, respectively, with overlapping ranges. These results do not establish a material complete-import speed advantage. The controlled Mac development uniqueness comparison at 1,000 rows gives reductions **75.48% / 73.83% / 73.77%**, a shared workflow improvement benefiting all matchers.
+
+See [the final benchmark report](docs/BENCHMARK_RESULTS.md) and [compact measured distributions](docs/benchmark-results-v1.10.json) for source checksums, raw ranges, detailed scope and scenario results. These are synthetic family-transfer evaluations; the original WDC and earlier hosted validation remain separate evidence. The evaluated application and frozen model source files were not changed while publishing these documentation updates.
 
 ## User-supplied V1.9 Mac scaling evidence
 
