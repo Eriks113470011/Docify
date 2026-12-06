@@ -25,6 +25,40 @@ def main():
     preview.add_argument("files", nargs="+")
     preview.add_argument("--plan", type=Path, required=True)
     preview.add_argument("--output", type=Path, required=True)
+    import_prepare = commands.add_parser("prepare-import-comparison", help="Generate pinned synthetic import tasks and separate domain-family evaluation cases")
+    import_prepare.add_argument("--size", type=int, action="append", help="Repeat for input row counts, 10..10000; default 100 and 1000")
+    import_prepare.add_argument("--seed", type=int, default=42)
+    import_prepare.add_argument("--output", type=Path, required=True)
+    import_bench = commands.add_parser("benchmark-imports", help="Compare matchers inside the same reviewed import pipeline")
+    import_bench.add_argument("--manifest", type=Path, required=True)
+    import_bench.add_argument("--resources", type=Path)
+    import_bench.add_argument("--model", type=Path, action="append", default=[])
+    import_bench.add_argument("--method", choices=("docify-hybrid", "docify-profile", "valentine-coma-values", "valentine-coma-values-profile"), action="append")
+    import_bench.add_argument("--size", type=int, action="append", default=[])
+    import_bench.add_argument("--split", choices=("development", "holdout"), default="development")
+    import_bench.add_argument("--sample-rows", type=int, default=20)
+    import_bench.add_argument("--backend", choices=("offline", "mongodb"), default="offline")
+    import_bench.add_argument("--batch-size", type=int, default=500)
+    import_bench.add_argument("--trials", type=int, default=3)
+    import_bench.add_argument("--worker-timeout", type=int, default=1800)
+    import_bench.add_argument("--order-seed", type=int, default=42)
+    import_bench.add_argument("--confirm-benchmark-writes", action="store_true")
+    import_bench.add_argument("--protocol", type=Path)
+    import_bench.add_argument("--output", type=Path, required=True)
+    import_freeze = commands.add_parser("freeze-import-comparison", help="Freeze inputs, configurations and implementation before synthetic holdout evaluation")
+    import_freeze.add_argument("--manifest", type=Path, required=True)
+    import_freeze.add_argument("--development-run", type=Path, required=True)
+    import_freeze.add_argument("--trials", type=int, default=3)
+    import_freeze.add_argument("--backend", choices=("offline", "mongodb"))
+    import_freeze.add_argument("--output", type=Path, required=True)
+    import_propose = commands.add_parser("propose-import", help="Create an unapproved application review plan using a supplied reference table")
+    import_propose.add_argument("source", type=Path)
+    import_propose.add_argument("--schema", type=Path, required=True)
+    import_propose.add_argument("--reference", type=Path, required=True)
+    import_propose.add_argument("--method", choices=("docify-hybrid", "docify-profile", "valentine-coma-values", "valentine-coma-values-profile"), default="docify-profile")
+    import_propose.add_argument("--resources", type=Path)
+    import_propose.add_argument("--sample-rows", type=int, default=20)
+    import_propose.add_argument("--output", type=Path, required=True)
     evaluate = commands.add_parser("evaluate", help="Run a pinned labeled corpus offline; never writes to MongoDB")
     evaluate.add_argument("--manifest", type=Path, required=True)
     evaluate.add_argument("--split", choices=("smoke", "train", "development", "test"), required=True)
@@ -195,6 +229,33 @@ def main():
         uvicorn.run("docify.api:app", host="127.0.0.1", port=args.port)
         return
     try:
+        if args.command == "prepare-import-comparison":
+            from .import_corpus import prepare_import_corpus
+            report = prepare_import_corpus(args.output, sizes=tuple(args.size or (100, 1000)), seed=args.seed)
+            print(dumps({"output": str(args.output), "cases": len(report["cases"]), "data_kind": "synthetic", "evaluated": False}, indent=2))
+            return
+        if args.command == "benchmark-imports":
+            from .import_runner import BUILTINS, benchmark_imports
+            report = benchmark_imports(args.manifest, output=args.output, resources=args.resources, model_paths=args.model,
+                methods=tuple(args.method or BUILTINS), sizes=tuple(args.size), split=args.split, sample_rows=args.sample_rows,
+                backend=args.backend, batch_size=args.batch_size, trials=args.trials, worker_timeout=args.worker_timeout,
+                order_seed=args.order_seed, confirm_writes=args.confirm_benchmark_writes, protocol_path=args.protocol)
+            print(dumps({"output": str(args.output), "split": report["split"], "backend": report["backend"], "cases": report["case_count"],
+                "methods": {name: {"mapping_corrections": value["mapping"]["corrections"], "fields": value["mapping"]["fields"],
+                    "database_verified_cases": value["database_verified_cases"]} for name, value in report["methods"].items()}}, indent=2))
+            return
+        if args.command == "freeze-import-comparison":
+            from .import_runner import freeze_import_comparison
+            report = freeze_import_comparison(args.manifest, development_run=args.development_run, output=args.output,
+                trials=args.trials, backend=args.backend)
+            print(dumps({"output": str(args.output), "protocol_sha256": report["sha256"], "annotations_parsed": False}, indent=2))
+            return
+        if args.command == "propose-import":
+            from .import_matching import propose_import
+            propose_import(args.source, schema_path=args.schema, reference_path=args.reference, method=args.method,
+                resources=args.resources, sample_rows=args.sample_rows, output=args.output)
+            print(f"Created an unapproved review-plan.json in {args.output}; review mappings and schema before previewing")
+            return
         if args.command == "train-measurements-wdc":
             from .measurement_training import train_measurements
             report = train_measurements(args.manifest, base_model_path=args.base_model, output=args.output,

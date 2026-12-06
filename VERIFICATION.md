@@ -1,4 +1,49 @@
-# Verification for Docify 1.8.0
+# Verification for Docify 1.9.0
+
+V1.9 compares matcher substitutions through the same reviewed application functions and provides an opt-in reference-aware proposal CLI. The existing browser default, prior model artifacts and nine legacy feature/training/encoder implementations retain their behavior. The new fixed profile refinement was designed after development-only diagnostics; it was not selected on an unseen evaluation.
+
+## Checks completed
+
+- Full suite after restoring the exact published sources: **726 passed, 22 skipped**, 16 upstream warnings, 100.58 seconds. The skips are opt-in integrations.
+- All **40 new checks passed** with prepared native Valentine resources and a dedicated live MongoDB server, including the real importer, local journal, guarded updates, preserved fields and no-write replay.
+- MongoDB **7.0.48**, downloaded from the official distribution endpoint and checked against its published SHA-256: `0412c4e1fad0ae2bb6503ba79c5bdcbd71b09c8a71e04f9173f28d40d101916b`. The isolated validation server used a 0.25 GiB WiredTiger cache. This is a Linux validation environment, not the user's Mac or the Docker resource limits.
+- The 1.9.0 wheel contains all **92 application files**, byte-identical to source. It also creates an unapproved application review plan successfully outside the checkout.
+- A compatibility run loaded the original frozen TF–IDF and V1.8 combined measurement model without retraining. Both completed all 15 synthetic development cases without mapping corrections; their old WDC scores are unchanged by this new task.
+- A separate live check completed dirty student imports at **1,000 and 10,000 rows** for all four rule/refinement configurations. It verified exact final business facts after oracle-assisted review, preserved existing fields, recorded import history and replayed with no additional writes. These two tasks are a correctness check, not the full three-size performance matrix.
+- Repeated development measurements below use new completed runs. Earlier interrupted extended runs are excluded. The project evaluation split remains unused.
+
+## Direct learned-model comparison through actual imports
+
+All 15 development tasks at 100 source rows, three domain families and **three cold trials per configuration**. All unassisted model mappings were correct and both automatic and reviewed MongoDB business-state checks passed for every case. The three repetitions measure cost; accuracy denominators are not tripled.
+
+| Configuration | F1 | Corrections | Matching + selection seconds | Python worker peak MiB | Time reduction vs COMA |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| valentine-coma-values | 100.00% | 0/105 | 0.191458 | 260.31 | 0.00% |
+| tfidf | 100.00% | 0/105 | 0.069308 | 44.75 | 63.80% |
+| tfidf-measurements | 100.00% | 0/105 | 0.078161 | 45.77 | 59.18% |
+
+## Existing rule matcher and shared-refinement ablation
+
+Thirty tasks at **100 and 1,000 rows**, three source families, three cold trials per configuration. The refinement is applied to both Docify's rule scorer and COMA as a control. Unassisted errors remain in the reports; all oracle-reviewed imports passed full business-state checks and no-write replay.
+
+| Configuration | F1 | Corrections | Matching + selection seconds | Python worker peak MiB | Time reduction vs COMA |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| docify-hybrid | 63.31% | 92/210 | 0.135599 | 58.48 | 63.25% |
+| docify-profile | 99.44% | 2/210 | 0.185745 | 58.82 | 49.65% |
+| valentine-coma-values | 100.00% | 0/210 | 0.368930 | 273.92 | 0.00% |
+| valentine-coma-values-profile | 100.00% | 0/210 | 0.398043 | 274.15 | -7.89% |
+
+The profile refinement reduced mapping corrections from 92 to 2 (**97.83% fewer**) compared with the old hybrid. This is an improvement to the untrained application rule path, not a gain over the frozen TF–IDF model, which already required no corrections on the smaller learned-model comparison. COMA remains a strong baseline.
+
+## Interpretation and next evaluation
+
+These are completely labeled **synthetic development tasks**, constructed from six-column business templates and deliberately different header/value conditions. They are separate from the partially labeled WDC experiment and the previously inspected WDC regression split. They do not establish independent real-world superiority or reproduce the published Valentine benchmark.
+
+Matching-plus-selection times are summed across the selected cases and summarized across cold trials; they exclude imports/model setup and are not MongoDB query times. Complete reviewed machine-processing times, setup-inclusive worker wall times, per-size results and raw trial values are retained in each summary. Human review and truth auditing are excluded from machine-processing time; corrections are simulated mapping edits, not measured user time saved. Python worker RSS includes the full workflow and excludes MongoDB server memory. Shared validation and writes can dominate end-to-end time, so a matching-stage saving must not be described as the same percentage reduction in total import time.
+
+Use `UPGRADE-v1.9.md` for the exact Mac pilot, scaling and learned-model commands. Freeze the selected implementation and configuration before evaluating the reserved source families, and collect independently reviewed real tasks before making broader claims. No evaluation scores were used to tune this implementation.
+
+# Historical verification for Docify 1.8.0
 
 V1.8 is stacked on published V1.7 commit `b180fdb80ac3b43b9637b85cd135878df4965b17` (draft PR #15). It adds separate measurement models and extends the benchmark model dispatcher without changing any of the nine legacy feature/training/encoder source files. Frozen model artifacts and the production MongoDB workflow are unchanged. Generated models, corpora, vocabularies and reports remain outside source publication.
 
