@@ -25,6 +25,24 @@ Every method retrieved every true column correspondence at its frozen operating 
 
 The benchmark does not execute semantic row joins, discover arbitrary nested schemas, or infer automatic consolidation policies. Arrays remain named atomic JSON cells for matching. The separate actual-import extension tests explicit supplied schemas, reviewed mappings and preserved nested values. See `UPGRADE-v1.10.md` for complete reproduction, phase definitions, before/after controls and one-use holdout commands.
 
+## Completed shared-import optimization and nested checks
+
+On the same Linux/Python 3.12 validation host, the original 15 synthetic development cases at **1,000 rows** were repeated three times for each of COMA, original TF-IDF and measurement TF-IDF, in both row-wise and batched modes. The source code, corpus, models, sampling, backend and other pipeline settings matched; only unique-check grouping differed. Recorded host environments and MongoDB versions also matched. Both modes used the same dedicated MongoDB 7.0.48 server with a 0.25 GiB WiredTiger cache and fresh owned collections for each case. These timings are hosted validation evidence, not predictions of the user's Mac performance.
+
+| Configuration | Original reviewed machine seconds | Batched reviewed machine seconds | Time reduction |
+| --- | ---: | ---: | ---: |
+| valentine-coma-values | 19.759674 | 8.222479 | 58.39% |
+| tfidf | 19.081600 | 7.555672 | 60.40% |
+| tfidf-measurements | 18.824576 | 7.510530 | 60.10% |
+
+Values are medians of complete 15-case machine-processing totals, including parsing, matching, reviewed preview, comparison, destination checks, journaling and acknowledged writes; they exclude human review, benchmark seeding and truth auditing. All methods retained F1 1.0, zero corrections out of 105 decisions, correct automatic/reviewed final database states and zero-write replay across all repetitions. This is a shared Docify workflow optimization that also benefits COMA; it is not a model-specific database-performance advantage or a standalone import-product comparison. The raw three-trial distributions are retained; no significance claim is made.
+
+For original TF-IDF, initial uniqueness validation fell from 7.802 to 2.010 seconds. Mandatory pre-write uniqueness rechecking fell from 7.742 to 1.958 seconds. Neither check was removed.
+
+A separate batched nested-import run completed **30 development cases at 100/1,000 rows**, one trial per configuration. All three methods required zero corrections out of 240 field decisions, and all 30 automatic and reviewed database states were correct, including ordered nested object arrays, empty/null arrays, missing required arrays, invalid nested items, preserved existing fields and unchanged replay. A separate **single dirty nested case at 10,000 rows** passed for all three configurations; that check establishes chunking/correctness, not a completed repeated 10,000-row performance campaign.
+
+Both new evaluation protocols were frozen without releasing annotations. Neither protocol has an evaluation-claim marker, and no generated benchmark namespace remained after complete runs.
+
 ## User-supplied V1.9 Mac scaling evidence
 
 The completed original import scaling run provided in this conversation used an Apple M3, 16 GiB host RAM, Python 3.14.4 and MongoDB 7.0.48. It contained 45 synthetic development tasks at 100/1,000/10,000 rows, three cold trials per configuration. Source summary SHA-256: `2fd1083864c1f0c52f54991a6556c72a8362e7f19e04052ef7f2643ea48f7c68`.

@@ -90,7 +90,7 @@ python3 -m docify.cli compare-import-runs \
   --output benchmark-runs/final-v110-import-1000-comparison-001
 ```
 
-Comparison rejects changed code/models/inputs/settings, changed correctness, changed predictions, and failed no-write replays. The original Mac V1.9 scaling report remains a historical reference; it cannot be passed off as a controlled before/after run from a different implementation. If the pilot passes, repeat both modes at `--size 100 --size 1000 --size 10000` with new output directories and compare them. Report median reductions and raw ranges; three repetitions do not establish statistical significance.
+Comparison rejects changed code/models/inputs/pipeline settings, changed correctness, changed predictions, and failed no-write replays. Also inspect the recorded host and server metadata: physical host identity and Docker resource allocation are not automatically established by a plan hash. The original Mac V1.9 scaling report remains a historical reference; it cannot be passed off as a controlled before/after run from a different implementation. If the pilot passes, repeat both modes at `--size 100 --size 1000 --size 10000` with new output directories and compare them. Report median reductions and raw ranges; three repetitions do not establish statistical significance.
 
 ## Run actual nested imports with the selected mode
 
