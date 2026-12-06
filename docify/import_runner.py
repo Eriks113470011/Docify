@@ -29,6 +29,7 @@ NOTES = [
     "Worker peak RSS covers the complete Python workflow, excluding MongoDB server memory. This memory boundary differs from a matching-only benchmark.",
     "Automatic errors are scored, not removed from denominators. Oracle-reviewed correctness is a shared workflow invariant, not evidence that one matcher is better.",
     "Generated holdout follows the same synthetic design; externally supplied provenance and labels require independent review. Development outcomes can inform improvements; final settings and code must be frozen before holdout evaluation.",
+    "Database stages separate comparison, destination validation, uniqueness validation, journal and guarded importer. The guarded importer includes mandatory rechecks; its nested breakdown is not added to the parent stage a second time. Batch mode changes the grouping of identical MongoDB conflict queries, not validation or concurrency guarantees.",
 ]
 
 
@@ -46,7 +47,7 @@ def verify_method(method):
 
 
 def make_plan(manifest_path, *, resources=None, model_paths=(), methods=BUILTINS, sizes=(), split="development",
-              sample_rows=20, backend="offline", batch_size=500):
+              sample_rows=20, backend="offline", batch_size=500, unique_check_mode="row-wise"):
     manifest_path = Path(manifest_path).resolve()
     manifest, sha = load_import_manifest(manifest_path)
     if split not in {"development", "holdout"} or backend not in {"offline", "mongodb"}:
@@ -55,6 +56,8 @@ def make_plan(manifest_path, *, resources=None, model_paths=(), methods=BUILTINS
         raise ValueError("Sample rows must be in 1..1000")
     if type(batch_size) is not int or not 1 <= batch_size <= 500:
         raise ValueError("Shared reviewed import batch size must be in 1..500")
+    if unique_check_mode not in {"row-wise", "batched"}:
+        raise ValueError("Unique check mode must be row-wise or batched")
     if not methods and not model_paths or len(set(methods)) != len(methods) or not set(methods) <= set(BUILTINS):
         raise ValueError("Choose unique supported import methods")
     cases = [c for c in manifest.cases if c.split == split and (not sizes or c.records in sizes)]
@@ -89,7 +92,7 @@ def make_plan(manifest_path, *, resources=None, model_paths=(), methods=BUILTINS
         "manifest": str(manifest_path), "manifest_sha256": sha, "split": split, "backend": backend,
         "data_kind": manifest.data_kind, "provenance": manifest.provenance,
         "cases": [c.id for c in cases], "source_groups": sorted({c.source_group for c in cases}),
-        "sizes": sorted({c.records for c in cases}), "sample_rows": sample_rows, "batch_size": batch_size,
+        "sizes": sorted({c.records for c in cases}), "sample_rows": sample_rows, "batch_size": batch_size, "unique_check_mode": unique_check_mode,
         "resources": str(Path(resources).resolve()) if needs_external else None, "resources_sha256": resource_sha,
         "external_package": package_identity() if needs_external else None,
         "methods": specs, "profile_policy": PROFILE_POLICY, "implementation": code_identity(), "notes": NOTES}
@@ -134,6 +137,10 @@ def summarize_trials(plan, trials):
             "database_automatic_correct_cases": sum(c["mongodb"] is not None and c["mongodb"]["arms"]["automatic"]["facts"]["correct"] for c in first),
             "timing": timing, "worker_peak_rss_bytes": distribution([t["memory"]["sampled_worker_peak_rss_bytes"] for t in own]),
             "trial_count": len(own)}
+        for label, key in (("database_stage_seconds", "stage_seconds"), ("guarded_import_stage_seconds", "guarded_stage_seconds")):
+            stage_keys = sorted({k for t in own for c in t["cases"] if c["mongodb"] for k in c["mongodb"]["arms"]["reviewed"]["write_report"].get(key, {})})
+            methods[spec["name"]][label] = {k: distribution([sum(c["mongodb"]["arms"]["reviewed"]["write_report"][key][k]
+                for c in t["cases"] if c["mongodb"]) for t in own]) for k in stage_keys}
     baseline = methods.get(COMA_METHOD)
     native = methods.get(RULE_METHOD)
     for name, own in methods.items():
@@ -210,6 +217,16 @@ def write_reports(output, summary):
         "".join("<th>"+h+"</th>" for h in headers)+"</tr></thead><tbody>"+html_rows+"</tbody></table>"
         '<p>F1 measures proposed field correspondences. Corrections include assignments, replacements and explicit skips. '
         'All fields are checked in the oracle review; these are not user clicks or seconds saved.</p>'+compare+scaling+'<h2>Interpretation</h2><ul>'+notes+"</ul></html>")
+    stages = '<h2>Database phase timings</h2><p>Mode: '+html.escape(summary.get("unique_check_mode", "row-wise"))+'. Seconds are medians of whole-case-set totals. Guarded rechecks are a breakdown within guarded import, not additional elapsed time.</p><table><tr><th>Configuration</th><th>Scope</th><th>Phase</th><th>Seconds</th></tr>'
+    stage_rows = []
+    for name, own in summary["methods"].items():
+        for scope in ("database_stage_seconds", "guarded_import_stage_seconds"):
+            for phase, values in own.get(scope, {}).items():
+                stage_rows.append({"method": name, "scope": scope, "phase": phase, "median_seconds": values["median"]})
+                stages += '<tr><td>'+html.escape(name)+'</td><td>'+html.escape(scope)+'</td><td>'+html.escape(phase)+'</td><td>'+f'{values["median"]:.6f}'+'</td></tr>'
+    stages += '</table>'
+    report = report.replace('<h2>Interpretation</h2>', stages+'<h2>Interpretation</h2>')
+    if stage_rows: (output/"database-stages.csv").write_text(csv_text(stage_rows, list(stage_rows[0])), encoding="utf-8")
     (output/"report.html").write_text(report, encoding="utf-8")
     md = "# Shared reviewed import workflow\n\n"+context+"\n\n|"+"|".join(headers)+"|\n|"+"|".join("---" for _ in headers)+"|\n"
     md += "".join("|"+"|".join(row)+"|\n" for row in table)
@@ -219,7 +236,7 @@ def write_reports(output, summary):
 
 def benchmark_imports(manifest_path, *, output, resources=None, model_paths=(), methods=BUILTINS, sizes=(),
                       split="development", sample_rows=20, backend="offline", batch_size=500, trials=3,
-                      worker_timeout=1800, order_seed=42, confirm_writes=False, protocol_path=None):
+                      worker_timeout=1800, order_seed=42, confirm_writes=False, protocol_path=None, unique_check_mode="row-wise"):
     output = Path(output)
     if output.exists(): raise ValueError("Import benchmark output is never overwritten")
     for value, low, high in ((trials, 1, 10), (worker_timeout, 10, 7200), (order_seed, 0, 2**31-1)):
@@ -227,7 +244,7 @@ def benchmark_imports(manifest_path, *, output, resources=None, model_paths=(), 
     if backend == "mongodb" and not confirm_writes:
         raise ValueError("Use --confirm-benchmark-writes for generated owned import benchmark collections")
     plan = make_plan(manifest_path, resources=resources, model_paths=model_paths, methods=methods, sizes=sizes,
-        split=split, sample_rows=sample_rows, backend=backend, batch_size=batch_size)
+        split=split, sample_rows=sample_rows, backend=backend, batch_size=batch_size, unique_check_mode=unique_check_mode)
     if backend == "mongodb":
         from .workload_mongo import benchmark_client
         with benchmark_client(): pass
@@ -296,7 +313,7 @@ def benchmark_imports(manifest_path, *, output, resources=None, model_paths=(), 
             raise ValueError("Import code or corpus changed before publishing results")
         summary = {"format": "docify.import-comparison", "format_version": 1, "docify_version": __version__,
             "plan_sha256": plan_sha, "split": split, "backend": backend, "sizes": plan["sizes"], "case_count": len(plan["cases"]),
-            "data_kind": plan["data_kind"], "provenance": plan["provenance"],
+            "data_kind": plan["data_kind"], "provenance": plan["provenance"], "unique_check_mode": plan["unique_check_mode"],
             "source_groups": len(plan["source_groups"]), "trials_per_method": trials,
             "methods": summarize_trials(plan, responses), "environment": host, "total_seconds": time.perf_counter()-started,
             "notes": NOTES, "trials": responses}

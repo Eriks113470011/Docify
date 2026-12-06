@@ -1,0 +1,3131 @@
+{
+  "format": "docify.published-benchmark-results",
+  "version": "1.10.0",
+  "date": "2026-12-06",
+  "source_summaries_sha256": {
+    "relatedness_holdout": "eee158657d64995d5b8fb4115e66648bbc85c04be68bb616daaee123895e8780",
+    "nested_import_holdout": "991a8533f48e9eb8438d7b87f54b73cfdc871fd7b43f3c60330af5afd0ab41f8"
+  },
+  "protocol_sha256": {
+    "matching": "e5f94573a1dd96ca195bc9118edae1da0c694f01cec2def818128a32b0ce73ee",
+    "nested": "97ffeeb7feb32baa374c00342ffed1705bc02195c5d8630d8c6d7c45c77ea1af"
+  },
+  "environment": {
+    "python": "3.14.4",
+    "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "cpu_model": "Apple M3",
+    "logical_cpus": 8,
+    "physical_cpus": 8,
+    "host_ram_bytes": 17179869184,
+    "cpu_affinity": null,
+    "cgroup_cpu_max": null,
+    "cgroup_memory_max": null,
+    "packages": {
+      "psutil": "7.2.2",
+      "numpy": "2.5.5",
+      "scikit-learn": "1.9.1",
+      "onnxruntime": "1.32.0",
+      "tokenizers": "0.23.3"
+    },
+    "thread_environment": {
+      "OMP_NUM_THREADS": null,
+      "OPENBLAS_NUM_THREADS": null,
+      "MKL_NUM_THREADS": null,
+      "ORT_DISABLE_TELEMETRY": "1"
+    },
+    "note": "Host RAM/CPU counts can exceed container limits; quota/affinity may be unavailable. No credentials or connection variables recorded."
+  },
+  "relatedness_holdout": {
+    "format": "docify.relatedness-report",
+    "plan_sha256": "ce6bda3f9bf3bf9438fb11ebe7ee2a7730323ad250b886f5ccd1b9d30107b87d",
+    "split": "holdout",
+    "data_kind": "synthetic",
+    "case_count": 48,
+    "trials_per_method": 3,
+    "methods": {
+      "valentine-coma-values": {
+        "quality": {
+          "true_positive": 204,
+          "false_positive": 64,
+          "false_negative": 0,
+          "true_negative": 1772,
+          "accuracy": {
+            "numerator": 1976,
+            "denominator": 2040,
+            "value": 0.9686274509803922
+          },
+          "precision": {
+            "numerator": 204,
+            "denominator": 268,
+            "value": 0.7611940298507462
+          },
+          "recall": {
+            "numerator": 204,
+            "denominator": 204,
+            "value": 1.0
+          },
+          "f1": {
+            "numerator": 408,
+            "denominator": 472,
+            "value": 0.864406779661017
+          },
+          "labeled_positive_proposals_requiring_review": 268,
+          "total_candidate_pairs": 2040,
+          "labeled_pairs": 2040,
+          "unknown_pairs": 0,
+          "returned_pairs": 268,
+          "unknown_positive_proposals_requiring_review": 0,
+          "all_positive_proposals_requiring_review": 268,
+          "returned_list_positive_recall_at_1": {
+            "numerator": 204,
+            "denominator": 204,
+            "value": 1.0
+          },
+          "returned_list_positive_recall_at_3": {
+            "numerator": 204,
+            "denominator": 204,
+            "value": 1.0
+          },
+          "fully_labeled_table_pairs": 48,
+          "complete_proposal_set_accuracy": {
+            "numerator": 12,
+            "denominator": 48,
+            "value": 0.25
+          },
+          "recall_at_ground_truth": {
+            "numerator": 198,
+            "denominator": 204,
+            "value": 0.9705882352941176
+          }
+        },
+        "matching_seconds": {
+          "samples": [
+            0.5074322873260826,
+            0.5263243315275759,
+            0.48588249972090125
+          ],
+          "median": 0.5074322873260826,
+          "min": 0.48588249972090125,
+          "max": 0.5263243315275759,
+          "mean": 0.5065463728581866,
+          "stdev": 0.020235465729830877
+        },
+        "adapter_seconds": {
+          "samples": [
+            1.0834370863158256,
+            1.1222256682813168,
+            1.0862802951596677
+          ],
+          "median": 1.0862802951596677,
+          "min": 1.0834370863158256,
+          "max": 1.1222256682813168,
+          "mean": 1.0973143499189366,
+          "stdev": 0.02162062200877478
+        },
+        "by_scenario": {
+          "unionable": {
+            "cases": 12,
+            "quality": {
+              "true_positive": 108,
+              "false_positive": 0,
+              "false_negative": 0,
+              "true_negative": 864,
+              "accuracy": {
+                "numerator": 972,
+                "denominator": 972,
+                "value": 1.0
+              },
+              "precision": {
+                "numerator": 108,
+                "denominator": 108,
+                "value": 1.0
+              },
+              "recall": {
+                "numerator": 108,
+                "denominator": 108,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 216,
+                "denominator": 216,
+                "value": 1.0
+              },
+              "labeled_positive_proposals_requiring_review": 108,
+              "total_candidate_pairs": 972,
+              "labeled_pairs": 972,
+              "unknown_pairs": 0,
+              "returned_pairs": 108,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 108,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 108,
+                "denominator": 108,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 108,
+                "denominator": 108,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 12,
+              "complete_proposal_set_accuracy": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "recall_at_ground_truth": {
+                "numerator": 108,
+                "denominator": 108,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.20246799918822944,
+                0.21168566565029323,
+                0.1996550839394331
+              ],
+              "median": 0.20246799918822944,
+              "min": 0.1996550839394331,
+              "max": 0.21168566565029323,
+              "mean": 0.2046029162593186,
+              "stdev": 0.006293022107917744
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.38564133481122553,
+                0.3962419177405536,
+                0.3887940833810717
+              ],
+              "median": 0.3887940833810717,
+              "min": 0.38564133481122553,
+              "max": 0.3962419177405536,
+              "mean": 0.3902257786442836,
+              "stdev": 0.0054433815873423845
+            }
+          },
+          "view-unionable": {
+            "cases": 12,
+            "quality": {
+              "true_positive": 72,
+              "false_positive": 12,
+              "false_negative": 0,
+              "true_negative": 504,
+              "accuracy": {
+                "numerator": 576,
+                "denominator": 588,
+                "value": 0.9795918367346939
+              },
+              "precision": {
+                "numerator": 72,
+                "denominator": 84,
+                "value": 0.8571428571428571
+              },
+              "recall": {
+                "numerator": 72,
+                "denominator": 72,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 144,
+                "denominator": 156,
+                "value": 0.9230769230769231
+              },
+              "labeled_positive_proposals_requiring_review": 84,
+              "total_candidate_pairs": 588,
+              "labeled_pairs": 588,
+              "unknown_pairs": 0,
+              "returned_pairs": 84,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 84,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 72,
+                "denominator": 72,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 72,
+                "denominator": 72,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 12,
+              "complete_proposal_set_accuracy": {
+                "numerator": 0,
+                "denominator": 12,
+                "value": 0.0
+              },
+              "recall_at_ground_truth": {
+                "numerator": 66,
+                "denominator": 72,
+                "value": 0.9166666666666666
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.1521897076163441,
+                0.15862857992760837,
+                0.136480372864753
+              ],
+              "median": 0.1521897076163441,
+              "min": 0.136480372864753,
+              "max": 0.15862857992760837,
+              "mean": 0.1490995534695685,
+              "stdev": 0.011392873145651402
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.30682666623033583,
+                0.33143537724390626,
+                0.30476200161501765
+              ],
+              "median": 0.30682666623033583,
+              "min": 0.30476200161501765,
+              "max": 0.33143537724390626,
+              "mean": 0.3143413483630866,
+              "stdev": 0.014839813931689295
+            }
+          },
+          "joinable": {
+            "cases": 12,
+            "quality": {
+              "true_positive": 12,
+              "false_positive": 26,
+              "false_negative": 0,
+              "true_negative": 202,
+              "accuracy": {
+                "numerator": 214,
+                "denominator": 240,
+                "value": 0.8916666666666667
+              },
+              "precision": {
+                "numerator": 12,
+                "denominator": 38,
+                "value": 0.3157894736842105
+              },
+              "recall": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 24,
+                "denominator": 50,
+                "value": 0.48
+              },
+              "labeled_positive_proposals_requiring_review": 38,
+              "total_candidate_pairs": 240,
+              "labeled_pairs": 240,
+              "unknown_pairs": 0,
+              "returned_pairs": 38,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 38,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 12,
+              "complete_proposal_set_accuracy": {
+                "numerator": 0,
+                "denominator": 12,
+                "value": 0.0
+              },
+              "recall_at_ground_truth": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.07529283175244927,
+                0.07775316713377833,
+                0.07433704216964543
+              ],
+              "median": 0.07529283175244927,
+              "min": 0.07433704216964543,
+              "max": 0.07775316713377833,
+              "mean": 0.07579434701862435,
+              "stdev": 0.0017624175482268667
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.19561387598514557,
+                0.196171083021909,
+                0.1961594179738313
+              ],
+              "median": 0.1961594179738313,
+              "min": 0.19561387598514557,
+              "max": 0.196171083021909,
+              "mean": 0.19598145899362862,
+              "stdev": 0.0003183896503197812
+            }
+          },
+          "semantically-joinable": {
+            "cases": 12,
+            "quality": {
+              "true_positive": 12,
+              "false_positive": 26,
+              "false_negative": 0,
+              "true_negative": 202,
+              "accuracy": {
+                "numerator": 214,
+                "denominator": 240,
+                "value": 0.8916666666666667
+              },
+              "precision": {
+                "numerator": 12,
+                "denominator": 38,
+                "value": 0.3157894736842105
+              },
+              "recall": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 24,
+                "denominator": 50,
+                "value": 0.48
+              },
+              "labeled_positive_proposals_requiring_review": 38,
+              "total_candidate_pairs": 240,
+              "labeled_pairs": 240,
+              "unknown_pairs": 0,
+              "returned_pairs": 38,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 38,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 12,
+              "complete_proposal_set_accuracy": {
+                "numerator": 0,
+                "denominator": 12,
+                "value": 0.0
+              },
+              "recall_at_ground_truth": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.07748174876905978,
+                0.07825691881589592,
+                0.07541000074706972
+              ],
+              "median": 0.07748174876905978,
+              "min": 0.07541000074706972,
+              "max": 0.07825691881589592,
+              "mean": 0.07704955611067514,
+              "stdev": 0.0014718452680643642
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.19535520928911865,
+                0.19837729027494788,
+                0.1965647921897471
+              ],
+              "median": 0.1965647921897471,
+              "min": 0.19535520928911865,
+              "max": 0.19837729027494788,
+              "mean": 0.19676576391793787,
+              "stdev": 0.0015210310969459634
+            }
+          }
+        },
+        "by_representation": {
+          "flat": {
+            "cases": 24,
+            "quality": {
+              "true_positive": 102,
+              "false_positive": 32,
+              "false_negative": 0,
+              "true_negative": 886,
+              "accuracy": {
+                "numerator": 988,
+                "denominator": 1020,
+                "value": 0.9686274509803922
+              },
+              "precision": {
+                "numerator": 102,
+                "denominator": 134,
+                "value": 0.7611940298507462
+              },
+              "recall": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 204,
+                "denominator": 236,
+                "value": 0.864406779661017
+              },
+              "labeled_positive_proposals_requiring_review": 134,
+              "total_candidate_pairs": 1020,
+              "labeled_pairs": 1020,
+              "unknown_pairs": 0,
+              "returned_pairs": 134,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 134,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 24,
+              "complete_proposal_set_accuracy": {
+                "numerator": 6,
+                "denominator": 24,
+                "value": 0.25
+              },
+              "recall_at_ground_truth": {
+                "numerator": 99,
+                "denominator": 102,
+                "value": 0.9705882352941176
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.25489191338419914,
+                0.268042583251372,
+                0.24585129180923104
+              ],
+              "median": 0.25489191338419914,
+              "min": 0.24585129180923104,
+              "max": 0.268042583251372,
+              "mean": 0.2562619294816007,
+              "stdev": 0.0111589005752298
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.5189458355307579,
+                0.5375617502722889,
+                0.522934002103284
+              ],
+              "median": 0.522934002103284,
+              "min": 0.5189458355307579,
+              "max": 0.5375617502722889,
+              "mean": 0.5264805293021103,
+              "stdev": 0.009801605062182358
+            }
+          },
+          "nested-json": {
+            "cases": 24,
+            "quality": {
+              "true_positive": 102,
+              "false_positive": 32,
+              "false_negative": 0,
+              "true_negative": 886,
+              "accuracy": {
+                "numerator": 988,
+                "denominator": 1020,
+                "value": 0.9686274509803922
+              },
+              "precision": {
+                "numerator": 102,
+                "denominator": 134,
+                "value": 0.7611940298507462
+              },
+              "recall": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 204,
+                "denominator": 236,
+                "value": 0.864406779661017
+              },
+              "labeled_positive_proposals_requiring_review": 134,
+              "total_candidate_pairs": 1020,
+              "labeled_pairs": 1020,
+              "unknown_pairs": 0,
+              "returned_pairs": 134,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 134,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 24,
+              "complete_proposal_set_accuracy": {
+                "numerator": 6,
+                "denominator": 24,
+                "value": 0.25
+              },
+              "recall_at_ground_truth": {
+                "numerator": 99,
+                "denominator": 102,
+                "value": 0.9705882352941176
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.25254037394188344,
+                0.25828174827620387,
+                0.2400312079116702
+              ],
+              "median": 0.25254037394188344,
+              "min": 0.2400312079116702,
+              "max": 0.25828174827620387,
+              "mean": 0.25028444337658584,
+              "stdev": 0.009332066916602726
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.5644912507850677,
+                0.5846639180090278,
+                0.5633462930563837
+              ],
+              "median": 0.5644912507850677,
+              "min": 0.5633462930563837,
+              "max": 0.5846639180090278,
+              "mean": 0.5708338206168264,
+              "stdev": 0.011990889352272863
+            }
+          }
+        },
+        "by_noise": {
+          "clean": {
+            "cases": 24,
+            "quality": {
+              "true_positive": 102,
+              "false_positive": 34,
+              "false_negative": 0,
+              "true_negative": 884,
+              "accuracy": {
+                "numerator": 986,
+                "denominator": 1020,
+                "value": 0.9666666666666667
+              },
+              "precision": {
+                "numerator": 102,
+                "denominator": 136,
+                "value": 0.75
+              },
+              "recall": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 204,
+                "denominator": 238,
+                "value": 0.8571428571428571
+              },
+              "labeled_positive_proposals_requiring_review": 136,
+              "total_candidate_pairs": 1020,
+              "labeled_pairs": 1020,
+              "unknown_pairs": 0,
+              "returned_pairs": 136,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 136,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 24,
+              "complete_proposal_set_accuracy": {
+                "numerator": 6,
+                "denominator": 24,
+                "value": 0.25
+              },
+              "recall_at_ground_truth": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.2640221647452563,
+                0.26446141372434795,
+                0.2452646680176258
+              ],
+              "median": 0.2640221647452563,
+              "min": 0.2452646680176258,
+              "max": 0.26446141372434795,
+              "mean": 0.25791608216241,
+              "stdev": 0.01095864703389715
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.5430767498910427,
+                0.55883883475326,
+                0.542988752713427
+              ],
+              "median": 0.5430767498910427,
+              "min": 0.542988752713427,
+              "max": 0.55883883475326,
+              "mean": 0.5483014457859099,
+              "stdev": 0.009125752602538664
+            }
+          },
+          "noisy": {
+            "cases": 24,
+            "quality": {
+              "true_positive": 102,
+              "false_positive": 30,
+              "false_negative": 0,
+              "true_negative": 888,
+              "accuracy": {
+                "numerator": 990,
+                "denominator": 1020,
+                "value": 0.9705882352941176
+              },
+              "precision": {
+                "numerator": 102,
+                "denominator": 132,
+                "value": 0.7727272727272727
+              },
+              "recall": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 204,
+                "denominator": 234,
+                "value": 0.8717948717948718
+              },
+              "labeled_positive_proposals_requiring_review": 132,
+              "total_candidate_pairs": 1020,
+              "labeled_pairs": 1020,
+              "unknown_pairs": 0,
+              "returned_pairs": 132,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 132,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 24,
+              "complete_proposal_set_accuracy": {
+                "numerator": 6,
+                "denominator": 24,
+                "value": 0.25
+              },
+              "recall_at_ground_truth": {
+                "numerator": 96,
+                "denominator": 102,
+                "value": 0.9411764705882353
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.24341012258082628,
+                0.2618629178032279,
+                0.24061783170327544
+              ],
+              "median": 0.24341012258082628,
+              "min": 0.24061783170327544,
+              "max": 0.2618629178032279,
+              "mean": 0.24863029069577655,
+              "stdev": 0.011544524122277878
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.5403603364247829,
+                0.5633868335280567,
+                0.5432915424462408
+              ],
+              "median": 0.5432915424462408,
+              "min": 0.5403603364247829,
+              "max": 0.5633868335280567,
+              "mean": 0.5490129041330268,
+              "stdev": 0.012534168375885061
+            }
+          }
+        },
+        "worker_peak_rss_bytes": {
+          "samples": [
+            330104832,
+            330153984,
+            330022912
+          ],
+          "median": 330104832,
+          "min": 330022912,
+          "max": 330153984,
+          "mean": 330093909.3333333,
+          "stdev": 66215.1476728198
+        },
+        "cold_worker_wall_seconds": {
+          "samples": [
+            5.860978499986231,
+            5.0703718340955675,
+            4.9160202911589295
+          ],
+          "median": 5.0703718340955675,
+          "min": 4.9160202911589295,
+          "max": 5.860978499986231,
+          "mean": 5.282456875080243,
+          "stdev": 0.5069236161046644
+        },
+        "relative_to_coma": {
+          "matching_time_reduction_percent": 0.0,
+          "worker_memory_reduction_percent": 0.0,
+          "f1_difference_percentage_points": 0.0
+        }
+      },
+      "tfidf": {
+        "quality": {
+          "true_positive": 204,
+          "false_positive": 72,
+          "false_negative": 0,
+          "true_negative": 1764,
+          "accuracy": {
+            "numerator": 1968,
+            "denominator": 2040,
+            "value": 0.9647058823529412
+          },
+          "precision": {
+            "numerator": 204,
+            "denominator": 276,
+            "value": 0.7391304347826086
+          },
+          "recall": {
+            "numerator": 204,
+            "denominator": 204,
+            "value": 1.0
+          },
+          "f1": {
+            "numerator": 408,
+            "denominator": 480,
+            "value": 0.85
+          },
+          "labeled_positive_proposals_requiring_review": 276,
+          "total_candidate_pairs": 2040,
+          "labeled_pairs": 2040,
+          "unknown_pairs": 0,
+          "returned_pairs": 2040,
+          "unknown_positive_proposals_requiring_review": 0,
+          "all_positive_proposals_requiring_review": 276,
+          "returned_list_positive_recall_at_1": {
+            "numerator": 204,
+            "denominator": 204,
+            "value": 1.0
+          },
+          "returned_list_positive_recall_at_3": {
+            "numerator": 204,
+            "denominator": 204,
+            "value": 1.0
+          },
+          "fully_labeled_table_pairs": 48,
+          "complete_proposal_set_accuracy": {
+            "numerator": 0,
+            "denominator": 48,
+            "value": 0.0
+          },
+          "recall_at_ground_truth": {
+            "numerator": 204,
+            "denominator": 204,
+            "value": 1.0
+          }
+        },
+        "matching_seconds": {
+          "samples": [
+            0.20207158313132823,
+            0.20003091520629823,
+            0.19863149849697948
+          ],
+          "median": 0.20003091520629823,
+          "min": 0.19863149849697948,
+          "max": 0.20207158313132823,
+          "mean": 0.2002446656115353,
+          "stdev": 0.0017299747107038458
+        },
+        "adapter_seconds": {
+          "samples": [
+            1.0855745449662209,
+            1.0643611252307892,
+            1.0520345820114017
+          ],
+          "median": 1.0643611252307892,
+          "min": 1.0520345820114017,
+          "max": 1.0855745449662209,
+          "mean": 1.067323417402804,
+          "stdev": 0.016965071763389208
+        },
+        "by_scenario": {
+          "unionable": {
+            "cases": 12,
+            "quality": {
+              "true_positive": 108,
+              "false_positive": 36,
+              "false_negative": 0,
+              "true_negative": 828,
+              "accuracy": {
+                "numerator": 936,
+                "denominator": 972,
+                "value": 0.9629629629629629
+              },
+              "precision": {
+                "numerator": 108,
+                "denominator": 144,
+                "value": 0.75
+              },
+              "recall": {
+                "numerator": 108,
+                "denominator": 108,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 216,
+                "denominator": 252,
+                "value": 0.8571428571428571
+              },
+              "labeled_positive_proposals_requiring_review": 144,
+              "total_candidate_pairs": 972,
+              "labeled_pairs": 972,
+              "unknown_pairs": 0,
+              "returned_pairs": 972,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 144,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 108,
+                "denominator": 108,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 108,
+                "denominator": 108,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 12,
+              "complete_proposal_set_accuracy": {
+                "numerator": 0,
+                "denominator": 12,
+                "value": 0.0
+              },
+              "recall_at_ground_truth": {
+                "numerator": 108,
+                "denominator": 108,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.06885308376513422,
+                0.06841000076383352,
+                0.0675281654112041
+              ],
+              "median": 0.06841000076383352,
+              "min": 0.0675281654112041,
+              "max": 0.06885308376513422,
+              "mean": 0.06826374998005728,
+              "stdev": 0.0006744583975024671
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.38671954232268035,
+                0.38164220843464136,
+                0.3751817913725972
+              ],
+              "median": 0.38164220843464136,
+              "min": 0.3751817913725972,
+              "max": 0.38671954232268035,
+              "mean": 0.381181180709973,
+              "stdev": 0.005782675346993013
+            }
+          },
+          "view-unionable": {
+            "cases": 12,
+            "quality": {
+              "true_positive": 72,
+              "false_positive": 12,
+              "false_negative": 0,
+              "true_negative": 504,
+              "accuracy": {
+                "numerator": 576,
+                "denominator": 588,
+                "value": 0.9795918367346939
+              },
+              "precision": {
+                "numerator": 72,
+                "denominator": 84,
+                "value": 0.8571428571428571
+              },
+              "recall": {
+                "numerator": 72,
+                "denominator": 72,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 144,
+                "denominator": 156,
+                "value": 0.9230769230769231
+              },
+              "labeled_positive_proposals_requiring_review": 84,
+              "total_candidate_pairs": 588,
+              "labeled_pairs": 588,
+              "unknown_pairs": 0,
+              "returned_pairs": 588,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 84,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 72,
+                "denominator": 72,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 72,
+                "denominator": 72,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 12,
+              "complete_proposal_set_accuracy": {
+                "numerator": 0,
+                "denominator": 12,
+                "value": 0.0
+              },
+              "recall_at_ground_truth": {
+                "numerator": 72,
+                "denominator": 72,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.056496958481147885,
+                0.05894024926237762,
+                0.05689429142512381
+              ],
+              "median": 0.05689429142512381,
+              "min": 0.056496958481147885,
+              "max": 0.05894024926237762,
+              "mean": 0.05744383305621644,
+              "stdev": 0.001311073782682924
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.3036709588486701,
+                0.30028962437063456,
+                0.2959500406868756
+              ],
+              "median": 0.30028962437063456,
+              "min": 0.2959500406868756,
+              "max": 0.3036709588486701,
+              "mean": 0.29997020796872675,
+              "stdev": 0.0038703571467809017
+            }
+          },
+          "joinable": {
+            "cases": 12,
+            "quality": {
+              "true_positive": 12,
+              "false_positive": 12,
+              "false_negative": 0,
+              "true_negative": 216,
+              "accuracy": {
+                "numerator": 228,
+                "denominator": 240,
+                "value": 0.95
+              },
+              "precision": {
+                "numerator": 12,
+                "denominator": 24,
+                "value": 0.5
+              },
+              "recall": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 24,
+                "denominator": 36,
+                "value": 0.6666666666666666
+              },
+              "labeled_positive_proposals_requiring_review": 24,
+              "total_candidate_pairs": 240,
+              "labeled_pairs": 240,
+              "unknown_pairs": 0,
+              "returned_pairs": 240,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 24,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 12,
+              "complete_proposal_set_accuracy": {
+                "numerator": 0,
+                "denominator": 12,
+                "value": 0.0
+              },
+              "recall_at_ground_truth": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.038426668383181095,
+                0.03639825014397502,
+                0.03712566685862839
+              ],
+              "median": 0.03712566685862839,
+              "min": 0.03639825014397502,
+              "max": 0.038426668383181095,
+              "mean": 0.0373168617952615,
+              "stdev": 0.001027636495134137
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.19771533296443522,
+                0.19129795720800757,
+                0.19062954117543995
+              ],
+              "median": 0.19129795720800757,
+              "min": 0.19062954117543995,
+              "max": 0.19771533296443522,
+              "mean": 0.19321427711596093,
+              "stdev": 0.003912329588807916
+            }
+          },
+          "semantically-joinable": {
+            "cases": 12,
+            "quality": {
+              "true_positive": 12,
+              "false_positive": 12,
+              "false_negative": 0,
+              "true_negative": 216,
+              "accuracy": {
+                "numerator": 228,
+                "denominator": 240,
+                "value": 0.95
+              },
+              "precision": {
+                "numerator": 12,
+                "denominator": 24,
+                "value": 0.5
+              },
+              "recall": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 24,
+                "denominator": 36,
+                "value": 0.6666666666666666
+              },
+              "labeled_positive_proposals_requiring_review": 24,
+              "total_candidate_pairs": 240,
+              "labeled_pairs": 240,
+              "unknown_pairs": 0,
+              "returned_pairs": 240,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 24,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 12,
+              "complete_proposal_set_accuracy": {
+                "numerator": 0,
+                "denominator": 12,
+                "value": 0.0
+              },
+              "recall_at_ground_truth": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.03829487250186503,
+                0.03628241503611207,
+                0.03708337480202317
+              ],
+              "median": 0.03708337480202317,
+              "min": 0.03628241503611207,
+              "max": 0.03829487250186503,
+              "mean": 0.03722022078000009,
+              "stdev": 0.001013183783492684
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.19746871083043516,
+                0.1911313352175057,
+                0.1902732087764889
+              ],
+              "median": 0.1911313352175057,
+              "min": 0.1902732087764889,
+              "max": 0.19746871083043516,
+              "mean": 0.19295775160814324,
+              "stdev": 0.0039300967006014416
+            }
+          }
+        },
+        "by_representation": {
+          "flat": {
+            "cases": 24,
+            "quality": {
+              "true_positive": 102,
+              "false_positive": 36,
+              "false_negative": 0,
+              "true_negative": 882,
+              "accuracy": {
+                "numerator": 984,
+                "denominator": 1020,
+                "value": 0.9647058823529412
+              },
+              "precision": {
+                "numerator": 102,
+                "denominator": 138,
+                "value": 0.7391304347826086
+              },
+              "recall": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 204,
+                "denominator": 240,
+                "value": 0.85
+              },
+              "labeled_positive_proposals_requiring_review": 138,
+              "total_candidate_pairs": 1020,
+              "labeled_pairs": 1020,
+              "unknown_pairs": 0,
+              "returned_pairs": 1020,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 138,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 24,
+              "complete_proposal_set_accuracy": {
+                "numerator": 0,
+                "denominator": 24,
+                "value": 0.0
+              },
+              "recall_at_ground_truth": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.1017818336840719,
+                0.10088616563007236,
+                0.10000745696015656
+              ],
+              "median": 0.10088616563007236,
+              "min": 0.10000745696015656,
+              "max": 0.1017818336840719,
+              "mean": 0.10089181875810027,
+              "stdev": 0.0008872018699177248
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.5212106688413769,
+                0.5095599582418799,
+                0.504535372601822
+              ],
+              "median": 0.5095599582418799,
+              "min": 0.504535372601822,
+              "max": 0.5212106688413769,
+              "mean": 0.511768666561693,
+              "stdev": 0.008554248681254054
+            }
+          },
+          "nested-json": {
+            "cases": 24,
+            "quality": {
+              "true_positive": 102,
+              "false_positive": 36,
+              "false_negative": 0,
+              "true_negative": 882,
+              "accuracy": {
+                "numerator": 984,
+                "denominator": 1020,
+                "value": 0.9647058823529412
+              },
+              "precision": {
+                "numerator": 102,
+                "denominator": 138,
+                "value": 0.7391304347826086
+              },
+              "recall": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 204,
+                "denominator": 240,
+                "value": 0.85
+              },
+              "labeled_positive_proposals_requiring_review": 138,
+              "total_candidate_pairs": 1020,
+              "labeled_pairs": 1020,
+              "unknown_pairs": 0,
+              "returned_pairs": 1020,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 138,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 24,
+              "complete_proposal_set_accuracy": {
+                "numerator": 0,
+                "denominator": 24,
+                "value": 0.0
+              },
+              "recall_at_ground_truth": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.10028974944725633,
+                0.09914474957622588,
+                0.09862404153682292
+              ],
+              "median": 0.09914474957622588,
+              "min": 0.09862404153682292,
+              "max": 0.10028974944725633,
+              "mean": 0.09935284685343504,
+              "stdev": 0.0008521291382804081
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.564363876124844,
+                0.5548011669889092,
+                0.5474992094095796
+              ],
+              "median": 0.5548011669889092,
+              "min": 0.5474992094095796,
+              "max": 0.564363876124844,
+              "mean": 0.555554750841111,
+              "stdev": 0.008457550610014724
+            }
+          }
+        },
+        "by_noise": {
+          "clean": {
+            "cases": 24,
+            "quality": {
+              "true_positive": 102,
+              "false_positive": 36,
+              "false_negative": 0,
+              "true_negative": 882,
+              "accuracy": {
+                "numerator": 984,
+                "denominator": 1020,
+                "value": 0.9647058823529412
+              },
+              "precision": {
+                "numerator": 102,
+                "denominator": 138,
+                "value": 0.7391304347826086
+              },
+              "recall": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 204,
+                "denominator": 240,
+                "value": 0.85
+              },
+              "labeled_positive_proposals_requiring_review": 138,
+              "total_candidate_pairs": 1020,
+              "labeled_pairs": 1020,
+              "unknown_pairs": 0,
+              "returned_pairs": 1020,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 138,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 24,
+              "complete_proposal_set_accuracy": {
+                "numerator": 0,
+                "denominator": 24,
+                "value": 0.0
+              },
+              "recall_at_ground_truth": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.10127366730012,
+                0.10081637161783874,
+                0.09998637530952692
+              ],
+              "median": 0.10081637161783874,
+              "min": 0.09998637530952692,
+              "max": 0.10127366730012,
+              "mean": 0.10069213807582855,
+              "stdev": 0.0006525761618244791
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.54251554235816,
+                0.5303582106716931,
+                0.5256863301619887
+              ],
+              "median": 0.5303582106716931,
+              "min": 0.5256863301619887,
+              "max": 0.54251554235816,
+              "mean": 0.5328533610639473,
+              "stdev": 0.008687630712450592
+            }
+          },
+          "noisy": {
+            "cases": 24,
+            "quality": {
+              "true_positive": 102,
+              "false_positive": 36,
+              "false_negative": 0,
+              "true_negative": 882,
+              "accuracy": {
+                "numerator": 984,
+                "denominator": 1020,
+                "value": 0.9647058823529412
+              },
+              "precision": {
+                "numerator": 102,
+                "denominator": 138,
+                "value": 0.7391304347826086
+              },
+              "recall": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 204,
+                "denominator": 240,
+                "value": 0.85
+              },
+              "labeled_positive_proposals_requiring_review": 138,
+              "total_candidate_pairs": 1020,
+              "labeled_pairs": 1020,
+              "unknown_pairs": 0,
+              "returned_pairs": 1020,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 138,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 24,
+              "complete_proposal_set_accuracy": {
+                "numerator": 0,
+                "denominator": 24,
+                "value": 0.0
+              },
+              "recall_at_ground_truth": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.10079791583120823,
+                0.09921454358845949,
+                0.09864512318745255
+              ],
+              "median": 0.09921454358845949,
+              "min": 0.09864512318745255,
+              "max": 0.10079791583120823,
+              "mean": 0.09955252753570676,
+              "stdev": 0.0011154837081731714
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.5430590026080608,
+                0.5340029145590961,
+                0.5263482518494129
+              ],
+              "median": 0.5340029145590961,
+              "min": 0.5263482518494129,
+              "max": 0.5430590026080608,
+              "mean": 0.5344700563388566,
+              "stdev": 0.008365163704985776
+            }
+          }
+        },
+        "worker_peak_rss_bytes": {
+          "samples": [
+            52297728,
+            52232192,
+            52330496
+          ],
+          "median": 52297728,
+          "min": 52232192,
+          "max": 52330496,
+          "mean": 52286805.333333336,
+          "stdev": 50053.94679077099
+        },
+        "cold_worker_wall_seconds": {
+          "samples": [
+            1.7667169170454144,
+            1.6628046249970794,
+            1.7013323339633644
+          ],
+          "median": 1.7013323339633644,
+          "min": 1.6628046249970794,
+          "max": 1.7667169170454144,
+          "mean": 1.7102846253352861,
+          "stdev": 0.05253140727498606
+        },
+        "relative_to_coma": {
+          "matching_time_reduction_percent": 60.57978173593125,
+          "worker_memory_reduction_percent": 84.15723645026802,
+          "f1_difference_percentage_points": -1.4406779661017
+        }
+      },
+      "tfidf-measurements": {
+        "quality": {
+          "true_positive": 204,
+          "false_positive": 54,
+          "false_negative": 0,
+          "true_negative": 1782,
+          "accuracy": {
+            "numerator": 1986,
+            "denominator": 2040,
+            "value": 0.9735294117647059
+          },
+          "precision": {
+            "numerator": 204,
+            "denominator": 258,
+            "value": 0.7906976744186046
+          },
+          "recall": {
+            "numerator": 204,
+            "denominator": 204,
+            "value": 1.0
+          },
+          "f1": {
+            "numerator": 408,
+            "denominator": 462,
+            "value": 0.8831168831168831
+          },
+          "labeled_positive_proposals_requiring_review": 258,
+          "total_candidate_pairs": 2040,
+          "labeled_pairs": 2040,
+          "unknown_pairs": 0,
+          "returned_pairs": 2040,
+          "unknown_positive_proposals_requiring_review": 0,
+          "all_positive_proposals_requiring_review": 258,
+          "returned_list_positive_recall_at_1": {
+            "numerator": 204,
+            "denominator": 204,
+            "value": 1.0
+          },
+          "returned_list_positive_recall_at_3": {
+            "numerator": 204,
+            "denominator": 204,
+            "value": 1.0
+          },
+          "fully_labeled_table_pairs": 48,
+          "complete_proposal_set_accuracy": {
+            "numerator": 12,
+            "denominator": 48,
+            "value": 0.25
+          },
+          "recall_at_ground_truth": {
+            "numerator": 204,
+            "denominator": 204,
+            "value": 1.0
+          }
+        },
+        "matching_seconds": {
+          "samples": [
+            0.219671166036278,
+            0.21853720978833735,
+            0.21934628998860717
+          ],
+          "median": 0.21934628998860717,
+          "min": 0.21853720978833735,
+          "max": 0.219671166036278,
+          "mean": 0.21918488860440752,
+          "stdev": 0.0005839537637322745
+        },
+        "adapter_seconds": {
+          "samples": [
+            1.0646017126273364,
+            1.0543878776952624,
+            1.0652318773791194
+          ],
+          "median": 1.0646017126273364,
+          "min": 1.0543878776952624,
+          "max": 1.0652318773791194,
+          "mean": 1.0614071559005727,
+          "stdev": 0.006087033497218134
+        },
+        "by_scenario": {
+          "unionable": {
+            "cases": 12,
+            "quality": {
+              "true_positive": 108,
+              "false_positive": 30,
+              "false_negative": 0,
+              "true_negative": 834,
+              "accuracy": {
+                "numerator": 942,
+                "denominator": 972,
+                "value": 0.9691358024691358
+              },
+              "precision": {
+                "numerator": 108,
+                "denominator": 138,
+                "value": 0.782608695652174
+              },
+              "recall": {
+                "numerator": 108,
+                "denominator": 108,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 216,
+                "denominator": 246,
+                "value": 0.8780487804878049
+              },
+              "labeled_positive_proposals_requiring_review": 138,
+              "total_candidate_pairs": 972,
+              "labeled_pairs": 972,
+              "unknown_pairs": 0,
+              "returned_pairs": 972,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 138,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 108,
+                "denominator": 108,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 108,
+                "denominator": 108,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 12,
+              "complete_proposal_set_accuracy": {
+                "numerator": 0,
+                "denominator": 12,
+                "value": 0.0
+              },
+              "recall_at_ground_truth": {
+                "numerator": 108,
+                "denominator": 108,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.07800670759752393,
+                0.07856145803816617,
+                0.07814816781319678
+              ],
+              "median": 0.07814816781319678,
+              "min": 0.07800670759752393,
+              "max": 0.07856145803816617,
+              "mean": 0.07823877781629562,
+              "stdev": 0.0002882614132074718
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.3786649184767157,
+                0.3780269189737737,
+                0.38027403806336224
+              ],
+              "median": 0.3786649184767157,
+              "min": 0.3780269189737737,
+              "max": 0.38027403806336224,
+              "mean": 0.3789886251712839,
+              "stdev": 0.0011580049951444463
+            }
+          },
+          "view-unionable": {
+            "cases": 12,
+            "quality": {
+              "true_positive": 72,
+              "false_positive": 12,
+              "false_negative": 0,
+              "true_negative": 504,
+              "accuracy": {
+                "numerator": 576,
+                "denominator": 588,
+                "value": 0.9795918367346939
+              },
+              "precision": {
+                "numerator": 72,
+                "denominator": 84,
+                "value": 0.8571428571428571
+              },
+              "recall": {
+                "numerator": 72,
+                "denominator": 72,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 144,
+                "denominator": 156,
+                "value": 0.9230769230769231
+              },
+              "labeled_positive_proposals_requiring_review": 84,
+              "total_candidate_pairs": 588,
+              "labeled_pairs": 588,
+              "unknown_pairs": 0,
+              "returned_pairs": 588,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 84,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 72,
+                "denominator": 72,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 72,
+                "denominator": 72,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 12,
+              "complete_proposal_set_accuracy": {
+                "numerator": 0,
+                "denominator": 12,
+                "value": 0.0
+              },
+              "recall_at_ground_truth": {
+                "numerator": 72,
+                "denominator": 72,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.0633969590999186,
+                0.061621168628335,
+                0.06208283011801541
+              ],
+              "median": 0.06208283011801541,
+              "min": 0.061621168628335,
+              "max": 0.0633969590999186,
+              "mean": 0.06236698594875634,
+              "stdev": 0.0009213665675776557
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.3029872924089432,
+                0.296158250188455,
+                0.298987336223945
+              ],
+              "median": 0.298987336223945,
+              "min": 0.296158250188455,
+              "max": 0.3029872924089432,
+              "mean": 0.29937762627378106,
+              "stdev": 0.003431209576017375
+            }
+          },
+          "joinable": {
+            "cases": 12,
+            "quality": {
+              "true_positive": 12,
+              "false_positive": 6,
+              "false_negative": 0,
+              "true_negative": 222,
+              "accuracy": {
+                "numerator": 234,
+                "denominator": 240,
+                "value": 0.975
+              },
+              "precision": {
+                "numerator": 12,
+                "denominator": 18,
+                "value": 0.6666666666666666
+              },
+              "recall": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 24,
+                "denominator": 30,
+                "value": 0.8
+              },
+              "labeled_positive_proposals_requiring_review": 18,
+              "total_candidate_pairs": 240,
+              "labeled_pairs": 240,
+              "unknown_pairs": 0,
+              "returned_pairs": 240,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 18,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 12,
+              "complete_proposal_set_accuracy": {
+                "numerator": 6,
+                "denominator": 12,
+                "value": 0.5
+              },
+              "recall_at_ground_truth": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.03897879249416292,
+                0.038914748234674335,
+                0.03941437462344766
+              ],
+              "median": 0.03897879249416292,
+              "min": 0.038914748234674335,
+              "max": 0.03941437462344766,
+              "mean": 0.03910263845076164,
+              "stdev": 0.0002718639325362166
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.19108849973417819,
+                0.1899381265975535,
+                0.19280025246553123
+              ],
+              "median": 0.19108849973417819,
+              "min": 0.1899381265975535,
+              "max": 0.19280025246553123,
+              "mean": 0.1912756262657543,
+              "stdev": 0.0014402094900227574
+            }
+          },
+          "semantically-joinable": {
+            "cases": 12,
+            "quality": {
+              "true_positive": 12,
+              "false_positive": 6,
+              "false_negative": 0,
+              "true_negative": 222,
+              "accuracy": {
+                "numerator": 234,
+                "denominator": 240,
+                "value": 0.975
+              },
+              "precision": {
+                "numerator": 12,
+                "denominator": 18,
+                "value": 0.6666666666666666
+              },
+              "recall": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 24,
+                "denominator": 30,
+                "value": 0.8
+              },
+              "labeled_positive_proposals_requiring_review": 18,
+              "total_candidate_pairs": 240,
+              "labeled_pairs": 240,
+              "unknown_pairs": 0,
+              "returned_pairs": 240,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 18,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 12,
+              "complete_proposal_set_accuracy": {
+                "numerator": 6,
+                "denominator": 12,
+                "value": 0.5
+              },
+              "recall_at_ground_truth": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.03928870684467256,
+                0.03943983488716185,
+                0.039700917433947325
+              ],
+              "median": 0.03943983488716185,
+              "min": 0.03928870684467256,
+              "max": 0.039700917433947325,
+              "mean": 0.03947648638859391,
+              "stdev": 0.00020853510950312503
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.19186100200749934,
+                0.19026458193548024,
+                0.1931702506262809
+              ],
+              "median": 0.19186100200749934,
+              "min": 0.19026458193548024,
+              "max": 0.1931702506262809,
+              "mean": 0.1917652781897535,
+              "stdev": 0.0014551975543333265
+            }
+          }
+        },
+        "by_representation": {
+          "flat": {
+            "cases": 24,
+            "quality": {
+              "true_positive": 102,
+              "false_positive": 27,
+              "false_negative": 0,
+              "true_negative": 891,
+              "accuracy": {
+                "numerator": 993,
+                "denominator": 1020,
+                "value": 0.9735294117647059
+              },
+              "precision": {
+                "numerator": 102,
+                "denominator": 129,
+                "value": 0.7906976744186046
+              },
+              "recall": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 204,
+                "denominator": 231,
+                "value": 0.8831168831168831
+              },
+              "labeled_positive_proposals_requiring_review": 129,
+              "total_candidate_pairs": 1020,
+              "labeled_pairs": 1020,
+              "unknown_pairs": 0,
+              "returned_pairs": 1020,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 129,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 24,
+              "complete_proposal_set_accuracy": {
+                "numerator": 6,
+                "denominator": 24,
+                "value": 0.25
+              },
+              "recall_at_ground_truth": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.11097408179193735,
+                0.1095219599083066,
+                0.10970237501896918
+              ],
+              "median": 0.10970237501896918,
+              "min": 0.1095219599083066,
+              "max": 0.11097408179193735,
+              "mean": 0.11006613890640438,
+              "stdev": 0.0007914591686128266
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.5091483767610043,
+                0.5064523336477578,
+                0.5111227934248745
+              ],
+              "median": 0.5091483767610043,
+              "min": 0.5064523336477578,
+              "max": 0.5111227934248745,
+              "mean": 0.5089078346112123,
+              "stdev": 0.0023445029381057255
+            }
+          },
+          "nested-json": {
+            "cases": 24,
+            "quality": {
+              "true_positive": 102,
+              "false_positive": 27,
+              "false_negative": 0,
+              "true_negative": 891,
+              "accuracy": {
+                "numerator": 993,
+                "denominator": 1020,
+                "value": 0.9735294117647059
+              },
+              "precision": {
+                "numerator": 102,
+                "denominator": 129,
+                "value": 0.7906976744186046
+              },
+              "recall": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 204,
+                "denominator": 231,
+                "value": 0.8831168831168831
+              },
+              "labeled_positive_proposals_requiring_review": 129,
+              "total_candidate_pairs": 1020,
+              "labeled_pairs": 1020,
+              "unknown_pairs": 0,
+              "returned_pairs": 1020,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 129,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 24,
+              "complete_proposal_set_accuracy": {
+                "numerator": 6,
+                "denominator": 24,
+                "value": 0.25
+              },
+              "recall_at_ground_truth": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.10869708424434066,
+                0.10901524988003075,
+                0.10964391496963799
+              ],
+              "median": 0.10901524988003075,
+              "min": 0.10869708424434066,
+              "max": 0.10964391496963799,
+              "mean": 0.10911874969800313,
+              "stdev": 0.00048182596944540564
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.555453335866332,
+                0.5479355440475047,
+                0.5541090839542449
+              ],
+              "median": 0.5541090839542449,
+              "min": 0.5479355440475047,
+              "max": 0.555453335866332,
+              "mean": 0.5524993212893605,
+              "stdev": 0.004009089714105764
+            }
+          }
+        },
+        "by_noise": {
+          "clean": {
+            "cases": 24,
+            "quality": {
+              "true_positive": 102,
+              "false_positive": 36,
+              "false_negative": 0,
+              "true_negative": 882,
+              "accuracy": {
+                "numerator": 984,
+                "denominator": 1020,
+                "value": 0.9647058823529412
+              },
+              "precision": {
+                "numerator": 102,
+                "denominator": 138,
+                "value": 0.7391304347826086
+              },
+              "recall": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 204,
+                "denominator": 240,
+                "value": 0.85
+              },
+              "labeled_positive_proposals_requiring_review": 138,
+              "total_candidate_pairs": 1020,
+              "labeled_pairs": 1020,
+              "unknown_pairs": 0,
+              "returned_pairs": 1020,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 138,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 24,
+              "complete_proposal_set_accuracy": {
+                "numerator": 0,
+                "denominator": 24,
+                "value": 0.0
+              },
+              "recall_at_ground_truth": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.10978216817602515,
+                0.11004820745438337,
+                0.11028016591444612
+              ],
+              "median": 0.11004820745438337,
+              "min": 0.10978216817602515,
+              "max": 0.11028016591444612,
+              "mean": 0.11003684718161821,
+              "stdev": 0.0002491931554358439
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.5334284175187349,
+                0.5263169601093978,
+                0.5327631663531065
+              ],
+              "median": 0.5327631663531065,
+              "min": 0.5263169601093978,
+              "max": 0.5334284175187349,
+              "mean": 0.5308361813270798,
+              "stdev": 0.003927869662947415
+            }
+          },
+          "noisy": {
+            "cases": 24,
+            "quality": {
+              "true_positive": 102,
+              "false_positive": 18,
+              "false_negative": 0,
+              "true_negative": 900,
+              "accuracy": {
+                "numerator": 1002,
+                "denominator": 1020,
+                "value": 0.9823529411764705
+              },
+              "precision": {
+                "numerator": 102,
+                "denominator": 120,
+                "value": 0.85
+              },
+              "recall": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "f1": {
+                "numerator": 204,
+                "denominator": 222,
+                "value": 0.918918918918919
+              },
+              "labeled_positive_proposals_requiring_review": 120,
+              "total_candidate_pairs": 1020,
+              "labeled_pairs": 1020,
+              "unknown_pairs": 0,
+              "returned_pairs": 1020,
+              "unknown_positive_proposals_requiring_review": 0,
+              "all_positive_proposals_requiring_review": 120,
+              "returned_list_positive_recall_at_1": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "returned_list_positive_recall_at_3": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              },
+              "fully_labeled_table_pairs": 24,
+              "complete_proposal_set_accuracy": {
+                "numerator": 12,
+                "denominator": 24,
+                "value": 0.5
+              },
+              "recall_at_ground_truth": {
+                "numerator": 102,
+                "denominator": 102,
+                "value": 1.0
+              }
+            },
+            "matching_seconds": {
+              "samples": [
+                0.10988899786025286,
+                0.10848900233395398,
+                0.10906612407416105
+              ],
+              "median": 0.10906612407416105,
+              "min": 0.10848900233395398,
+              "max": 0.10988899786025286,
+              "mean": 0.10914804142278929,
+              "stdev": 0.0007035834758000863
+            },
+            "adapter_seconds": {
+              "samples": [
+                0.5311732951086015,
+                0.5280709175858647,
+                0.5324687110260129
+              ],
+              "median": 0.5311732951086015,
+              "min": 0.5280709175858647,
+              "max": 0.5324687110260129,
+              "mean": 0.530570974573493,
+              "stdev": 0.002259920198992147
+            }
+          }
+        },
+        "worker_peak_rss_bytes": {
+          "samples": [
+            54034432,
+            54116352,
+            54214656
+          ],
+          "median": 54116352,
+          "min": 54034432,
+          "max": 54214656,
+          "mean": 54121813.333333336,
+          "stdev": 90236.0358467355
+        },
+        "cold_worker_wall_seconds": {
+          "samples": [
+            1.7673809158150107,
+            1.7143432919401675,
+            1.72162662493065
+          ],
+          "median": 1.72162662493065,
+          "min": 1.7143432919401675,
+          "max": 1.7673809158150107,
+          "mean": 1.7344502775619428,
+          "stdev": 0.028750338027202015
+        },
+        "relative_to_coma": {
+          "matching_time_reduction_percent": 56.773288679667246,
+          "worker_memory_reduction_percent": 83.6063132817153,
+          "f1_difference_percentage_points": 1.87101034558661
+        }
+      }
+    }
+  },
+  "nested_import_holdout": {
+    "format": "docify.import-comparison",
+    "plan_sha256": "d65afbafe0f937fe8682cef461569911a607d99a0e248079496585986081c613",
+    "split": "holdout",
+    "backend": "mongodb",
+    "sizes": [
+      100,
+      1000,
+      10000
+    ],
+    "case_count": 45,
+    "data_kind": "synthetic",
+    "unique_check_mode": "batched",
+    "trials_per_method": 3,
+    "methods": {
+      "valentine-coma-values": {
+        "mapping": {
+          "fields": 360,
+          "corrections": 0,
+          "true_positive": 315,
+          "false_positive": 0,
+          "false_negative": 0,
+          "precision": {
+            "numerator": 315,
+            "denominator": 315,
+            "value": 1.0
+          },
+          "recall": {
+            "numerator": 315,
+            "denominator": 315,
+            "value": 1.0
+          },
+          "f1": {
+            "numerator": 630,
+            "denominator": 630,
+            "value": 1.0
+          },
+          "exact_mapping_cases": 45,
+          "cases": 45,
+          "positive_recall_at_1": {
+            "numerator": 315,
+            "denominator": 315,
+            "value": 1.0
+          },
+          "positive_recall_at_3": {
+            "numerator": 315,
+            "denominator": 315,
+            "value": 1.0
+          }
+        },
+        "by_size": {
+          "100": {
+            "cases": 15,
+            "corrections": 0,
+            "exact_mappings": 15,
+            "database_verified_cases": 15,
+            "reviewed_machine_pipeline_seconds": {
+              "samples": [
+                1.7858589543029666,
+                1.8106232453137636,
+                1.7831859237048775
+              ],
+              "median": 1.7858589543029666,
+              "min": 1.7831859237048775,
+              "max": 1.8106232453137636,
+              "mean": 1.7932227077738692,
+              "stdev": 0.015128460039030256
+            }
+          },
+          "1000": {
+            "cases": 15,
+            "corrections": 0,
+            "exact_mappings": 15,
+            "database_verified_cases": 15,
+            "reviewed_machine_pipeline_seconds": {
+              "samples": [
+                11.917384791886434,
+                11.904959582723677,
+                12.019901417894289
+              ],
+              "median": 11.917384791886434,
+              "min": 11.904959582723677,
+              "max": 12.019901417894289,
+              "mean": 11.947415264168134,
+              "stdev": 0.06308152120227806
+            }
+          },
+          "10000": {
+            "cases": 15,
+            "corrections": 0,
+            "exact_mappings": 15,
+            "database_verified_cases": 15,
+            "reviewed_machine_pipeline_seconds": {
+              "samples": [
+                117.07457295781933,
+                118.79570083576255,
+                113.61546954279765
+              ],
+              "median": 117.07457295781933,
+              "min": 113.61546954279765,
+              "max": 118.79570083576255,
+              "mean": 116.49524777879317,
+              "stdev": 2.6382593332429316
+            }
+          }
+        },
+        "automatic": {
+          "mismatched_rows": 0,
+          "unsafe_acceptances": 0,
+          "incorrect_accepted_documents": 0
+        },
+        "database_verified_cases": 45,
+        "database_automatic_correct_cases": 45,
+        "timing": {
+          "parse_seconds": {
+            "samples": [
+              2.200982127338648,
+              2.2221269998699427,
+              2.18582616886124
+            ],
+            "median": 2.200982127338648,
+            "min": 2.18582616886124,
+            "max": 2.2221269998699427,
+            "mean": 2.202978432023277,
+            "stdev": 0.018232567215726875
+          },
+          "profile_seconds": {
+            "samples": [
+              0.6814205003902316,
+              0.6726458726916462,
+              0.6701394990086555
+            ],
+            "median": 0.6726458726916462,
+            "min": 0.6701394990086555,
+            "max": 0.6814205003902316,
+            "mean": 0.6747352906968445,
+            "stdev": 0.005923638978121067
+          },
+          "matching_seconds": {
+            "samples": [
+              0.6589119967538863,
+              0.6644349184352905,
+              0.6621700425166637
+            ],
+            "median": 0.6621700425166637,
+            "min": 0.6589119967538863,
+            "max": 0.6644349184352905,
+            "mean": 0.6618389859019468,
+            "stdev": 0.0027763041685560583
+          },
+          "resolution_seconds": {
+            "samples": [
+              0.0014283773489296436,
+              0.0014302898198366165,
+              0.001494750613346696
+            ],
+            "median": 0.0014302898198366165,
+            "min": 0.0014283773489296436,
+            "max": 0.001494750613346696,
+            "mean": 0.0014511392607043188,
+            "stdev": 3.7780642473571584e-05
+          },
+          "automatic_preview_seconds": {
+            "samples": [
+              10.598540124017745,
+              10.291448667412624,
+              10.449965666979551
+            ],
+            "median": 10.449965666979551,
+            "min": 10.291448667412624,
+            "max": 10.598540124017745,
+            "mean": 10.44665148613664,
+            "stdev": 0.15357255134287
+          },
+          "automatic_machine_pipeline_seconds": {
+            "samples": [
+              14.14128312584944,
+              13.85208674822934,
+              13.969596127979457
+            ],
+            "median": 13.969596127979457,
+            "min": 13.85208674822934,
+            "max": 14.14128312584944,
+            "mean": 13.987655334019413,
+            "stdev": 0.1454415257044637
+          },
+          "oracle_reviewed_preview_seconds": {
+            "samples": [
+              10.179656123742461,
+              10.040748751023784,
+              10.015891087474301
+            ],
+            "median": 10.040748751023784,
+            "min": 10.015891087474301,
+            "max": 10.179656123742461,
+            "mean": 10.078765320746848,
+            "stdev": 0.08825356341876173
+          },
+          "reviewed_machine_pipeline_seconds": {
+            "samples": [
+              130.77781670400873,
+              132.5112836638,
+              127.41855688439682
+            ],
+            "median": 130.77781670400873,
+            "min": 127.41855688439682,
+            "max": 132.5112836638,
+            "mean": 130.23588575073518,
+            "stdev": 2.5892534408588737
+          },
+          "cold_worker_wall_seconds": {
+            "samples": [
+              371.7465470409952,
+              371.6627509579994,
+              363.3086121249944
+            ],
+            "median": 371.6627509579994,
+            "min": 363.3086121249944,
+            "max": 371.7465470409952,
+            "mean": 368.9059700413297,
+            "stdev": 4.847635215087059
+          },
+          "matching_and_selection_seconds": {
+            "samples": [
+              0.660340374102816,
+              0.6658652082551271,
+              0.6636647931300104
+            ],
+            "median": 0.6636647931300104,
+            "min": 0.660340374102816,
+            "max": 0.6658652082551271,
+            "mean": 0.6632901251626512,
+            "stdev": 0.0027814079468786237
+          }
+        },
+        "worker_peak_rss_bytes": {
+          "samples": [
+            657735680,
+            688947200,
+            703266816
+          ],
+          "median": 688947200,
+          "min": 657735680,
+          "max": 703266816,
+          "mean": 683316565.3333334,
+          "stdev": 23281948.402672946
+        },
+        "relative_to_coma": {
+          "matching_and_selection_time_reduction_percent": 0.0,
+          "worker_memory_reduction_percent": 0.0,
+          "f1_difference_percentage_points": 0.0,
+          "correction_difference": 0
+        }
+      },
+      "tfidf": {
+        "mapping": {
+          "fields": 360,
+          "corrections": 0,
+          "true_positive": 315,
+          "false_positive": 0,
+          "false_negative": 0,
+          "precision": {
+            "numerator": 315,
+            "denominator": 315,
+            "value": 1.0
+          },
+          "recall": {
+            "numerator": 315,
+            "denominator": 315,
+            "value": 1.0
+          },
+          "f1": {
+            "numerator": 630,
+            "denominator": 630,
+            "value": 1.0
+          },
+          "exact_mapping_cases": 45,
+          "cases": 45,
+          "positive_recall_at_1": {
+            "numerator": 315,
+            "denominator": 315,
+            "value": 1.0
+          },
+          "positive_recall_at_3": {
+            "numerator": 315,
+            "denominator": 315,
+            "value": 1.0
+          }
+        },
+        "by_size": {
+          "100": {
+            "cases": 15,
+            "corrections": 0,
+            "exact_mappings": 15,
+            "database_verified_cases": 15,
+            "reviewed_machine_pipeline_seconds": {
+              "samples": [
+                1.736821710364893,
+                1.6357594104483724,
+                1.6502007474191487
+              ],
+              "median": 1.6502007474191487,
+              "min": 1.6357594104483724,
+              "max": 1.736821710364893,
+              "mean": 1.6742606227441381,
+              "stdev": 0.054658533794776455
+            }
+          },
+          "1000": {
+            "cases": 15,
+            "corrections": 0,
+            "exact_mappings": 15,
+            "database_verified_cases": 15,
+            "reviewed_machine_pipeline_seconds": {
+              "samples": [
+                11.489556457148865,
+                11.501954453298822,
+                11.434190165251493
+              ],
+              "median": 11.489556457148865,
+              "min": 11.434190165251493,
+              "max": 11.501954453298822,
+              "mean": 11.475233691899726,
+              "stdev": 0.036081240096853213
+            }
+          },
+          "10000": {
+            "cases": 15,
+            "corrections": 0,
+            "exact_mappings": 15,
+            "database_verified_cases": 15,
+            "reviewed_machine_pipeline_seconds": {
+              "samples": [
+                114.16739950049669,
+                117.14161258144304,
+                116.6310857895296
+              ],
+              "median": 116.6310857895296,
+              "min": 114.16739950049669,
+              "max": 117.14161258144304,
+              "mean": 115.9800326238231,
+              "stdev": 1.590405146857379
+            }
+          }
+        },
+        "automatic": {
+          "mismatched_rows": 0,
+          "unsafe_acceptances": 0,
+          "incorrect_accepted_documents": 0
+        },
+        "database_verified_cases": 45,
+        "database_automatic_correct_cases": 45,
+        "timing": {
+          "parse_seconds": {
+            "samples": [
+              2.2733665453270078,
+              2.286722123855725,
+              2.3072789150755852
+            ],
+            "median": 2.286722123855725,
+            "min": 2.2733665453270078,
+            "max": 2.3072789150755852,
+            "mean": 2.289122528086106,
+            "stdev": 0.017083139665851288
+          },
+          "profile_seconds": {
+            "samples": [
+              0.6791721212211996,
+              0.6599229590501636,
+              0.6652765003964305
+            ],
+            "median": 0.6652765003964305,
+            "min": 0.6599229590501636,
+            "max": 0.6791721212211996,
+            "mean": 0.668123860222598,
+            "stdev": 0.009935449388752631
+          },
+          "matching_seconds": {
+            "samples": [
+              0.31630087504163384,
+              0.3155482516158372,
+              0.31724224775098264
+            ],
+            "median": 0.31630087504163384,
+            "min": 0.3155482516158372,
+            "max": 0.31724224775098264,
+            "mean": 0.31636379146948457,
+            "stdev": 0.0008487488345453155
+          },
+          "resolution_seconds": {
+            "samples": [
+              0.0029243766330182552,
+              0.002844286849722266,
+              0.0028620443772524595
+            ],
+            "median": 0.0028620443772524595,
+            "min": 0.002844286849722266,
+            "max": 0.0029243766330182552,
+            "mean": 0.00287690261999766,
+            "stdev": 4.206148927708225e-05
+          },
+          "automatic_preview_seconds": {
+            "samples": [
+              10.43123766547069,
+              10.208405629266053,
+              10.406230750493705
+            ],
+            "median": 10.406230750493705,
+            "min": 10.208405629266053,
+            "max": 10.43123766547069,
+            "mean": 10.348624681743482,
+            "stdev": 0.12207527783059757
+          },
+          "automatic_machine_pipeline_seconds": {
+            "samples": [
+              13.703001583693549,
+              13.473443250637501,
+              13.698890458093956
+            ],
+            "median": 13.698890458093956,
+            "min": 13.473443250637501,
+            "max": 13.703001583693549,
+            "mean": 13.62511176414167,
+            "stdev": 0.13136486908548559
+          },
+          "oracle_reviewed_preview_seconds": {
+            "samples": [
+              10.076178794493899,
+              10.124434784520417,
+              10.11201195907779
+            ],
+            "median": 10.11201195907779,
+            "min": 10.076178794493899,
+            "max": 10.124434784520417,
+            "mean": 10.104208512697369,
+            "stdev": 0.02505654555039368
+          },
+          "reviewed_machine_pipeline_seconds": {
+            "samples": [
+              127.39377766801044,
+              130.27932644519024,
+              129.71547670220025
+            ],
+            "median": 129.71547670220025,
+            "min": 127.39377766801044,
+            "max": 130.27932644519024,
+            "mean": 129.12952693846697,
+            "stdev": 1.529411906775038
+          },
+          "cold_worker_wall_seconds": {
+            "samples": [
+              358.09184000012465,
+              365.2972716668155,
+              365.06266700010747
+            ],
+            "median": 365.06266700010747,
+            "min": 358.09184000012465,
+            "max": 365.2972716668155,
+            "mean": 362.81725955568254,
+            "stdev": 4.094014206063164
+          },
+          "matching_and_selection_seconds": {
+            "samples": [
+              0.3192252516746521,
+              0.3183925384655595,
+              0.3201042921282351
+            ],
+            "median": 0.3192252516746521,
+            "min": 0.3183925384655595,
+            "max": 0.3201042921282351,
+            "mean": 0.31924069408948225,
+            "stdev": 0.0008559813091141001
+          }
+        },
+        "worker_peak_rss_bytes": {
+          "samples": [
+            449544192,
+            447905792,
+            442679296
+          ],
+          "median": 447905792,
+          "min": 442679296,
+          "max": 449544192,
+          "mean": 446709760,
+          "stdev": 3585326.858387112
+        },
+        "relative_to_coma": {
+          "matching_and_selection_time_reduction_percent": 51.89962538631809,
+          "worker_memory_reduction_percent": 34.986920332936975,
+          "f1_difference_percentage_points": 0.0,
+          "correction_difference": 0
+        }
+      },
+      "tfidf-measurements": {
+        "mapping": {
+          "fields": 360,
+          "corrections": 0,
+          "true_positive": 315,
+          "false_positive": 0,
+          "false_negative": 0,
+          "precision": {
+            "numerator": 315,
+            "denominator": 315,
+            "value": 1.0
+          },
+          "recall": {
+            "numerator": 315,
+            "denominator": 315,
+            "value": 1.0
+          },
+          "f1": {
+            "numerator": 630,
+            "denominator": 630,
+            "value": 1.0
+          },
+          "exact_mapping_cases": 45,
+          "cases": 45,
+          "positive_recall_at_1": {
+            "numerator": 315,
+            "denominator": 315,
+            "value": 1.0
+          },
+          "positive_recall_at_3": {
+            "numerator": 315,
+            "denominator": 315,
+            "value": 1.0
+          }
+        },
+        "by_size": {
+          "100": {
+            "cases": 15,
+            "corrections": 0,
+            "exact_mappings": 15,
+            "database_verified_cases": 15,
+            "reviewed_machine_pipeline_seconds": {
+              "samples": [
+                1.6415755397174507,
+                1.6555717908777297,
+                1.6364940046332777
+              ],
+              "median": 1.6415755397174507,
+              "min": 1.6364940046332777,
+              "max": 1.6555717908777297,
+              "mean": 1.6445471117428194,
+              "stdev": 0.009879937359301195
+            }
+          },
+          "1000": {
+            "cases": 15,
+            "corrections": 0,
+            "exact_mappings": 15,
+            "database_verified_cases": 15,
+            "reviewed_machine_pipeline_seconds": {
+              "samples": [
+                11.398263210663572,
+                12.421524583362043,
+                11.65943466941826
+              ],
+              "median": 11.65943466941826,
+              "min": 11.398263210663572,
+              "max": 12.421524583362043,
+              "mean": 11.826407487814626,
+              "stdev": 0.5316727384177308
+            }
+          },
+          "10000": {
+            "cases": 15,
+            "corrections": 0,
+            "exact_mappings": 15,
+            "database_verified_cases": 15,
+            "reviewed_machine_pipeline_seconds": {
+              "samples": [
+                115.07681054365821,
+                123.5792063747067,
+                117.52032970450819
+              ],
+              "median": 117.52032970450819,
+              "min": 115.07681054365821,
+              "max": 123.5792063747067,
+              "mean": 118.72544887429103,
+              "stdev": 4.37743279525697
+            }
+          }
+        },
+        "automatic": {
+          "mismatched_rows": 0,
+          "unsafe_acceptances": 0,
+          "incorrect_accepted_documents": 0
+        },
+        "database_verified_cases": 45,
+        "database_automatic_correct_cases": 45,
+        "timing": {
+          "parse_seconds": {
+            "samples": [
+              2.209907668409869,
+              2.2571917129680514,
+              2.2237710813060403
+            ],
+            "median": 2.2237710813060403,
+            "min": 2.209907668409869,
+            "max": 2.2571917129680514,
+            "mean": 2.230290154227987,
+            "stdev": 0.02430676760217794
+          },
+          "profile_seconds": {
+            "samples": [
+              0.6681534985546023,
+              0.6710001237224787,
+              0.6679171693976969
+            ],
+            "median": 0.6681534985546023,
+            "min": 0.6679171693976969,
+            "max": 0.6710001237224787,
+            "mean": 0.669023597224926,
+            "stdev": 0.001715795912760937
+          },
+          "matching_seconds": {
+            "samples": [
+              0.3538974195253104,
+              0.34720533178187907,
+              0.34544220799580216
+            ],
+            "median": 0.34720533178187907,
+            "min": 0.34544220799580216,
+            "max": 0.3538974195253104,
+            "mean": 0.3488483197676639,
+            "stdev": 0.004460628615257849
+          },
+          "resolution_seconds": {
+            "samples": [
+              0.0028053761925548315,
+              0.0028175003826618195,
+              0.002828415250405669
+            ],
+            "median": 0.0028175003826618195,
+            "min": 0.0028053761925548315,
+            "max": 0.002828415250405669,
+            "mean": 0.00281709727520744,
+            "stdev": 1.152481749870226e-05
+          },
+          "automatic_preview_seconds": {
+            "samples": [
+              10.303980955155566,
+              10.24100437341258,
+              10.70968612888828
+            ],
+            "median": 10.303980955155566,
+            "min": 10.24100437341258,
+            "max": 10.70968612888828,
+            "mean": 10.418223819152141,
+            "stdev": 0.2543702438563735
+          },
+          "automatic_machine_pipeline_seconds": {
+            "samples": [
+              13.538744917837903,
+              13.51921904226765,
+              13.949645002838224
+            ],
+            "median": 13.538744917837903,
+            "min": 13.51921904226765,
+            "max": 13.949645002838224,
+            "mean": 13.669202987647926,
+            "stdev": 0.24306605659201552
+          },
+          "oracle_reviewed_preview_seconds": {
+            "samples": [
+              10.797957667149603,
+              10.286436999915168,
+              10.595526043558493
+            ],
+            "median": 10.595526043558493,
+            "min": 10.286436999915168,
+            "max": 10.797957667149603,
+            "mean": 10.559973570207754,
+            "stdev": 0.25760693318116806
+          },
+          "reviewed_machine_pipeline_seconds": {
+            "samples": [
+              128.11664929403923,
+              137.65630274894647,
+              130.81625837855972
+            ],
+            "median": 130.81625837855972,
+            "min": 128.11664929403923,
+            "max": 137.65630274894647,
+            "mean": 132.19640347384848,
+            "stdev": 4.917300821890817
+          },
+          "cold_worker_wall_seconds": {
+            "samples": [
+              359.0411788329948,
+              378.6262240000069,
+              365.4215946251061
+            ],
+            "median": 365.4215946251061,
+            "min": 359.0411788329948,
+            "max": 378.6262240000069,
+            "mean": 367.69633248603594,
+            "stdev": 9.988709766553294
+          },
+          "matching_and_selection_seconds": {
+            "samples": [
+              0.35670279571786523,
+              0.3500228321645409,
+              0.34827062324620783
+            ],
+            "median": 0.3500228321645409,
+            "min": 0.34827062324620783,
+            "max": 0.35670279571786523,
+            "mean": 0.3516654170428713,
+            "stdev": 0.004449600764094914
+          }
+        },
+        "worker_peak_rss_bytes": {
+          "samples": [
+            443121664,
+            449478656,
+            473104384
+          ],
+          "median": 449478656,
+          "min": 443121664,
+          "max": 473104384,
+          "mean": 455234901.3333333,
+          "stdev": 15798469.701295165
+        },
+        "relative_to_coma": {
+          "matching_and_selection_time_reduction_percent": 47.259092875223196,
+          "worker_memory_reduction_percent": 34.758620689655174,
+          "f1_difference_percentage_points": 0.0,
+          "correction_difference": 0
+        }
+      }
+    }
+  },
+  "uniqueness_optimization_development": {
+    "format": "docify.import-optimization-comparison",
+    "baseline_summary_sha256": "5b30503a63ec85a099d577210ade10afc9c0efa5700b58d510484bdd9e49e284",
+    "candidate_summary_sha256": "1da0b81b0bc99b2fca8735ac386025c15d335703c6b4d57c4f7566e650fff444",
+    "cases": 15,
+    "trials_per_method": 3,
+    "methods": {
+      "valentine-coma-values": {
+        "baseline_machine_seconds": 32.27266000350937,
+        "candidate_machine_seconds": 7.9140476260799915,
+        "machine_time_reduction_percent": 75.47754779054652,
+        "baseline_peak_mib": 400.96875,
+        "candidate_peak_mib": 424.359375,
+        "mapping_corrections": 0,
+        "verified_cases": 15,
+        "by_size": {
+          "1000": {
+            "baseline_seconds": 32.27266000350937,
+            "candidate_seconds": 7.9140476260799915,
+            "time_reduction_percent": 75.47754779054652
+          }
+        }
+      },
+      "tfidf": {
+        "baseline_machine_seconds": 29.142663090024143,
+        "candidate_machine_seconds": 7.625543545931578,
+        "machine_time_reduction_percent": 73.83374497253175,
+        "baseline_peak_mib": 188.390625,
+        "candidate_peak_mib": 189.25,
+        "mapping_corrections": 0,
+        "verified_cases": 15,
+        "by_size": {
+          "1000": {
+            "baseline_seconds": 29.142663090024143,
+            "candidate_seconds": 7.625543545931578,
+            "time_reduction_percent": 73.83374497253175
+          }
+        }
+      },
+      "tfidf-measurements": {
+        "baseline_machine_seconds": 28.83764341659844,
+        "candidate_machine_seconds": 7.562795283505693,
+        "machine_time_reduction_percent": 73.77457244251559,
+        "baseline_peak_mib": 188.0625,
+        "candidate_peak_mib": 191.96875,
+        "mapping_corrections": 0,
+        "verified_cases": 15,
+        "by_size": {
+          "1000": {
+            "baseline_seconds": 28.83764341659844,
+            "candidate_seconds": 7.562795283505693,
+            "time_reduction_percent": 73.77457244251559
+          }
+        }
+      }
+    },
+    "note": "Same implementation and matcher inputs, changed unique-check grouping only. Descriptive median reductions; not significance evidence or a model-specific database optimization. Human review and MongoDB server memory remain excluded."
+  },
+  "scope": "Descriptive synthetic source-family transfer. Compared to COMA-with-values, not every Valentine algorithm. Raw reports, corpora and models retained separately; no model fitting or rescoring in this publication."
+}

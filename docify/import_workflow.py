@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import time
 
 from .engine import build_preview, extended
 from .evaluation import mismatch_paths, ratio
@@ -111,7 +112,7 @@ def projected_state(initial, preview):
     return list(state.values())
 
 
-def import_to_owned_collection(preview, collection, *, batch_size=500, journal=False):
+def import_to_owned_collection(preview, collection, *, batch_size=500, journal=False, unique_check_mode="row-wise"):
     """Actual app comparison, destination validation, unique checks and writes."""
     from .comparison import compare_preview
     from .mongo import import_comparison
@@ -121,32 +122,48 @@ def import_to_owned_collection(preview, collection, *, batch_size=500, journal=F
         raise ValueError("Shared import chunks must be in 1..500")
     totals = {"attempted": 0, "inserted": 0, "matched": 0, "modified": 0, "unchanged": 0,
         "chunks": 0, "complete": True}
+    stages = {k: 0. for k in ("comparison_seconds", "destination_validation_seconds", "unique_validation_seconds",
+        "journal_seconds", "guarded_import_seconds")}
+    guarded = {k: 0. for k in ("comparison_recheck_seconds", "destination_recheck_seconds", "unique_recheck_seconds",
+        "destination_setup_seconds", "write_preparation_seconds", "bulk_write_seconds")}
     # The app's unique-index checker supports <=1,000 planned writes per review.
     for offset in range(0, len(preview["accepted"]), batch_size):
         chunk = {**preview, "accepted": preview["accepted"][offset:offset+batch_size]}
-        review = compare_preview(chunk, collection)
-        attach_preflight(chunk, collection, review)
-        attach_unique_check(chunk, collection, review)
+        before = time.perf_counter(); review = compare_preview(chunk, collection)
+        stages["comparison_seconds"] += time.perf_counter()-before
+        before = time.perf_counter(); attach_preflight(chunk, collection, review)
+        stages["destination_validation_seconds"] += time.perf_counter()-before
+        before = time.perf_counter(); attach_unique_check(chunk, collection, review, mode=unique_check_mode)
+        stages["unique_validation_seconds"] += time.perf_counter()-before
         run_id = None
         if journal:
+            before = time.perf_counter()
             from .history import start_run, finish_run, get_run
             run_id = start_run({"destination": {"database": collection.database.name, "collection": collection.name},
                 "mode": "import-comparison-benchmark", "record_key": preview["schema"]["record_key"],
                 "accepted": len(chunk["accepted"]), "destination_validation": review["report"]["destination_validation"],
                 "unique_validation": review["report"]["unique_validation"]})
+            stages["journal_seconds"] += time.perf_counter()-before
         try:
-            report = import_comparison(chunk, collection, review, batch_size=batch_size)
+            before = time.perf_counter()
+            report = import_comparison(chunk, collection, review, batch_size=batch_size, timings=guarded)
+            stages["guarded_import_seconds"] += time.perf_counter()-before
         except BaseException:
             if run_id: finish_run(run_id, {"complete": False, "counts_known": False}, status="failed")
             raise
         if run_id:
+            before = time.perf_counter()
             finish_run(run_id, report)
             if get_run(run_id)["status"] != "completed":
                 raise ValueError("Benchmark import journal did not record completion")
+            stages["journal_seconds"] += time.perf_counter()-before
         if not report["complete"]:
             raise ValueError("Shared app importer did not complete its reviewed benchmark writes")
         for name in ("attempted", "inserted", "matched", "modified", "unchanged"):
             totals[name] += report[name]
         totals["chunks"] += 1
     totals["journal_verified"] = journal
+    totals["stage_seconds"] = stages
+    totals["guarded_stage_seconds"] = guarded
+    totals["unique_check_mode"] = unique_check_mode
     return totals

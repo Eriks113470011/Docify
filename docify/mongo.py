@@ -58,21 +58,30 @@ def import_preview(preview: dict, collection, batch_size: int = 500) -> dict:
     return report
 
 
-def import_comparison(preview, collection, review, batch_size=500, *, allow_unchecked_validation=False, allow_unchecked_indexes=False):
+def import_comparison(preview, collection, review, batch_size=500, *, allow_unchecked_validation=False, allow_unchecked_indexes=False, timings=None):
     """Apply only reviewed changes; never upsert over an unexpected existing record."""
     from pymongo import InsertOne, UpdateOne
     from pymongo.errors import BulkWriteError
     from .comparison import expected_filter, verify_comparison
     from .preflight import verify_preflight
     from .unique_check import verify_unique_check, has_required_index
+    import time
+
+    def mark(name, started):
+        if timings is not None:
+            timings[name] = timings.get(name, 0.) + time.perf_counter()-started
 
     if not 1 <= batch_size <= 1000:
         raise ValueError("Batch size must be between 1 and 1000")
     if preview["summary"].get("unresolved_conflicts", 0):
         raise ValueError("Resolve every merge conflict before importing")
+    started = time.perf_counter()
     verify_comparison(preview, collection, review)
+    mark("comparison_recheck_seconds", started); started = time.perf_counter()
     verify_preflight(preview,collection,review,allow_unchecked_validation)
+    mark("destination_recheck_seconds", started); started = time.perf_counter()
     verify_unique_check(preview,collection,review,allow_unchecked_indexes)
+    mark("unique_recheck_seconds", started)
     selected = [r for r in review["records"] if r["kind"] != "unchanged"]
     prepared={write["entry_index"]:write for write in (review.get("unique_check",{}).get("writes") or review.get("preflight",{}).get("writes",[]))}
     report = {"compared": len(review["records"]), "attempted": 0, "inserted": 0, "matched": 0, "modified": 0,
@@ -81,6 +90,7 @@ def import_comparison(preview, collection, review, batch_size=500, *, allow_unch
     if not selected:
         return report
     key = preview["schema"]["record_key"]
+    started = time.perf_counter()
     created = collection.name not in collection.database.list_collection_names()
     if created:
         collection.database.create_collection(collection.name, validator=preview["validator"],
@@ -88,9 +98,11 @@ def import_comparison(preview, collection, review, batch_size=500, *, allow_unch
     report["validator_installed"] = created
     if not has_required_index(preview,review):
         collection.create_index([(key, 1)], unique=True)
+    mark("destination_setup_seconds", started)
     for offset in range(0, len(selected), batch_size):
         chunk = selected[offset:offset + batch_size]
         operations = []
+        started = time.perf_counter()
         expected_updates = sum(r["kind"] == "changed" for r in chunk)
         for record in chunk:
             entry = preview["accepted"][record["entry_index"]]
@@ -106,14 +118,18 @@ def import_comparison(preview, collection, review, batch_size=500, *, allow_unch
                 condition=({"_id":ready["before"]["_id"],"$expr":{"$eq":["$$ROOT",{"$literal":ready["before"]}]}}
                            if ready and ready["before"] is not None else expected_filter(record))
                 operations.append(UpdateOne(condition, update, upsert=False))
+        mark("write_preparation_seconds", started)
         report["attempted"] += len(chunk)
         try:
+            started = time.perf_counter()
             result = collection.bulk_write(operations, ordered=False)
+            mark("bulk_write_seconds", started)
             report["inserted"] += result.inserted_count
             report["matched"] += result.matched_count
             report["modified"] += result.modified_count
             report["concurrent_conflicts"] += expected_updates - result.matched_count
         except BulkWriteError as error:
+            mark("bulk_write_seconds", started)
             details = error.details
             report["inserted"] += details.get("nInserted", 0)
             report["matched"] += details.get("nMatched", 0)
