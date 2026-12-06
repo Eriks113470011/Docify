@@ -50,6 +50,8 @@ class ImportCase(StrictModel):
     labels: Artifact
     initial: Artifact
     final: Artifact
+    representation: Literal["flat", "nested-json"] = "flat"
+    scenario: Literal["import-task", "view-unionable"] = "import-task"
 
 
 class ImportManifest(StrictModel):

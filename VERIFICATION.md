@@ -1,4 +1,37 @@
-# Verification for Docify 1.9.0
+# Verification for Docify 1.10.0
+
+V1.10 is stacked on V1.9 commit `660f89315e72aa4e917f5e640abcfe0029d3c901`. It adds a separate four-scenario matching experiment, nested JSON import fixtures, detailed MongoDB phase timings and opt-in batching of unchanged uniqueness predicates. Existing models and the nine legacy matching/training/encoder implementations are unchanged. The browser's suggestion and row-wise checking defaults are preserved.
+
+## Completed checks
+
+- Full suite with native Valentine, the prepared MiniLM encoder, and a fresh dedicated MongoDB 7.0.48 server: **766 passed, 13 skipped**, 16 upstream warnings, 128.97 seconds. The remaining skips are unrelated opt-in workload integrations. No generated benchmark/test namespaces remained after the suite.
+- The 1.10.0 wheel includes all **96 application files**, byte-identical to source, and prepared the final benchmark inputs outside the source checkout. Wheel SHA-256: `b57e677622e8caf48ff2281a7f7f45e44cb4d20d71309a1a1af148fa2f21730a`.
+- Seven complete Bash blocks in `UPGRADE-v1.10.md` passed shell syntax checks.
+- Native and contract checks cover sparse/missing/null keys, own-document updates, conflicting existing array elements, incoming duplicates, incomplete batched results, conflict races before writing, preserved full nested values and unchanged replay. A live before/after nested-import test verifies identical mapping/outcome audits and rejects an altered repetition inventory.
+- Relatedness labels are opened only after scoring. Both matchers' complete shared-view hashes are checked across methods and repetitions. Model/input/resource/code identities are sealed, and an evaluation protocol mismatch is rejected before a release marker is created.
+
+## Four-scenario development evidence
+
+This completed Linux/Python 3.12 run used 48 synthetic development pairs, three domain families, flat/nested representations, clean/noisy target headers, 100 rows per table, the same first 20 sampled rows per method, and three cold trials each. Join fixtures interleave common and unique entities so the sampled prefix preserves the intended overlap. The 48 reserved family-transfer cases have not been scored.
+
+| Scenario | COMA-with-values F1 | Original TF-IDF F1 | Measurement TF-IDF F1 |
+| --- | ---: | ---: | ---: |
+| Unionable | 1.0000 | 0.8571 | 0.8780 |
+| View-unionable | 0.9231 | 0.9231 | 0.9231 |
+| Joinable | 0.4615 | 0.6667 | 0.8000 |
+| Semantically-joinable | 0.4615 | 0.6667 | 0.8000 |
+
+Every method retrieved every true column correspondence at its frozen operating point. In each joinable category, COMA had 12 true and 28 false proposals, original TF-IDF 12 true and 12 false proposals, and measurement TF-IDF 12 true and 6 false proposals. All three had recall@ground-truth of 1.0 on both joining categories: the F1 difference is fewer extra proposals, not a demonstrated ranking or semantic row-resolution advantage. COMA remains stronger on unionable fixtures. Scores are descriptive synthetic development observations, not independent real-data superiority or significance evidence.
+
+The benchmark does not execute semantic row joins, discover arbitrary nested schemas, or infer automatic consolidation policies. Arrays remain named atomic JSON cells for matching. The separate actual-import extension tests explicit supplied schemas, reviewed mappings and preserved nested values. See `UPGRADE-v1.10.md` for complete reproduction, phase definitions, before/after controls and one-use holdout commands.
+
+## User-supplied V1.9 Mac scaling evidence
+
+The completed original import scaling run provided in this conversation used an Apple M3, 16 GiB host RAM, Python 3.14.4 and MongoDB 7.0.48. It contained 45 synthetic development tasks at 100/1,000/10,000 rows, three cold trials per configuration. Source summary SHA-256: `2fd1083864c1f0c52f54991a6556c72a8362e7f19e04052ef7f2643ea48f7c68`.
+
+All three configurations had F1 1.0, zero mapping corrections out of 315 decisions, and correct automatic/reviewed database states with no-write replay. COMA's median match-plus-selection time was 0.504049 seconds and worker peak 558.83 MiB; original TF-IDF 0.205310 seconds and 321.22 MiB (59.27% less matching time, 42.52% less memory); measurement TF-IDF 0.225585 seconds and 325.27 MiB (55.25% less matching time, 41.80% less memory). These are whole-45-case matching totals. The corresponding complete reviewed machine times were 302.039, 302.872 and 301.764 seconds: matching-stage reductions were not complete import-time reductions. These Mac measurements are separate from hosted Linux validation below.
+
+# Historical verification for Docify 1.9.0
 
 V1.9 compares matcher substitutions through the same reviewed application functions and provides an opt-in reference-aware proposal CLI. The existing browser default, prior model artifacts and nine legacy feature/training/encoder implementations retain their behavior. The new fixed profile refinement was designed after development-only diagnostics; it was not selected on an unseen evaluation.
 

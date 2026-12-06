@@ -1,10 +1,16 @@
 # Docify
 
-**V1.9: compare Docify and Valentine inside the same reviewed import workflow, then measure an optional profile refinement.**
+**V1.10: add four Valentine-inspired matching scenarios, nested JSON import checks, and a controlled comparison of batched MongoDB uniqueness checks.**
 
 Docify profiles CSV, Excel and JSON sources, suggests schemas and mappings, and lets you review conversions before assembling MongoDB documents. Its merge workflow supports one-to-one objects, one-to-many arrays, exact-key joins, conflict review and lineage. Saved pipelines can be reused on renamed or reordered files. A read-only database comparison shows new, changed and unchanged documents before approved imports.
 
 V0.4 records approved import attempts, including partial and uncertain outcomes, in a local SQLite journal. The history screen works after a restart or after the upload session has been discarded. Known MongoDB rejections include interpreted validation rules when the server supplies supported details, and the rejected reviewed documents can be downloaded for investigation.
+
+## Final benchmark extension (V1.10)
+
+[UPGRADE-v1.10.md](UPGRADE-v1.10.md) contains complete Mac commands and interpretation limits. `prepare-final-benchmark` creates new flat/nested matching fixtures for unionable, view-unionable, joinable and semantically-joinable relationships, plus separate nested JSON import tasks. `benchmark-relatedness` reports matching quality, ranking, time and worker memory by scenario. `benchmark-imports --unique-check-mode batched` profiles and groups equivalent MongoDB conflict checks; `compare-import-runs` rejects changed inputs, code, predictions or correctness in the before/after comparison. Both experiment paths support a frozen one-use source-family holdout.
+
+The extension uses the same frozen Docify models and COMA-with-values baseline. The four scenarios describe dataset relationships, not four extra model configurations. Semantic column correspondences do not establish semantic row identity or authorize MongoDB merges; the nested workflow uses supplied schemas and simulated review. The batching optimization remains opt-in for benchmarks, with the existing browser default preserved.
 
 ## Run locally
 

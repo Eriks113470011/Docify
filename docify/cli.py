@@ -29,6 +29,30 @@ def main():
     import_prepare.add_argument("--size", type=int, action="append", help="Repeat for input row counts, 10..10000; default 100 and 1000")
     import_prepare.add_argument("--seed", type=int, default=42)
     import_prepare.add_argument("--output", type=Path, required=True)
+    final_prepare = commands.add_parser("prepare-final-benchmark", help="Prepare four relatedness scenarios and nested JSON import fixtures without evaluation")
+    final_prepare.add_argument("--size", type=int, action="append")
+    final_prepare.add_argument("--rows", type=int, default=100, help="Rows per matching table, independently of import sizes")
+    final_prepare.add_argument("--seed", type=int, default=42)
+    final_prepare.add_argument("--output", type=Path, required=True)
+    relatedness = commands.add_parser("benchmark-relatedness", help="Compare COMA and frozen models across four flat/nested relatedness scenarios")
+    relatedness.add_argument("--manifest", type=Path, required=True)
+    relatedness.add_argument("--resources", type=Path, required=True)
+    relatedness.add_argument("--model", type=Path, action="append", required=True)
+    relatedness.add_argument("--sample-rows", type=int, default=20)
+    relatedness.add_argument("--split", choices=("development", "holdout"), default="development")
+    relatedness.add_argument("--trials", type=int, default=3)
+    relatedness.add_argument("--worker-timeout", type=int, default=1800)
+    relatedness.add_argument("--protocol", type=Path)
+    relatedness.add_argument("--output", type=Path, required=True)
+    relatedness_freeze = commands.add_parser("freeze-relatedness", help="Freeze the four-scenario protocol before a one-use source-family holdout")
+    relatedness_freeze.add_argument("--manifest", type=Path, required=True)
+    relatedness_freeze.add_argument("--development-run", type=Path, required=True)
+    relatedness_freeze.add_argument("--trials", type=int, default=3)
+    relatedness_freeze.add_argument("--output", type=Path, required=True)
+    import_compare = commands.add_parser("compare-import-runs", help="Compare completed row-wise/batched runs with identical code, models, cases and outcomes")
+    import_compare.add_argument("--baseline-run", type=Path, required=True)
+    import_compare.add_argument("--candidate-run", type=Path, required=True)
+    import_compare.add_argument("--output", type=Path, required=True)
     import_bench = commands.add_parser("benchmark-imports", help="Compare matchers inside the same reviewed import pipeline")
     import_bench.add_argument("--manifest", type=Path, required=True)
     import_bench.add_argument("--resources", type=Path)
@@ -39,6 +63,7 @@ def main():
     import_bench.add_argument("--sample-rows", type=int, default=20)
     import_bench.add_argument("--backend", choices=("offline", "mongodb"), default="offline")
     import_bench.add_argument("--batch-size", type=int, default=500)
+    import_bench.add_argument("--unique-check-mode", choices=("row-wise", "batched"), default="row-wise")
     import_bench.add_argument("--trials", type=int, default=3)
     import_bench.add_argument("--worker-timeout", type=int, default=1800)
     import_bench.add_argument("--order-seed", type=int, default=42)
@@ -229,6 +254,24 @@ def main():
         uvicorn.run("docify.api:app", host="127.0.0.1", port=args.port)
         return
     try:
+        if args.command == "prepare-final-benchmark":
+            from .nested_import_corpus import prepare_final_benchmark
+            result = prepare_final_benchmark(args.output, sizes=tuple(args.size or (100, 1000)), rows=args.rows, seed=args.seed)
+            print(dumps({"output": str(args.output), **result}, indent=2)); return
+        if args.command == "benchmark-relatedness":
+            from .relatedness_benchmark import benchmark_relatedness
+            result = benchmark_relatedness(args.manifest, output=args.output, resources=args.resources, model_paths=args.model,
+                sample_rows=args.sample_rows, split=args.split, trials=args.trials, worker_timeout=args.worker_timeout, protocol_path=args.protocol)
+            print(dumps({"output": str(args.output), "split": result["split"], "cases": result["case_count"],
+                "methods": {k: {"f1": v["quality"]["f1"]["value"], "recall_at_ground_truth": v["quality"]["recall_at_ground_truth"]["value"]} for k, v in result["methods"].items()}}, indent=2)); return
+        if args.command == "freeze-relatedness":
+            from .relatedness_benchmark import freeze_relatedness
+            result = freeze_relatedness(args.manifest, development_run=args.development_run, output=args.output, trials=args.trials)
+            print(dumps({"output": str(args.output), "protocol_sha256": result["sha256"], "annotations_parsed": False}, indent=2)); return
+        if args.command == "compare-import-runs":
+            from .import_comparison import compare_import_runs
+            result = compare_import_runs(args.baseline_run, args.candidate_run, output=args.output)
+            print(dumps({"output": str(args.output), "methods": result["methods"]}, indent=2)); return
         if args.command == "prepare-import-comparison":
             from .import_corpus import prepare_import_corpus
             report = prepare_import_corpus(args.output, sizes=tuple(args.size or (100, 1000)), seed=args.seed)
@@ -239,7 +282,8 @@ def main():
             report = benchmark_imports(args.manifest, output=args.output, resources=args.resources, model_paths=args.model,
                 methods=tuple(args.method or BUILTINS), sizes=tuple(args.size), split=args.split, sample_rows=args.sample_rows,
                 backend=args.backend, batch_size=args.batch_size, trials=args.trials, worker_timeout=args.worker_timeout,
-                order_seed=args.order_seed, confirm_writes=args.confirm_benchmark_writes, protocol_path=args.protocol)
+                order_seed=args.order_seed, confirm_writes=args.confirm_benchmark_writes, protocol_path=args.protocol,
+                unique_check_mode=args.unique_check_mode)
             print(dumps({"output": str(args.output), "split": report["split"], "backend": report["backend"], "cases": report["case_count"],
                 "methods": {name: {"mapping_corrections": value["mapping"]["corrections"], "fields": value["mapping"]["fields"],
                     "database_verified_cases": value["database_verified_cases"]} for name, value in report["methods"].items()}}, indent=2))

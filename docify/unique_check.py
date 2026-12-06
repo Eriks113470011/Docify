@@ -109,7 +109,30 @@ def _run(collection, pipeline, deadline):
         return list(cursor)
 
 
-def _check(preview, collection, metadata, writes, deadline):
+def _existing_conflicts(collection, queries, deadline, mode):
+    """Use the SAME MongoDB equality predicates in both implementations.
+
+    A leading indexed OR narrows each batch before the facets. Each facet then
+    executes the original per-record predicate, including null/missing, array,
+    sparse-index and own-document exclusions. Python never emulates equality.
+    """
+    if mode == "row-wise":
+        return [bool(_run(collection, [{"$match": q}, {"$limit": 1}, {"$project": {"_id": 1}}], deadline)) for q in queries]
+    if mode != "batched":
+        raise ValueError("Unique check mode must be row-wise or batched")
+    result = []
+    for offset in range(0, len(queries), 50):
+        batch = queries[offset:offset+50]
+        facets = {f"r{i}": [{"$match": query}, {"$limit": 1}, {"$project": {"_id": 1}}]
+                  for i, query in enumerate(batch)}
+        rows = _run(collection, [{"$match": {"$or": batch}}, {"$facet": facets}], deadline)
+        if len(rows) != 1 or set(rows[0]) != set(facets) or any(not isinstance(v, list) or len(v) > 1 for v in rows[0].values()):
+            raise CheckUnavailable("MongoDB did not return the complete bounded unique-check batch")
+        result.extend(bool(rows[0][f"r{i}"]) for i in range(len(batch)))
+    return result
+
+
+def _check(preview, collection, metadata, writes, deadline, mode="row-wise"):
     definitions, creation, collision = _definitions(preview, metadata)
     report = {"status": "passed", "engine": "mongodb_scalar_unique", "checked_indexes": 0,
               "planned_documents": len(writes), "conflicts": 0, "can_import": True,
@@ -146,14 +169,17 @@ def _check(preview, collection, metadata, writes, deadline):
                                     "rows": {"$push": "$_id"}, "count": {"$sum": 1}}}, {"$match": {"count": {"$gt": 1}}}]
             duplicates = _aggregate(collection, rows, stages, {"collation": {"locale": "simple"}}, deadline) if rows else []
             duplicate_ids = {fingerprint(identity) for group in duplicates for identity in group["rows"]}
+            queries = []
             for write, document in eligible:
                 if fingerprint(document["_id"]) in duplicate_ids:
                     issue(index, "incoming_duplicate", "Two or more planned records use the same unique value combination.", write)
                 query = {"$and": [{field: {"$eq": document.get(field)}} for field in fields] + [{"_id": {"$ne": document["_id"]}}]}
                 if index.get("sparse"):
                     query["$and"].append({"$or": [{field: {"$exists": True}} for field in fields]})
-                matches = _run(collection, [{"$match": query}, {"$limit": 1}, {"$project": {"_id": 1}}], deadline)
-                if matches:
+                queries.append(query)
+            matches = _existing_conflicts(collection, queries, deadline, mode)
+            for (write, _), conflict in zip(eligible, matches, strict=True):
+                if conflict:
                     issue(index, "existing_value", "This value combination is currently held by another destination record. Correct it or release it in a separate import, then compare again.", write)
             if index.get("proposed") and metadata["policy"]["exists"] and not collision:
                 # create_index runs before document writes, so inspect ALL existing
@@ -180,8 +206,10 @@ def _check(preview, collection, metadata, writes, deadline):
     return report
 
 
-def attach_unique_check(preview, collection, review):
-    state = {"metadata": None, "writes": [], "report": None}
+def attach_unique_check(preview, collection, review, *, mode="row-wise"):
+    if mode not in {"row-wise", "batched"}:
+        raise ValueError("Unique check mode must be row-wise or batched")
+    state = {"metadata": None, "writes": [], "report": None, "mode": mode}
     review["unique_check"] = state
     deadline = time.monotonic() + TOTAL_SECONDS
     try:
@@ -193,7 +221,7 @@ def attach_unique_check(preview, collection, review):
         if not writes and selected: writes = _prepare_writes(preview, collection, selected, deadline)
         for write in writes: write.pop("candidate", None)
         state["writes"] = writes
-        report = _check(preview, collection, metadata, writes, deadline)
+        report = _check(preview, collection, metadata, writes, deadline, mode)
         report["policy_hash"] = fingerprint(metadata)
     except (CheckUnavailable, PyMongoError) as error:
         if isinstance(error, PyMongoError) and not _unavailable(error): raise
@@ -230,7 +258,7 @@ def verify_unique_check(preview, collection, review, allow_unchecked=False):
             before = write["before"]
             if before is not None and fingerprint(existing.get(fingerprint(before["_id"]))) != fingerprint(before):
                 raise ComparisonStale("A complete destination document changed after the index check; compare again. No document writes were attempted.")
-        fresh = _check(preview, collection, current, writes, deadline)
+        fresh = _check(preview, collection, current, writes, deadline, state.get("mode", "row-wise"))
         if fresh["status"] == "blocked" or fresh["requires_unchecked_confirmation"] and not allow_unchecked:
             raise ComparisonStale("Unique-index checks changed or could not be completed before import; compare again. No document writes were attempted.")
     except (CheckUnavailable, PyMongoError) as error:

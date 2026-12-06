@@ -74,5 +74,7 @@ def aggregate(rows, stages):
         elif "$limit" in stage: rows = rows[:stage["$limit"]]
         elif "$project" in stage:
             rows = [{k: v for k, v in r.items() if stage["$project"].get(k, k == "_id")} for r in rows]
+        elif "$facet" in stage:
+            rows = [{key: aggregate(rows, pipeline) for key, pipeline in stage["$facet"].items()}]
         else: raise AssertionError(stage)
     return rows

@@ -58,6 +58,7 @@ def execute_trial(request):
     results = []
     try:
         for case in cases:
+            print("Import case: "+case.id, file=sys.stderr, flush=True)
             started = time.perf_counter()
             dataset = parse_file(case.source.path, artifact_bytes(manifest_path.parent, case.source, MAX_BYTES), "benchmark_source")
             reference = parse_file(case.reference.path, artifact_bytes(manifest_path.parent, case.reference, MAX_BYTES), "benchmark_reference")
@@ -105,11 +106,13 @@ def execute_trial(request):
                     mongo = {"database": owned.name, "seed_seconds": seed_seconds, "arms": {}}
                     for arm, preview in (("automatic", automatic), ("reviewed", reviewed)):
                         before = time.perf_counter()
-                        writes = import_to_owned_collection(preview, db[arm], batch_size=plan["batch_size"], journal=True)
+                        writes = import_to_owned_collection(preview, db[arm], batch_size=plan["batch_size"], journal=True,
+                            unique_check_mode=plan.get("unique_check_mode", "row-wise"))
                         seconds = time.perf_counter()-before
                         facts = audit_state(list(db[arm].find({}, {"_id": 0, "__docify": 0})), expected, schema.record_key)
                         repeat_start = time.perf_counter()
-                        replay = import_to_owned_collection(preview, db[arm], batch_size=plan["batch_size"], journal=True)
+                        replay = import_to_owned_collection(preview, db[arm], batch_size=plan["batch_size"], journal=True,
+                            unique_check_mode=plan.get("unique_check_mode", "row-wise"))
                         replay_seconds = time.perf_counter()-repeat_start
                         replay_facts = audit_state(list(db[arm].find({}, {"_id": 0, "__docify": 0})), expected, schema.record_key)
                         if replay["attempted"] or facts != replay_facts:
@@ -129,7 +132,8 @@ def execute_trial(request):
                 "reviewed_machine_pipeline_seconds": resolved-started+reviewed_preview_seconds+
                     (mongo["arms"]["reviewed"]["application_compare_check_write_seconds"] if mongo else 0.)}
             results.append({"case": case.id, "source_group": case.source_group, "domain": case.domain,
-                "variant": case.variant, "records": case.records, "mapping": mapping, "fields": field_rows,
+                "variant": case.variant, "representation": case.representation, "scenario": case.scenario,
+                "records": case.records, "mapping": mapping, "fields": field_rows,
                 "decisions": decisions, "refinement": refinements, "inference_sha256": inference_identity,
                 "automatic": automatic_audit, "reviewed": reviewed_audit, "projected_states": states,
                 "row_errors": {"automatic": [r for r in automatic_rows if not r["correct"]][:50],
