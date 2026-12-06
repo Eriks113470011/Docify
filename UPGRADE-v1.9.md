@@ -111,6 +111,22 @@ ORT_DISABLE_TELEMETRY=1 python3 -m docify.cli benchmark-imports \
 
 This interface accepts portable WDC logistic/boosting, lexical and measurement models. Measurement models require the stored sample window (20 in the previous run). Semantic models remain available in `benchmark-external`; this initial import comparison does not reimplement their warm encoder sessions. No retraining is required. These are mapping methods, not trained physical database designers.
 
+For a direct repeated comparison of the existing learned matchers with COMA through actual imports, use:
+
+```bash
+ORT_DISABLE_TELEMETRY=1 python3 -m docify.cli benchmark-imports \
+  --manifest benchmark-runs/import-v19-source-001/manifest.json \
+  --resources model-runs/valentine-resources-001 \
+  --method valentine-coma-values \
+  --model model-runs/wdc-v13-tfidf-002/model.json \
+  --model model-runs/wdc-v18-measurements-001/tfidf-measurements/model.json \
+  --size 100 --trials 3 --backend mongodb \
+  --confirm-benchmark-writes \
+  --output benchmark-runs/import-v19-model-comparison-001
+```
+
+This bounded model comparison uses all 15 development variants at the selected size. Remove `--size 100` to run all prepared sizes. Keep the four-configuration rule/refinement run as an ablation; an improvement over the old rule matcher is not automatically an improvement over the best frozen learned matcher.
+
 ## Interpret the reports
 
 - `report.html` and `results.csv`: raw scores, correction counts, percentage differences from COMA, and per-size machine times.
