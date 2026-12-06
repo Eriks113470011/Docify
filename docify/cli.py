@@ -54,6 +54,12 @@ def main():
     text_train.add_argument("--model", choices=("tfidf", "tfidf-rules", "tfidf-headers"), required=True)
     text_train.add_argument("--output", type=Path, required=True)
     text_train.add_argument("--seed", type=int, default=42)
+    measure_train = commands.add_parser("train-measurements-wdc", help="Fit four fixed lexical/unit/quantity ablations using train labels and frozen vocabulary")
+    measure_train.add_argument("--manifest", type=Path, required=True)
+    measure_train.add_argument("--base-model", type=Path, required=True)
+    measure_train.add_argument("--sample-rows", type=int, default=20)
+    measure_train.add_argument("--seed", type=int, default=42)
+    measure_train.add_argument("--output", type=Path, required=True)
     encoder_prepare = commands.add_parser("prepare-encoder", help="Download and verify the pinned public MiniLM CPU encoder")
     encoder_prepare.add_argument("--output", type=Path, required=True)
     semantic_train = commands.add_parser("train-semantic-wdc", help="Fit a logistic head on frozen local MiniLM features")
@@ -189,6 +195,13 @@ def main():
         uvicorn.run("docify.api:app", host="127.0.0.1", port=args.port)
         return
     try:
+        if args.command == "train-measurements-wdc":
+            from .measurement_training import train_measurements
+            report = train_measurements(args.manifest, base_model_path=args.base_model, output=args.output,
+                sample_rows=args.sample_rows, seed=args.seed)
+            print(dumps({"output": str(args.output), "train": report["train"], "development": report["development"],
+                "models": {k: {"threshold": m["threshold"], "development_metrics": m["development_metrics"]} for k, m in report["models"].items()}}, indent=2))
+            return
         if args.command == "analyze-external":
             from .external_analysis import analyze_external
             report = analyze_external(args.run, output=args.output, baseline=args.baseline, method=args.method,

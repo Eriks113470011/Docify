@@ -176,6 +176,8 @@ def freeze_benchmark(reservation_path, *, model_paths, baseline, output):
     if (Path(reservation_path).parent / "holdout-exposure.json").exists():
         raise ValueError("This holdout has already been released in this workflow")
     models, inventory = model_inventory(model_paths)
+    if any(m.format == "docify.measurement-pair-matcher" for m in models):
+        raise ValueError("Reserved external holdout protocols for measurement models are not supported yet")
     names = {i["kind"] for i in inventory} | {"exact", "name", "aliases", "hybrid"}
     if baseline not in names:
         raise ValueError("The predeclared baseline must be one compared method")

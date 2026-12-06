@@ -88,6 +88,9 @@ def load_benchmark_model(path):
     if payload.get("format") == "docify.semantic-pair-matcher":
         from .semantic_matching import load_semantic_model
         return load_semantic_model(path)
+    if payload.get("format") == "docify.measurement-pair-matcher":
+        from .measurement_matching import load_measurement_model
+        return load_measurement_model(path)
     raise ValueError("Unsupported WDC model format")
 
 
@@ -101,6 +104,9 @@ def score_benchmark_model(cases, entries, model, *, encoder_path=None, details=N
     if model.format == "docify.semantic-pair-matcher":
         from .semantic_matching import semantic_scores
         return semantic_scores(cases, entries, model.definition, encoder_path, details)
+    if model.format == "docify.measurement-pair-matcher":
+        from .measurement_matching import measurement_scores
+        return measurement_scores(cases, entries, model.definition)
     from .text_matching import text_scores
     return text_scores(cases, entries, model.definition)
 
@@ -271,6 +277,8 @@ def evaluate_wdc(manifest_path, *, model_paths, split, output, overlap_policy="e
     if measure_memory:
         import tracemalloc
     models = [load_benchmark_model(path) for path in model_paths]
+    if any(m.format == "docify.measurement-pair-matcher" for m in models):
+        raise ValueError("Measurement models require shared capped inputs; use benchmark-external")
     if any(m.format == "docify.semantic-pair-matcher" for m in models):
         if encoder_path is None:
             raise ValueError("Semantic evaluation requires --encoder pointing to prepare-encoder output")

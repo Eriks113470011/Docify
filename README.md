@@ -1,6 +1,6 @@
 # Docify
 
-**V1.7: compare frozen Docify matchers with pinned open source Valentine configurations on shared inputs.**
+**V1.8: test unit and quantity features with matched lexical ablations, preserving the frozen baselines.**
 
 Docify profiles CSV, Excel and JSON sources, suggests schemas and mappings, and lets you review conversions before assembling MongoDB documents. Its merge workflow supports one-to-one objects, one-to-many arrays, exact-key joins, conflict review and lineage. Saved pipelines can be reused on renamed or reordered files. A read-only database comparison shows new, changed and unchanged documents before approved imports.
 
@@ -28,6 +28,12 @@ DOCIFY_COLLECTION=students
 ```
 
 Restart with `python3 -m docify.cli serve --env-file .env`. The explicit file overrides stale exported settings and a missing file is an error. Normal startup automatically reads `.env`, with existing exported environment variables taking priority. Values are loaded without dollar-sign interpolation. Connection credentials remain on the server. Keep your existing working `.env` when upgrading; `.env.example` is only a template. `compose.yaml` provides an optional local MongoDB service for Docker users.
+
+## Measurement-feature experiments in V1.8
+
+`train-measurements-wdc` fits four declared lexical/control, unit, quantity and combined configurations using training labels only and the existing TF–IDF vocabulary. It freezes its design before parsing labels and uses development data for a fixed threshold-selection policy. Existing models are unchanged. New models work with `benchmark-external` on the same shared row window, and `analyze-external` compares their known errors and unresolved proposals without rescoring. See [UPGRADE-v1.8.md](UPGRADE-v1.8.md) for complete Mac training, comparison and analysis commands.
+
+These are experimental learned header cues, not unit conversion, hard rejection rules, production suggestions or a new MongoDB layout planner. The development set informed their design, and no independent evaluation or superiority claim is made.
 
 ## External matching comparisons in V1.7
 
