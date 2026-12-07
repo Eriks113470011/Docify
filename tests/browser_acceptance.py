@@ -115,7 +115,7 @@ if __name__ == "__main__":
                          enhanced=args.enhanced, owned_database=args.owned_database), indent=2))
 
 
-def run_stock_layout(base_url, *, executable, owned_database, output=None, recover_bad_key=False):
+def run_stock_layout(base_url, *, executable, owned_database, output=None, recover_bad_key=False, existing_collection=None):
     """Exercise real composite-key selection, measurement and saved flat pipeline reuse."""
     from playwright.sync_api import expect, sync_playwright
     if urlparse(base_url).hostname not in {"localhost", "127.0.0.1"} or not re.fullmatch(r"docify_test_ui_[a-f0-9]{32}", owned_database):
@@ -138,12 +138,21 @@ def run_stock_layout(base_url, *, executable, owned_database, output=None, recov
             page.locator("#approved").check(); page.locator("#validate").click()
             expect(page.locator("#result-stats .stat").filter(has_text="ACCEPTED").locator("strong")).to_have_text("5" if recover_bad_key else "506")
             if recover_bad_key: expect(page.locator("#identity-warning")).to_contain_text("501 rows conflict")
-            page.locator("#compare-database").fill(owned_database); page.locator("#compare-collection").fill("quotes_recovered" if recover_bad_key else "quotes")
+            page.locator("#compare-database").fill(owned_database); page.locator("#compare-collection").fill(existing_collection or ("quotes_recovered" if recover_bad_key else "quotes"))
             expect(page.locator("#layout-goal")).to_have_value("workload")
-            page.locator("#layout-group").select_option(["ticker"]); page.locator("#layout-update").select_option("close")
+            expect(page.locator("#layout-search")).to_have_value("auto")
+            expect(page.locator("#layout-update")).to_have_value("open")
             page.locator("#layout-temporary").check(); page.locator("#measure-layout").click()
             expect(page.locator("#layout-result")).to_be_visible(timeout=130_000)
-            assert page.locator("#layout-result table tr").count() == 3
+            assert page.locator("#layout-result table tr").count() >= 4
+            expect(page.locator("#database-review-panel")).to_be_visible()
+            expect(page.locator("#import-button")).to_have_text("Approve & import optimized batch")
+            expect(page.locator("#import-button")).to_be_enabled()
+            expect(page.locator("#confirm-import")).not_to_be_visible()
+            expect(page.locator("#confirm-db-changes")).not_to_be_visible()
+            if existing_collection:
+                assert page.locator("#compare-collection").input_value().startswith(existing_collection+"_optimized_")
+                expect(page.locator("#layout-result")).to_contain_text("automatically selected")
             if recover_bad_key:
                 expect(page.locator("#layout-result")).to_contain_text("501 previously rejected records recovered")
                 expect(page.locator("#identity-note")).to_contain_text("ticker + date")
@@ -152,15 +161,15 @@ def run_stock_layout(base_url, *, executable, owned_database, output=None, recov
             count = int(page.locator("#result-stats .stat").filter(has_text="STORAGE DOCUMENTS").locator("strong").inner_text())
             page.locator("#pipeline-name").fill("Stock quote workflow"); page.locator("#pipeline-save").click()
             expect(page.locator("#pipeline-active")).to_contain_text("Saved Stock quote workflow")
-            page.locator("#compare-button").click(); expect(page.locator("#database-review-panel")).to_be_visible()
+            expect(page.locator("#database-review-panel")).to_be_visible()
             expect(page.locator("#database-change-stats .stat").filter(has_text="NEW").locator("strong")).to_have_text(str(count))
             if recover_bad_key: expect(page.locator("#pipeline-active")).to_contain_text("Saved Stock quote workflow")
-            page.locator("#confirm-db-changes").check(); page.locator("#confirm-import").check(); page.locator("#import-button").click()
+            page.locator("#import-button").click()
             expect(page.locator("#import-summary h4")).to_have_text("Import completed")
             assert page.locator("#import-summary .stage-timings").count() == 1
             page.get_by_role("button", name="Compare current database state", exact=True).click()
             expect(page.locator("#database-change-stats .stat").filter(has_text="UNCHANGED").locator("strong")).to_have_text(str(count))
-            page.locator("#confirm-db-changes").check(); page.locator("#confirm-import").check(); page.locator("#import-button").click()
+            page.locator("#import-button").click()
             expect(page.locator("#import-result")).to_contain_text('"attempted": 0')
             # Reapply the saved append workflow, retaining composite keys and selected shape.
             page.locator("#pipeline-match").click(); expect(page.locator("#pipeline-bindings-panel")).to_be_visible()

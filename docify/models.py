@@ -145,6 +145,14 @@ class PhysicalLayoutPolicy(BaseModel):
     source_key: str
     key_fields: list[str] = Field(default_factory=list, max_length=8)
     update_field: str | None = None
+    read_group_fields: list[str] = Field(default_factory=list, max_length=3)
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        result = handler(self)
+        if not self.read_group_fields:
+            result.pop("read_group_fields", None)
+        return result
 
 
 class MergePlan(BaseModel):

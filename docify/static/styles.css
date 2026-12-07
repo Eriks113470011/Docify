@@ -48,3 +48,5 @@
 @media(max-width:600px){.import-panel{grid-template-columns:minmax(0,1fr)}}
 
 .muted,.history-card p,.change-card summary,.snapshot-note{overflow-wrap:anywhere}
+
+#optimized-import-status{grid-column:1/-1;overflow-wrap:anywhere}

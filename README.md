@@ -2,7 +2,7 @@
 
 **Reviewed data imports into MongoDB, with reproducible schema-matching and database experiments.**
 
-Docify is a local FastAPI application for profiling CSV, Excel and JSON files, reviewing schemas and field mappings, validating records, comparing proposed changes with MongoDB, and explicitly approving imports. It also provides a research CLI for comparing frozen column matchers and measuring the effects of MongoDB document layouts. The current application version is **1.12.1**. Completed research results below remain tied to the frozen V1.10 implementation.
+Docify is a local FastAPI application for profiling CSV, Excel and JSON files, reviewing schemas and field mappings, validating records, comparing proposed changes with MongoDB, and explicitly approving imports. It also provides a research CLI for comparing frozen column matchers and measuring the effects of MongoDB document layouts. The current application version is **1.12.2**. Completed research results below remain tied to the frozen V1.10 implementation.
 
 [Quick start](#quick-start) · [Application guide](docs/USER_GUIDE.md) · [Benchmark results](docs/BENCHMARK_RESULTS.md) · [Reproduction guides](#reproducing-the-experiments) · [Verification](VERIFICATION.md)
 
@@ -46,8 +46,8 @@ For an optional local application database, run `docker compose up -d` and use `
 1. Upload your files and optionally supply a target schema. Choose enhanced matching only when a compatible model is configured and you can supply target reference examples.
 2. Review schemas, mappings or explicit skips, conversion rules, and any relationships. Select one record-key field or a composite identity such as `ticker` + `date`.
 3. Validate documents and resolve or explicitly reject merge conflicts.
-4. Optionally **Measure & select fastest** for your read/update workload (the default) or database import stage, after choosing grouping fields and approving temporary test writes. Then select the destination and **Compare with MongoDB**. Inspect changes and destination checks.
-5. Approve the reviewed changes and the MongoDB write, then import.
+4. Optionally **Measure & select fastest** for your read/update workload (the default) or database import stage. It compares eligible groupings automatically, applies the winner, selects a compatible collection and runs destination checks. Review the updated batch and destination, then click **Approve & import optimized batch**.
+5. For a workflow without optimization, select the destination, **Compare with MongoDB**, review its checks and explicitly approve the import.
 6. Inspect **Import history** and download any known rejection details. Compare again before retrying.
 
 Reviewed imports preserve unrelated destination fields, conditionally update changed records, and skip unchanged business data. They do not delete main records absent from a batch. Relationship arrays represent the configured snapshot, so review removals as well as additions. Saved pipelines support reviewed reuse on later files and retain previous versions.
@@ -56,6 +56,7 @@ See the [application guide](docs/USER_GUIDE.md) for reviewed pipeline reuse, enh
 
 ## Application upgrades in V1.12
 
+- **1.12.2 complete optimization:** automatic grouping search under one consistent workload, automatic compatible destination selection, updated previews/checks, and one final **Approve & import optimized batch** action. Existing incompatible collections remain intact.
 - **1.12.1 identity recovery:** Measure revisits the full original upload when a grouping field was mistakenly used as a unique key. It proposes a consistent date/identifier combination, rebuilds every valid row, and then times layouts. It cannot silently benchmark only the surviving rows. Genuine same-identity conflicts remain blocking for measurement.
 - Composite record identities, persisted in saved flat and relationship workflows. For stock quotes, ticker + date identifies each observation; the generated regression case has 506 quotes.
 - Actual application layout measurements, result-equivalence checks, growth limits, automatic selection into a reviewable preview, and downloadable evidence. Existing destination collections are not migrated automatically.

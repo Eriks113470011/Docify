@@ -8,7 +8,7 @@ function fillDestinationDefaults() {
   if(!$("compare-collection").value)$("compare-collection").value=state.health.destination.collection;
 }
 function runDestination(){return {database:$("compare-database").value.trim(),collection:$("compare-collection").value.trim()};}
-function invalidateComparison(){state.comparison=null;$("confirm-db-changes").checked=false;$("database-review-panel").hidden=true;if(typeof invalidateDestinationValidation==="function")invalidateDestinationValidation();if(typeof invalidateUniqueValidation==="function")invalidateUniqueValidation();}
+function invalidateComparison(){state.optimizedReviewId=null;state.comparison=null;$("confirm-db-changes").checked=false;$("database-review-panel").hidden=true;if(typeof invalidateDestinationValidation==="function")invalidateDestinationValidation();if(typeof invalidateUniqueValidation==="function")invalidateUniqueValidation();}
 function renderPipelineVisibility(){$("pipeline-workspace").hidden=!state.session;}
 function onPipelineAnalysis(){
   state.pipeline.active=null;state.pipeline.loaded=null;state.pipeline.inspection=null;state.pipeline.bindings={};state.pipeline.replacements={};state.pipeline.ignored=new Set();
@@ -125,6 +125,10 @@ async function saveCurrentPipeline(update=false){
   const data=await api(`/api/sessions/${state.session.session_id}/pipelines`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   state.pipeline.active={id:data.id,name:data.name,version:data.version};invalidateComparison();await refreshPipelines(data.id);
   $("pipeline-active").textContent=`Saved ${data.name} (v${data.version}).`;
+  if (state.result?.layout_report?.applied_to_preview) {
+    const review=await api(`/api/sessions/${state.session.session_id}/compare`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({preview_id:state.result.preview_id,destination:runDestination()})});
+    showDatabaseReview(review);
+  }
   notice("Pipeline saved. Future uploads can be matched to its dataset roles.");
 }
 function showDatabaseReview(data){
@@ -147,6 +151,7 @@ function showDatabaseReview(data){
   $("destination").textContent=`Reviewed destination: ${data.destination.database}.${data.destination.collection}`;
   if(typeof renderDestinationValidation==="function")renderDestinationValidation(data.destination_validation);
   if(typeof renderUniqueValidation==="function")renderUniqueValidation(data.unique_validation);
+  markOptimizedReview(data);
   showStageTimings($("database-review-panel"),data.timings_seconds);
   updateImport();
 }

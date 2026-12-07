@@ -4,6 +4,7 @@ Only fresh, explicitly owned temporary collections are benchmarked. A chosen
 representation still passes the normal reviewed comparison and guarded importer.
 """
 from copy import deepcopy
+from itertools import combinations
 from collections import defaultdict
 from datetime import datetime, timedelta
 import hashlib
@@ -44,6 +45,7 @@ class SelectionRequest(BaseModel):
     destination: Destination
     group_fields: list[str] = Field(min_length=1, max_length=3)
     goal: Literal["workload", "database-import"] = "workload"
+    auto_grouping: StrictBool = False
     weights: dict[str, StrictFloat] = Field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
     update_field: str | None = None
     growth_factor: StrictFloat = Field(default=2., ge=1, le=100, allow_inf_nan=False)
@@ -213,14 +215,40 @@ def prepare_destination(preview, collection, uri, destination):
 
 def add_indexes(collection, preview):
     settings = preview.get("layout")
-    if settings and settings["layout"] == "flat":
-        keys = [(f, 1) for f in settings["group_fields"]]
-        indexes = list(collection.list_indexes())
-        if any(list(i["key"].items()) == keys and not i.get("partialFilterExpression") and not i.get("sparse") for i in indexes):
-            return
-        if any(i["name"] == "docify_layout_group" for i in indexes):
-            raise ValueError("The planned grouping index name is already used; choose a new collection")
-        collection.create_index(keys, name="docify_layout_group")
+    if not settings:
+        return
+    reads = settings.get("read_group_fields") or settings["group_fields"]
+    paths = [(f if settings["layout"] == "flat" or f in settings["group_fields"] else f"{RECORDS}.{f}", 1) for f in reads]
+    indexes = list(collection.list_indexes())
+    if any(list(i["key"].items()) == paths and not i.get("partialFilterExpression") and not i.get("sparse") for i in indexes):
+        return
+    index_name = "docify_layout_read_" + fingerprint(paths)[:10] if settings.get("read_group_fields") else "docify_layout_group"
+    if any(i["name"] == index_name for i in indexes):
+        raise ValueError("The planned grouping index name is already used; choose a new collection")
+    collection.create_index(paths, name=index_name)
+
+
+def choose_destination(database, requested, settings, source, uri):
+    """Select a compatible namespace without creating or altering a collection."""
+    names = set(database.list_collection_names())
+    structural = ("layout", "group_fields", "source_key", "key_fields")
+
+    def usable(name):
+        if name not in names:
+            return True
+        known = catalog_read(uri, {**requested, "collection": name})
+        return bool(known and all(known.get(k) == settings.get(k) for k in structural))
+
+    if usable(requested["collection"]):
+        return dict(requested)
+    stamp = fingerprint({"settings": {k: settings[k] for k in structural}, "schema": source["schema"]})[:10]
+    suffix = f"_optimized_{settings['layout']}_{stamp}"
+    stem = requested["collection"][:120 - len(suffix) - 3]
+    for i in range(1, 101):
+        name = stem + suffix + ("" if i == 1 else f"_{i}")
+        if usable(name):
+            return {**requested, "collection": name}
+    raise ValueError("No compatible optimized collection name is available; choose another base collection")
 
 
 def _facts(collection, source, settings):
@@ -268,6 +296,7 @@ def _operation(collection, source, settings, op, index, update_field):
     rows = source["accepted"]
     entry = rows[index % len(rows)]; row = entry["document"]
     key = source["schema"]["record_key"]; group = settings["group_fields"]
+    reads = settings.get("read_group_fields") or group
     identity = _group_id(row, group)
     query = {key: row[key]} if settings["layout"] == "flat" else {GROUP_KEY: identity}
     if op == "lookup":
@@ -278,12 +307,22 @@ def _operation(collection, source, settings, op, index, update_field):
         return {**{f: found[f] for f in group}, **_business(found[RECORDS][0])} if found else None
     if op == "group_read":
         if settings["layout"] == "flat":
-            return sorted([_business(d) for d in collection.find({f: row[f] for f in group})], key=lambda d: str(d[key]))
-        found = collection.find_one(query)
-        return sorted([{**{f: found[f] for f in group}, **_business(d)} for d in found[RECORDS]], key=lambda d: str(d[key]))
+            return sorted([_business(d) for d in collection.find({f: row[f] for f in reads})], key=lambda d: str(d[key]))
+        if reads == group:
+            found = collection.find_one(query)
+            return sorted([{**{f: found[f] for f in group}, **_business(d)} for d in found[RECORDS]], key=lambda d: str(d[key]))
+        paths = {f: f if f in group else f"{RECORDS}.{f}" for f in reads}
+        match = {path: row[f] for f, path in paths.items()}
+        pipeline = [{"$match": match}, {"$unwind": f"${RECORDS}"}, {"$match": match},
+            {"$project": {"_id": 0, "parent": {f: f"${f}" for f in group}, "record": f"${RECORDS}"}}]
+        return sorted([{**d["parent"], **_business(d["record"])} for d in collection.aggregate(pipeline)], key=lambda d: str(d[key]))
     if op == "summary":
-        stages = ([{"$group": {"_id": {f: f"${f}" for f in group}, "count": {"$sum": 1}}}]
-            if settings["layout"] == "flat" else [{"$project": {"_id": {f: f"${f}" for f in group}, "count": {"$size": f"${RECORDS}"}}}])
+        if settings["layout"] == "flat":
+            stages = [{"$group": {"_id": {f: f"${f}" for f in reads}, "count": {"$sum": 1}}}]
+        elif reads == group:
+            stages = [{"$project": {"_id": {f: f"${f}" for f in reads}, "count": {"$size": f"${RECORDS}"}}}]
+        else:
+            stages = [{"$unwind": f"${RECORDS}"}, {"$group": {"_id": {f: f"${f}" if f in group else f"${RECORDS}.{f}" for f in reads}, "count": {"$sum": 1}}}]
         return sorted(list(collection.aggregate(stages)), key=lambda d: dumps(d["_id"], sort_keys=True))
     spec = next(f for f in _field_specs(source["schema"]) if f.name == update_field)
     changed = _replacement(row[update_field], spec)
@@ -299,7 +338,7 @@ def _operation(collection, source, settings, op, index, update_field):
         return elapsed
     # Insert a distinct, typed key in the same logical group, then remove it.
     inserted = deepcopy(row)
-    component = next((f for f in reversed(source["schema"].get("record_key_fields", [key])) if f not in group), None)
+    component = next((f for f in reversed(source["schema"].get("record_key_fields", [key])) if f not in reads), None)
     if component is None:
         raise ValueError("Insertion timing needs a record-key component outside the grouping fields")
     component_spec = next(f for f in _field_specs(source["schema"]) if f.name == component)
@@ -319,11 +358,19 @@ def _operation(collection, source, settings, op, index, update_field):
         collection.delete_one({"_id": result.inserted_id})
     else:
         child = {f: v for f, v in inserted.items() if f not in group}
-        result = collection.update_one(query, {"$push": {RECORDS: child}})
+        new_identity = _group_id(inserted, group)
+        result = collection.update_one({GROUP_KEY: new_identity}, {"$setOnInsert": {GROUP_KEY: new_identity, **{f: inserted[f] for f in group}}, "$push": {RECORDS: child}}, upsert=True)
         elapsed = time.perf_counter() - started
-        if result.modified_count != 1:
+        if result.modified_count != 1 and result.upserted_id is None:
             raise ValueError("Timed insertion failed")
-        collection.update_one(query, {"$pull": {RECORDS: {key: inserted[key]}}})
+        inserted_parent = collection.find_one({GROUP_KEY: new_identity})
+        actual = next(({**{f: inserted_parent[f] for f in group}, **_business(c)} for c in inserted_parent[RECORDS] if c[key] == inserted[key]), None)
+        if fingerprint(actual) != fingerprint(inserted):
+            raise ValueError("Timed insertion stored different logical facts")
+        if result.upserted_id is not None:
+            collection.delete_one({"_id": result.upserted_id})
+        else:
+            collection.update_one({GROUP_KEY: new_identity}, {"$pull": {RECORDS: {key: inserted[key]}}})
     return elapsed
 
 
@@ -365,9 +412,18 @@ def measure(source, request, database, notify=lambda *args, **kwargs: None):
     expected = {e["document"][schema.record_key]: e["document"] for e in source["accepted"]}
     common = {"group_fields": request.group_fields, "source_key": schema.record_key,
               "key_fields": schema.record_key_fields, "update_field": request.update_field}
+    if request.auto_grouping:
+        common["read_group_fields"] = request.group_fields
+    partitions = [request.group_fields]
+    if request.auto_grouping:
+        identity_fields = schema.record_key_fields or [schema.record_key]
+        partitions += [list(group) for width in (1, 2, 3) for group in combinations(identity_fields, width)]
+    partitions = list(dict.fromkeys(tuple(g) for g in partitions))[:8]
+    specifications = [("flat", request.group_fields)] + [("grouped", list(g)) for g in partitions]
     candidates = []
-    for name in ("flat", "grouped"):
-        settings = {**common, "layout": name}
+    for name, partition in specifications:
+        settings = {**common, "layout": name, "group_fields": partition}
+        label = "Indexed records" if name == "flat" else "Grouped by " + " + ".join(partition)
         try:
             prepared = materialize(source, settings)
             sizes = [len(BSON.encode(mongo_document(e))) for e in prepared["accepted"]]
@@ -376,11 +432,11 @@ def measure(source, request, database, notify=lambda *args, **kwargs: None):
                 raise ValueError("Projected growth exceeds the document-size or child-count policy")
             if name == "grouped" and len(prepared["accepted"]) == len(source["accepted"]):
                 raise ValueError("Grouping does not combine any records")
-            candidates.append({"layout": name, "settings": settings, "preview": prepared, "trials": [],
+            candidates.append({"layout": name, "label": label, "group_fields": partition, "settings": settings, "preview": prepared, "trials": [],
                 "storage_documents": len(prepared["accepted"]), "maximum_document_bytes": max(sizes), "projected_children": math.ceil(max_children * request.growth_factor),
                 "eligible": True})
         except ValueError as error:
-            candidates.append({"layout": name, "eligible": False, "reason": str(error), "trials": []})
+            candidates.append({"layout": name, "label": label, "group_fields": partition, "eligible": False, "reason": str(error), "trials": []})
     owned = {}; cleanup_failed = []; deadline = time.monotonic() + 120
     try:
         for trial in range(request.trials):
@@ -392,7 +448,7 @@ def measure(source, request, database, notify=lambda *args, **kwargs: None):
                 if remaining <= 0:
                     raise ValueError("Layout measurement reached its 120-second budget")
                 name = "docify_layout_" + uuid.uuid4().hex
-                notify(f"Measuring {candidate['layout']} layout, trial {trial + 1} of {request.trials}")
+                notify(f"Measuring {candidate['label']}, trial {trial + 1} of {request.trials}")
                 with timeout(remaining):
                     preview = candidate["preview"]
                     started = time.perf_counter()
@@ -446,11 +502,12 @@ def measure(source, request, database, notify=lambda *args, **kwargs: None):
             candidate.update(score_ms=statistics.median(scores), minimum_ms=min(scores), maximum_ms=max(scores))
         if not valid:
             raise ValueError("No candidate layout satisfies the declared growth budgets")
-        winner = min(valid, key=lambda c: (c["score_ms"], c["layout"] != "flat"))
+        winner = min(valid, key=lambda c: (c["score_ms"], c["layout"] != "flat", tuple(c["group_fields"])))
         for c in candidates:
             c.pop("preview", None)
         report = {"selected": winner["settings"], "candidates": candidates, "goal": request.goal,
             "input_sha256": fingerprint(expected), "operations": {"lookup": "Read one record by reviewed identity", "group_read": "Read all records in a selected group", "summary": "Count records per group", "update": "Update one non-key scalar, then restore outside the timer", "insert": "Insert a distinct record, then remove outside the timer"},
+            "auto_grouping": request.auto_grouping, "workload_group_fields": request.group_fields,
             "weights": request.weights, "logical_records": len(source["accepted"]), "trials": request.trials,
             "iterations": request.iterations, "growth_factor": request.growth_factor,
             "scope": "Lowest measured median cost among eligible tested layouts on this server and uploaded batch. Warmed single-client measurements; existing destination size, concurrent traffic and untested layouts are outside this result.",

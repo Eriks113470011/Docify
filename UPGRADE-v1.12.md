@@ -12,7 +12,18 @@ python3 -m pip install -e .
 python3 -m docify.cli serve
 ```
 
-Refresh the browser; `/api/health` reports `1.12.1`. Existing single-field schemas and saved relationship pipelines remain supported. No existing collection is migrated automatically.
+Refresh the browser; `/api/health` reports `1.12.2`. Existing single-field schemas and saved relationship pipelines remain supported. No existing collection is migrated automatically.
+
+## Patch 1.12.2: apply optimization through the import step
+
+**Measure & select fastest** now completes the preparation workflow automatically:
+
+- The default automatic search compares indexed records and eligible groupings drawn from the immutable identity fields. For stock quotes this includes grouping by ticker and grouping by date. Read/update frequencies and logical group-read predicates stay the same across candidates; changing a storage grouping does not change the questions being timed. The optional read-workload controls describe access patterns, not a manual choice of storage design.
+- The fastest eligible measured candidate is applied to the preview and import batch. Logical-record totals, storage-document counts, schema controls, exports and saved rules reflect that choice.
+- If the requested collection has unverified or incompatible layout rules, Docify chooses a layout-specific `_optimized_...` collection name automatically. A locally known compatible optimized collection can be reused. The effective destination is displayed in the form, report and final approval. The original collection is unchanged; the destination collection is created only by the approved import.
+- Destination comparison, validator checks and uniqueness checks run automatically after optimization. The user reviews the completed result and clicks **Approve & import optimized batch**. That click explicitly approves the shown layout, destination and database changes. Manual non-optimized imports retain their checkboxes. Blocking checks or failed comparisons keep import disabled; optional unavailable checks retain their separate acknowledgement requirements.
+
+Optimization is bounded to up to eight distinct combinations of at most three identity fields, plus indexed records. Limits and candidate exclusions remain visible. Saving an optimized pipeline refreshes its destination review automatically. Changing a destination or invalidating/expiring its review disables the optimized approval until checks are refreshed. Server-side reviewed-import checks are still mandatory for optimized batches; the button is not a bypass.
 
 ## Patch 1.12.1: repair record identity before measuring
 
@@ -22,17 +33,14 @@ A repeated group label is not a unique logical-record key. A ticker-only preview
 
 The search is evidence based and bounded; uniqueness is not proof of business identity, so review the proposed fields. Docify never adds arbitrary price/value fields or generated row numbers to hide contradictory records. Explicit composite-key conflicts remain unresolved. Conversion failures and exact duplicates retain their own reports. Direct layout measurement refuses a preview with unresolved key conflicts instead of timing only its accepted subset.
 
-If a prior ticker-only batch was already imported, choose a new collection for the corrected identity. The patch preserves existing records and indexes. After updating, restart Docify, refresh the browser, upload/revalidate the sources and rerun measurement; an old report measured on five logical records is not evidence for all 506.
+If a prior ticker-only batch was already imported, optimization selects a compatible new collection for the corrected identity. The patch preserves existing records and indexes. After updating, restart Docify, refresh the browser, upload/revalidate the sources and rerun measurement; an old report measured on five logical records is not evidence for all 506.
 
 ## Importing the five stock files
 
-1. Upload the five CSV files using **Convert records to a shared schema**.
-2. Under **Record identity**, select **ticker** and **date**. Review the field mappings and validate. The generated regression fixture contains **506 distinct quotes**; user uploads are not bundled.
-3. Choose a database and a new destination collection. In **Automatically select a measured layout**, choose grouping field **ticker** and mutable field **close**.
-4. The default goal is **Fastest read/update workload**. Set relative frequencies to your application's expected mix. The starting mix is 20% single-record lookup, 50% complete-group reads, 10% group counts and 20% single-record updates. Insert weight starts at zero. You can instead optimize the **database import stage**.
-5. Confirm temporary benchmark writes, then select **Measure & select fastest**. This creates and removes fresh temporary collections in the selected database. It needs collection, index, validation, write and cleanup permissions. It does not reorganize the actual destination.
-6. Docify measures indexed records and grouped-record arrays, verifies equivalent logical facts and operations, and applies the lowest median eligible cost to the preview. Review the selected representation, then **Compare with MongoDB** and approve the destination changes and import.
-7. Save the validated workflow as a pipeline to retain its composite identity and physical layout. Applying saved rules requires fresh validation/comparison/approval. Remeasure when the workload or expected growth changes.
+1. Upload the five CSV files using **Convert records to a shared schema**, review the mappings and validate. You may explicitly choose ticker + date; Measure can also recover that identity when ticker alone was selected. The generated regression fixture contains 506 distinct quotes; user uploads are not bundled.
+2. Keep the default **Automatically compare groupings** search and **Fastest read/update workload** goal, or adjust the access frequencies. The starting mix is 20% lookup, 50% complete logical-group reads, 10% group counts and 20% updates. Insert weight starts at zero; the database-import goal is also available.
+3. Confirm temporary benchmark writes and click **Measure & select fastest**. The optimizer measures equivalent logical operations, applies its winner, updates the destination and completes import checks. No existing destination is reorganized by the measurement.
+4. Review the selected grouping, effective destination, 506 logical records, storage count and checks. Click **Approve & import optimized batch**. Save the validated workflow if it will be reused; saving refreshes the review automatically.
 
 An indexed-record layout stores 506 physical documents. A ticker-grouped layout stores five physical documents containing the same 506 logical quotes. The UI distinguishes those counts. Grouped imports merge by logical identity and preserve earlier quotes outside a later partial upload; manually configured relationship snapshot arrays keep their existing replacement semantics.
 

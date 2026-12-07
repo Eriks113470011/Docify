@@ -372,8 +372,9 @@ def test_native_identity_change_preserves_existing_destination(live):
     _,broken=ticker_only_preview(SESSIONS[sid]["datasets"]);SESSIONS[sid]["previews"][pid]=broken
     response=client.post(f"/api/sessions/{sid}/select-layout",json={"preview_id":pid,"destination":{"database":database.name,"collection":"quotes"},"group_fields":["ticker"],"update_field":"close","iterations":3,"confirm_temporary_writes":True})
     assert response.status_code==200,response.text
-    data=response.json();assert not data["report"]["applied_to_preview"]
-    assert data["preview"]["summary"]["accepted"]==506 and not data["preview"]["rejected"]
+    data=response.json();assert data["report"]["applied_to_preview"] and data["report"]["destination_changed"]
+    assert data["destination"]["collection"] != "quotes"
+    assert data["preview"]["summary"]["logical_records"]==506 and not data["preview"]["rejected"]
     assert database.quotes.count_documents({})==1 and database.quotes.find_one({})==before
 
 
@@ -392,3 +393,58 @@ def test_discover_identity_when_no_key_was_configured(grouped_identity):
     assert report["changed"] and not report["previous_fields"]
     assert rebuilt["schema"]["record_key"] == ("docify_key" if grouped_identity else "item_id")
     assert len(rebuilt["accepted"])==len(source["accepted"]) and not rebuilt["rejected"]
+
+
+def test_native_optimizer_chooses_grouping_and_prepares_import_automatically(live):
+    client,database,uri=live
+    database.students_v02.create_index("student_id",unique=True)
+    database.students_v02.insert_one({"student_id":"keep-me","unrelated":True})
+    original=database.students_v02.find_one({}); old_indexes=list(database.students_v02.list_indexes())
+    sid,pid=ready(client)
+    request={"preview_id":pid,"destination":{"database":database.name,"collection":"students_v02"},"auto_grouping":True,"group_fields":["ticker"],"update_field":"close","iterations":3,"confirm_temporary_writes":True}
+    response=client.post(f"/api/sessions/{sid}/select-layout",json=request)
+    assert response.status_code==200,response.text
+    data=response.json(); report=data["report"]; preview=data["preview"]; review=data["comparison"]
+    assert report["applied_to_preview"] and report["destination_changed"]
+    assert data["destination"]["collection"].startswith("students_v02_optimized_")
+    assert report["workload_group_fields"]==["ticker"]
+    eligible=[c for c in report["candidates"] if c["eligible"]]
+    assert {tuple(c["group_fields"]) for c in eligible if c["layout"]=="grouped"}=={("ticker",),("date",)}
+    assert report["selected"]==min(eligible,key=lambda c:c["score_ms"])["settings"]
+    assert all(c["settings"]["read_group_fields"]==["ticker"] for c in eligible)
+    assert review["preview_id"]==preview["preview_id"] and review["destination"]==data["destination"]
+    assert preview["summary"]["logical_records"]==506 and review["summary"]["new"]==preview["summary"]["accepted"]
+    assert review["destination_validation"]["status"]==review["unique_validation"]["status"]=="passed"
+    assert database.list_collection_names()==["students_v02"]  # Real import has not happened.
+    response=client.post(f"/api/sessions/{sid}/import",json={"preview_id":preview["preview_id"],"comparison_id":review["comparison_id"],"confirm_changes":True,"confirm_write":True})
+    assert response.status_code==200,response.text
+    assert response.json()["complete"] and response.json()["logical_records"]==506
+    destination=database[data["destination"]["collection"]]
+    source=layouts.canonical(SESSIONS[sid]["previews"][preview["preview_id"]])
+    assert len(layouts._facts(destination,source,report["selected"]))==506
+    assert database.students_v02.find_one({})==original and list(database.students_v02.list_indexes())==old_indexes
+    assert layouts.choose_destination(database,data["destination"],report["selected"],source,uri)==data["destination"]
+    replay=run_import(client,sid,preview["preview_id"],data["destination"])
+    assert replay["attempted"]==0
+
+
+def test_native_automatic_grouping_uses_equivalent_insert_operations(live):
+    _,database,_=live;_,source=stock_preview()
+    request=layouts.SelectionRequest(preview_id="x",destination={"database":database.name,"collection":"quotes"},auto_grouping=True,group_fields=["ticker"],update_field="close",confirm_temporary_writes=True,iterations=3,weights={"lookup":0.,"group_read":0.,"summary":0.,"update":0.,"insert":1.})
+    report=layouts.measure(source,request,database)
+    assert len([c for c in report["candidates"] if c["eligible"]])==3
+    assert all(t["operation_ms"]["insert"]>=0 for c in report["candidates"] if c["eligible"] for t in c["trials"])
+    assert not database.list_collection_names()
+
+
+def test_native_failed_automatic_check_keeps_optimized_import_disabled(live,monkeypatch):
+    import docify.api as api_module
+    client,database,_=live;sid,pid=ready(client)
+    def fail(*args,**kwargs):raise ValueError("Injected destination check failure")
+    monkeypatch.setattr(api_module,"attach_preflight",fail)
+    response=client.post(f"/api/sessions/{sid}/select-layout",json={"preview_id":pid,"destination":{"database":database.name,"collection":"quotes"},"group_fields":["ticker"],"update_field":"close","iterations":3,"confirm_temporary_writes":True})
+    assert response.status_code==200,response.text
+    data=response.json();assert data["comparison_error"]["status"]==400 and "comparison" not in data
+    response=client.post(f"/api/sessions/{sid}/import",json={"preview_id":data["preview"]["preview_id"],"confirm_write":True,"confirm_changes":True})
+    assert response.status_code==409,response.text
+    assert not database.list_collection_names()

@@ -28,6 +28,33 @@ function renderRecordIdentity() {
 function identityNote(schema) {
   return schema.record_key_fields?.length ? `Composite key: ${schema.record_key_fields.join(" + ")}. Docify generates a stable typed identifier and proposes a compound unique index.` : schema.record_key ? `Record key: ${schema.record_key}` : "Measure can look for a complete record identity, or choose key fields here before database comparison.";
 }
+function markOptimizedReview(review) {
+  const report = state.result?.layout_report;
+  const selected = state.result?.layout;
+  const match = report?.applied_to_preview && selected && report.destination &&
+    report.destination.database === review.destination.database && report.destination.collection === review.destination.collection &&
+    ["layout", "source_key"].every(k => selected[k] === report.selected[k]) &&
+    ["group_fields", "key_fields"].every(k => JSON.stringify(selected[k] || []) === JSON.stringify(report.selected[k] || []));
+  state.optimizedReviewId = match ? review.comparison_id : null;
+}
+function optimizedReviewReady() {
+  const review = state.comparison;
+  const destination = runDestination();
+  return !!(review && state.optimizedReviewId === review.comparison_id && review.preview_id === state.result?.preview_id &&
+    Date.parse(review.expires_at) > Date.now() && review.destination.database === destination.database && review.destination.collection === destination.collection);
+}
+function renderOptimizedImport(optimized, checksPassed) {
+  $("import-button").textContent = optimized ? "Approve & import optimized batch" : "Import accepted documents";
+  $("confirm-import").closest("label").hidden = optimized;
+  $("confirm-db-changes").closest("label").hidden = optimized;
+  const note = $("optimized-import-status");
+  note.hidden = !optimized;
+  if (optimized) {
+    const destination = state.comparison.destination;
+    note.textContent = `${state.result.summary.logical_records ?? state.result.summary.accepted} uploaded logical records → ${state.result.summary.accepted} storage documents in ${destination.database}.${destination.collection}. ` +
+      (checksPassed ? "The optimized preview and destination checks are updated. Clicking Approve & import approves this layout, destination and the reviewed database changes." : "Review the destination checks below before approving the import.");
+  }
+}
 function updateMeasuredControls() {
   if (!$("measure-layout")) return;
   $("measure-layout").disabled = state.busy || !state.health?.mongodb_configured || !state.result || !state.result.summary.accepted || !!state.result.summary.unresolved_conflicts;
@@ -47,7 +74,7 @@ function renderMeasuredControls(result) {
   const keys = schema.record_key_fields || [schema.record_key];
   for (const f of schema.fields.filter(f => ["string", "integer", "date"].includes(f.type))) {
     const option = node("option", f.name); option.value = f.name;
-    option.selected = (saved?.group_fields || (old.length ? old : [keys[0] || schema.fields.find(f => ["string", "integer"].includes(f.type))?.name])).includes(f.name); group.append(option);
+    option.selected = (saved?.read_group_fields || result.layout_report?.workload_group_fields || saved?.group_fields || (old.length ? old : [keys[0] || schema.fields.find(f => ["string", "integer"].includes(f.type))?.name])).includes(f.name); group.append(option);
   }
   const update = $("layout-update"); const previous = saved?.update_field || update.value;
   options(update, [["", "Choose a mutable scalar field"], ...schema.fields.filter(f => !keys.includes(f.name) && ["number", "integer", "string", "boolean", "date"].includes(f.type)).map(f => [f.name, f.name])], previous);
@@ -74,12 +101,14 @@ function showLayoutMeasurement(report) {
     }
   }
   root.append(node("p", `${report.logical_records} logical records measured; ${report.rejected_records || 0} rejected source records and ${report.exact_duplicates || 0} exact duplicates are reported separately.`, "muted"));
-  root.append(node("p", (report.note ? report.note + " Choose the new destination, then run Measure again to apply this design." : null) || "The fastest measured eligible design has been applied to the preview. Review and compare it before approving destination writes."));
+  root.append(node("p", report.note || "The selected design is applied to the import batch."));
+  if (report.destination) root.append(node("p", `Import destination: ${report.destination.database}.${report.destination.collection}${report.destination_changed ? " (automatically selected to preserve the previous collection)" : ""}.`, "snapshot-note"));
+  if (report.workload_group_fields) root.append(node("p", `All candidates use the same workload: group reads and summaries by ${report.workload_group_fields.join(" + ")}.`, "footnote"));
   const table = node("table"); const head = node("tr");
   ["Candidate", "Median cost (ms)", "Trial range (ms)", "Storage documents"].forEach(t => head.append(node("th", t))); table.append(head);
   for (const candidate of report.candidates) {
     const row = node("tr");
-    [candidate.layout, candidate.eligible ? candidate.score_ms.toFixed(3) : candidate.reason,
+    [candidate.label || candidate.layout, candidate.eligible ? candidate.score_ms.toFixed(3) : candidate.reason,
       candidate.eligible ? `${candidate.minimum_ms.toFixed(3)}–${candidate.maximum_ms.toFixed(3)}` : "—",
       candidate.eligible ? candidate.storage_documents : "—"].forEach(v => row.append(node("td", String(v)))); table.append(row);
   }
@@ -103,13 +132,19 @@ $("schema-editor").addEventListener("change", renderRecordIdentity);
 $("measure-layout").addEventListener("click", () => busy(async () => {
   invalidateComparison(); $("confirm-import").checked = false;
   const request = {preview_id:state.result.preview_id, destination:runDestination(),
+    auto_grouping:$("layout-search").value === "auto",
     group_fields:[...$("layout-group").selectedOptions].map(o => o.value), goal:$("layout-goal").value,
     update_field:$("layout-update").value || null, growth_factor:Number($("layout-growth").value),
     weights:Object.fromEntries(["lookup", "group_read", "summary", "update", "insert"].map(q => [q, Number($(`layout-weight-${q}`).value)])),
     confirm_temporary_writes:$("layout-temporary").checked};
   if (!request.confirm_temporary_writes) throw new Error("Confirm temporary benchmark writes and cleanup first.");
   const data = await api(`/api/sessions/${state.session.session_id}/select-layout`, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(request)});
-  if (data.preview) showPreview(data.preview);
+  $("compare-database").value = data.destination.database;
+  $("compare-collection").value = data.destination.collection;
+  if (data.comparison) showDatabaseReview(data.comparison);
+  else if (data.preview) showPreview(data.preview);
   showLayoutMeasurement(data.report);
-  notice(data.report.applied_to_preview ? "Measured layout selected. Review the preview, then compare the destination before import." : data.report.note);
+  updateImport();
+  const blocked = data.comparison && [data.comparison.destination_validation, data.comparison.unique_validation].some(c => c?.status === "blocked");
+  notice(data.comparison_error ? `Optimization is applied, but destination checks need attention: ${data.comparison_error.message}` : blocked ? "Optimization is applied. Resolve the blocking destination checks before import." : "Optimization applied. Preview, destination and import checks are updated. Review the batch, then click Approve & import optimized batch.", !!data.comparison_error || blocked);
 }));

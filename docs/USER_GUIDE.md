@@ -196,3 +196,10 @@ This is a local development tool with no accounts. It binds to `127.0.0.1`, chec
 Choose multiple **Record identity** fields when one field alone repeats, for example `ticker` and `date`. Validate the mappings, then use **Measure & select fastest** to compare indexed records against grouped arrays using a declared read/update workload or database-import goal. The selector tests approved temporary collections, verifies equivalent facts and applies the lowest measured eligible cost to the preview. Review and compare that representation before approving the actual import. Save the workflow to retain both identity and layout.
 
 Grouped partial uploads preserve earlier records outside the upload. Their logical-record counts differ from storage-document counts. The feature does not migrate an incompatible existing collection. Full measurement scope, growth limits, permissions, stock acceptance checks, pooling and stage timing definitions are in the [V1.12 guide](../UPGRADE-v1.12.md).
+
+
+## Automatic optimization to import (1.12.2)
+
+Use **Measure & select fastest** with the default automatic grouping search. The optimizer compares storage groupings under the same declared workload, applies its winner and refreshes the preview, schema, counts and destination. An incompatible existing collection is preserved and a compatible optimized collection is chosen automatically. Comparison and destination checks run without another manual selection.
+
+Review the effective destination and logical/storage counts, then click **Approve & import optimized batch**. This click is the final write approval. Failed or blocking checks keep the button disabled, and stale reviews must be refreshed. No document is imported merely by running optimization. A saved optimized pipeline retains the selected grouping and read-workload fields.

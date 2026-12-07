@@ -607,26 +607,16 @@ def select_layout(session_id: str, request: physical_layouts.SelectionRequest):
             report["source_records"] = source["summary"]["total"]
             report["rejected_records"] = len(source["rejected"])
             report["exact_duplicates"] = len(source["duplicates"])
-            destination = request.destination.model_dump()
-            known = physical_layouts.catalog_read(uri, destination)
-            occupied = database[request.destination.collection].find_one({}, {"_id": 1}) is not None
-            compatible = not occupied or known and known["layout"] == report["selected"]["layout"] and all(known.get(k) == report["selected"].get(k) for k in ("group_fields", "source_key", "key_fields"))
-            if occupied and not known and not identity["changed"] and report["selected"]["layout"] == "flat":
-                compatible = True
-            report["applied_to_preview"] = bool(compatible)
-            if not compatible:
-                report["note"] = "The fastest measured design differs from this existing collection. Choose a new collection to use it; no existing documents were reorganized."
-                report["sha256"] = hashlib.sha256(dumps({k: v for k, v in report.items() if k != "sha256"}, sort_keys=True).encode()).hexdigest()
-                session["layout_report"] = report
-                status = "completed"
-                prepared = source if identity["changed"] else None
-                if prepared is not None:
-                    prepared["layout_report"] = report
-            else:
-                report["sha256"] = hashlib.sha256(dumps({k: v for k, v in report.items() if k != "sha256"}, sort_keys=True).encode()).hexdigest()
-                prepared = physical_layouts.materialize(source, report["selected"])
-                prepared["layout_destination"] = destination
-                prepared["layout_report"] = report
+            requested = request.destination.model_dump()
+            destination = physical_layouts.choose_destination(database, requested, report["selected"], source, uri)
+            report.update(applied_to_preview=True, requested_destination=requested, destination=destination,
+                destination_changed=destination != requested)
+            report["note"] = ("The selected layout is applied. A compatible optimized collection was selected automatically; the previous collection is unchanged."
+                if destination != requested else "The fastest measured eligible layout is applied to this import batch.")
+            report["sha256"] = hashlib.sha256(dumps({k: v for k, v in report.items() if k != "sha256"}, sort_keys=True).encode()).hexdigest()
+            prepared = physical_layouts.materialize(source, report["selected"])
+            prepared["layout_destination"] = destination
+            prepared["layout_report"] = report
             if identity["changed"]:
                 session.pop("pipeline_context", None)
         status = "completed"
@@ -644,7 +634,15 @@ def select_layout(session_id: str, request: physical_layouts.SelectionRequest):
             session["importing"] = False
             workspace_progress.finish(session, status, LOCK)
     session["layout_report"] = report
-    return {"report": report, "preview": store_preview(session, prepared) if prepared is not None else None}
+    payload = {"report": report, "preview": store_preview(session, prepared), "destination": destination}
+    try:
+        comparison = database_compare(session_id, CompareRequest(preview_id=payload["preview"]["preview_id"], destination=destination))
+        payload["comparison"] = comparison
+        if comparison.get("physical_preview"):
+            payload["preview"] = comparison["physical_preview"]
+    except HTTPException as error:
+        payload["comparison_error"] = {"status": error.status_code, "message": error.detail}
+    return payload
 
 
 @app.get("/api/sessions/{session_id}/layout-report")
@@ -882,7 +880,7 @@ def import_records(session_id: str, request: ImportRequest):
     if result["summary"].get("unresolved_conflicts", 0):
         raise HTTPException(409, "Resolve or explicitly reject every conflict, then rebuild the merge preview before importing")
     review = None
-    if request.comparison_id or result.get("mode") == "merge":
+    if request.comparison_id or result.get("mode") == "merge" or result.get("layout") or result.get("layout_report"):
         review = session.get("comparisons", {}).get(request.comparison_id)
         context = result.get("pipeline_context")
         if review is None and context and pipeline_get(context["id"])["version"] != context["version"]:
