@@ -48,6 +48,7 @@ function showHistoryRun(run){
   const unknown=["interrupted","running"].includes(run.status)||run.counts.known===false;
   const c=run.counts;
   stats($("history-detail-stats"),[["INSERTED",unknown?"Unknown":(c.inserted||0)+(c.upserted||0)],["MODIFIED",unknown?"Unknown":c.modified||0],["UNCHANGED",unknown?"Unknown":c.unchanged||0],["KNOWN REJECTIONS",c.failed||0],["CONCURRENT CONFLICTS",unknown?"Unknown":c.concurrent_conflicts||0]]);
+  showStageTimings($("history-detail"),run.report.timings_seconds);
   const root=$("history-failures");root.replaceChildren();
   if((c.failed||0)>run.sample_limit)root.append(node("p",`Showing the first ${run.sample_limit} rejected records. Download includes every known rejection.`,"muted"));
   for(const failure of run.report.failed||[]){

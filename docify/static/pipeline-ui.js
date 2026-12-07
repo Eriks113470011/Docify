@@ -9,15 +9,15 @@ function fillDestinationDefaults() {
 }
 function runDestination(){return {database:$("compare-database").value.trim(),collection:$("compare-collection").value.trim()};}
 function invalidateComparison(){state.comparison=null;$("confirm-db-changes").checked=false;$("database-review-panel").hidden=true;if(typeof invalidateDestinationValidation==="function")invalidateDestinationValidation();if(typeof invalidateUniqueValidation==="function")invalidateUniqueValidation();}
-function renderPipelineVisibility(){$("pipeline-workspace").hidden=!state.session||state.mode!=="merge";}
+function renderPipelineVisibility(){$("pipeline-workspace").hidden=!state.session;}
 function onPipelineAnalysis(){
   state.pipeline.active=null;state.pipeline.loaded=null;state.pipeline.inspection=null;state.pipeline.bindings={};state.pipeline.replacements={};state.pipeline.ignored=new Set();
   $("pipeline-bindings-panel").hidden=true;$("pipeline-active").textContent="No saved pipeline applied.";invalidateComparison();renderPipelineVisibility();updatePipelineControls();
 }
 function updatePipelineControls(){
   const usable=!!state.result&&!state.result.summary.unresolved_conflicts&&state.result.summary.accepted>0;
-  $("pipeline-save").disabled=state.busy||!usable||state.result.mode!=="merge";
-  $("pipeline-update").disabled=state.busy||!usable||state.result.mode!=="merge"||!state.pipeline.active;
+  $("pipeline-save").disabled=state.busy||!usable;
+  $("pipeline-update").disabled=state.busy||!usable||!state.pipeline.active;
   $("pipeline-match").disabled=state.busy||!state.session||!state.pipeline.selected;
   $("pipeline-inspect").disabled=state.busy||!state.pipeline.loaded;
   $("pipeline-apply").disabled=state.busy||!state.pipeline.inspection||state.pipeline.inspection.drift.some(d=>d.blocking)||!$("pipeline-ack").checked;
@@ -94,7 +94,21 @@ function renderDrift(data){
 async function applySavedPipeline(){
   const p=state.pipeline;
   const data=await api(`/api/sessions/${state.session.session_id}/pipeline-apply/${p.loaded.id}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(bindingRequest())});
-  const plan=data.merge_plan;const sources=new Map(plan.sources.map(s=>[s.dataset_id,s]));const relations=new Map(plan.relationships.map(r=>[r.dataset_id,r]));
+  const plan=data.merge_plan;
+  if(plan.assembly === "append") {
+    state.appendPlan=plan;state.mode="flat";$("workflow-mode").value="flat";
+    const schema=plan.sources.find(s=>s.dataset_id===plan.main_dataset_id).schema;
+    state.schema=schema;$("schema-editor").value=JSON.stringify(schema,null,2);
+    state.mappings=plan.sources.flatMap(s=>s.mappings.map(m=>({...m,confirmed:true,candidates:[],reason:"Saved reviewed mapping"})));
+    p.active=data.pipeline;invalidate();renderMappings();renderRecordIdentity();
+    $("merge-workspace").hidden=true;$("flat-review").hidden=false;
+    $("pipeline-bindings-panel").hidden=true;
+    $("compare-database").value=data.destination.database;$("compare-collection").value=data.destination.collection;
+    $("pipeline-active").textContent=`Loaded ${data.pipeline.name} (v${data.pipeline.version}); review before validation.`;
+    renderPipelineVisibility();return;
+  }
+  state.appendPlan=null;
+  const sources=new Map(plan.sources.map(s=>[s.dataset_id,s]));const relations=new Map(plan.relationships.map(r=>[r.dataset_id,r]));
   state.merge={main:plan.main_dataset_id,main_duplicate_policy:plan.main_duplicate_policy,resolutions:{},sources:state.session.merge_sources.map(s=>{
     const chosen=sources.get(s.dataset_id);return {...structuredClone(chosen||s),included:!!chosen,relation:relations.get(s.dataset_id)||null};})};
   p.active=data.pipeline;$("workflow-mode").value="merge";state.mode="merge";
@@ -114,6 +128,7 @@ async function saveCurrentPipeline(update=false){
   notice("Pipeline saved. Future uploads can be matched to its dataset roles.");
 }
 function showDatabaseReview(data){
+  if(data.physical_preview)showPreview(data.physical_preview);
   state.comparison=data;$("confirm-db-changes").checked=false;$("confirm-import").checked=false;$("database-review-panel").hidden=false;
   stats($("database-change-stats"),[["NEW",data.summary.new],["CHANGED",data.summary.changed],["UNCHANGED",data.summary.unchanged],["RELATIONSHIP REMOVALS",data.summary.relationship_removals]]);
   $("comparison-note").textContent=`${data.destination.database}.${data.destination.collection} · Review expires at ${new Date(data.expires_at).toLocaleTimeString()}. ${data.note} Up to 100 changed documents are shown; the download includes every result.`;
@@ -132,6 +147,7 @@ function showDatabaseReview(data){
   $("destination").textContent=`Reviewed destination: ${data.destination.database}.${data.destination.collection}`;
   if(typeof renderDestinationValidation==="function")renderDestinationValidation(data.destination_validation);
   if(typeof renderUniqueValidation==="function")renderUniqueValidation(data.unique_validation);
+  showStageTimings($("database-review-panel"),data.timings_seconds);
   updateImport();
 }
 $("pipeline-list").addEventListener("change",()=>{state.pipeline.selected=$("pipeline-list").value;state.pipeline.loaded=null;state.pipeline.inspection=null;$("pipeline-bindings-panel").hidden=true;updatePipelineControls();});
@@ -145,3 +161,12 @@ for(const id of ["compare-database","compare-collection"])$(id).addEventListener
 $("compare-button").addEventListener("click",()=>busy(async()=>{invalidateComparison();const data=await api(`/api/sessions/${state.session.session_id}/compare`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({preview_id:state.result.preview_id,destination:runDestination()})});showDatabaseReview(data);const checks=[data.destination_validation,data.unique_validation];const check=checks.find(c=>c?.status==="blocked")||checks.find(c=>c?.status==="unavailable");notice(check?.status==="blocked"?"Destination checks blocked this batch. Correct the source records and compare again before importing.":check?.status==="unavailable"?"Some destination checks are unavailable. Review the reason before choosing whether to continue unchecked.":`Database comparison: ${data.summary.new} new, ${data.summary.changed} changed, ${data.summary.unchanged} unchanged. Review the changes and destination checks before approving the import.`,check?.status==="blocked");}));
 $("confirm-db-changes").addEventListener("change",updateImport);
 fillDestinationDefaults();refreshPipelines().catch(error=>notice(error.message,true));
+
+async function validateAppendPipeline(){
+  if(state.mappings.some(m=>!m.confirmed))throw new Error("Confirm every mapping or explicit skip.");
+  const plan=structuredClone(state.appendPlan), schema=JSON.parse($("schema-editor").value);
+  plan.reviewed=true;
+  plan.sources.forEach(s=>{s.schema=schema;s.mappings=state.mappings.filter(m=>m.dataset_id===s.dataset_id).map(({dataset_id,source,target,confirmed})=>({dataset_id,source,target,confirmed}));});
+  const result=await api(`/api/sessions/${state.session.session_id}/merge-preview`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(plan)});
+  showPreview(result);notice("Saved identity and layout applied. Compare the destination before approving writes.");
+}

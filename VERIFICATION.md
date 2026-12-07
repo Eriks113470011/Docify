@@ -1,4 +1,21 @@
-# Verification for Docify 1.11.0
+# Verification for Docify 1.12.0
+
+V1.12 adds composite identities, actual application layout measurements, saved flat workflows, shared MongoDB clients and stage timings. The new measured selector is separate from the historical physical planner. Frozen feature implementations, model artifacts and published benchmark results are unchanged. Published regression fixtures contain fabricated stock symbols, dates and prices; uploaded data is excluded. These checks establish application behavior; they do not add a new holdout or performance campaign.
+
+## Completed application checks
+
+- Final full suite with a fresh isolated MongoDB **7.0.48** server, Linux/Python **3.12.16**: **808 passed, 18 skipped**, two upstream deprecation warnings, **159.25 seconds**. Optional integrations not enabled in this environment account for the skips. All owned test databases were removed and the server stopped.
+- After replacing uploaded records with fabricated public regression fixtures, all **16 measured-layout/key tests passed again** against native MongoDB (18.35 seconds). The same browser stock flow was rechecked.
+- Native stock acceptance covers five stock-shaped CSV files: **506 logical quotes**. Both flat (506 storage documents) and grouped (five ticker documents) imports pass. Identical replay attempts zero document writes; a partial upload changing one quote produces exactly one update and preserves all 506 quotes.
+- Native checks also cover compound unique-index conflicts against existing records, concurrent-change blocking, equivalent reads/counts, restored timed updates/insertions, growth exclusions, database-import scoring, layout compatibility, owned cleanup after failure, and preservation of a temporary collection whose UUID changed.
+- Composite-key unit checks cover typed components, separator ambiguity, timezone normalization, stable identities across file ordering, retained merge conflicts and immutable grouping fields. Flat pipelines retain the composite key and selected layout; legacy single-key schema/plan serialization stays compatible.
+- Real headless Chrome **158.0.8127.107** tests passed for ordinary rule workflows, frozen-model proposals, explicit import/replay, and the stock workflow. The generated-fixture recheck selected 506 indexed documents for its measured read/update mix, retained all 506 logical quotes, replayed with no writes, and reapplied the saved pipeline; the native tests separately verify the five-document grouped representation. No JavaScript errors or mobile page overflow occurred. This observation does not establish the best layout for other workloads or servers.
+- All **104 packaged application/fixture files**, including **29 frontend assets**, in the rebuilt 1.12.0 wheel match source bytes. An extracted-wheel smoke test passed outside the checkout with optional ML imports blocked: API/version, the measured-layout asset and composite conversion work without those optional libraries. Wheel SHA-256: `e95cb73920fc78a18ba7c66217c9f768302620380e71124e43ec30b1a5472dd7`.
+- Changed Markdown relative links resolve, Python modules parse, frontend JavaScript syntax checks pass, and Git whitespace checks pass.
+
+The selector reports the lowest measured eligible candidate cost for the uploaded batch, server and declared workload. It updates the preview; normal destination checks and explicit approval still precede guarded writes. Existing incompatible collections are not migrated automatically. See [UPGRADE-v1.12.md](UPGRADE-v1.12.md) for operation definitions, budgets, timing scope and acceptance commands.
+
+# Historical verification for Docify 1.11.0
 
 V1.11 brings the reviewed-import improvements into the browser application. The existing model feature implementations, frozen artifacts, historical school-layout planner and published benchmark result JSON remain unchanged. This is application acceptance evidence, not a new matching-quality or performance campaign.
 

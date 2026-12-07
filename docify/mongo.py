@@ -58,7 +58,7 @@ def import_preview(preview: dict, collection, batch_size: int = 500) -> dict:
     return report
 
 
-def import_comparison(preview, collection, review, batch_size=500, *, allow_unchecked_validation=False, allow_unchecked_indexes=False, timings=None, progress=None):
+def import_comparison(preview, collection, review, batch_size=500, *, allow_unchecked_validation=False, allow_unchecked_indexes=False, timings=None, progress=None, destination_ready=None):
     """Apply only reviewed changes; never upsert over an unexpected existing record."""
     from pymongo import InsertOne, UpdateOne
     from pymongo.errors import BulkWriteError, PyMongoError
@@ -106,6 +106,13 @@ def import_comparison(preview, collection, review, batch_size=500, *, allow_unch
     report["validator_installed"] = created
     if not has_required_index(preview,review):
         collection.create_index([(key, 1)], unique=True)
+    components = preview["schema"].get("record_key_fields", [])
+    if components:
+        indexes = list(collection.list_indexes())
+        if not any(list(i["key"].items()) == [(f, 1) for f in components] and i.get("unique") and not i.get("sparse") and not i.get("partialFilterExpression") for i in indexes):
+            collection.create_index([(f, 1) for f in components], unique=True, name="docify_composite_identity")
+    if destination_ready is not None:
+        destination_ready(collection, preview)
     mark("destination_setup_seconds", started)
     for offset in range(0, len(selected), batch_size):
         chunk = selected[offset:offset + batch_size]

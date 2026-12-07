@@ -1,0 +1,285 @@
+"""Record identity and measured-layout product acceptance, with generated stock fixtures."""
+from copy import deepcopy
+from datetime import datetime, timezone, timedelta
+import json
+import os
+from pathlib import Path
+import uuid
+
+from bson import BSON
+from bson.codec_options import CodecOptions
+from fastapi.testclient import TestClient
+import pytest
+
+from docify import physical_layouts as layouts
+from docify.api import app, SESSIONS
+from docify.engine import build_preview
+from docify.models import ReviewPlan, TargetSchema
+from docify.parsers import parse_file
+from docify.record_keys import composite_key
+
+FIXTURES = Path(__file__).parent / "fixtures" / "stock-quotes"
+
+
+def stock_data():
+    return [(p.name, p.read_bytes()) for p in sorted(FIXTURES.glob("*.csv"))]
+
+
+def stock_plan(datasets):
+    return ReviewPlan(schema=TargetSchema(record_key_fields=["ticker", "date"], fields=[
+        {"name": "ticker", "type": "string"}, {"name": "date", "type": "date"},
+        *[{"name": f, "type": "number"} for f in ("open", "high", "low", "close")]]), reviewed=True,
+        mappings=[{"dataset_id": d.id, "source": f, "target": f, "confirmed": True} for d in datasets for f in d.fields])
+
+
+def stock_preview():
+    datasets = [parse_file(name, raw, f"source_{i}") for i, (name, raw) in enumerate(stock_data(), 1)]
+    plan = stock_plan(datasets)
+    preview = build_preview(datasets, plan)
+    preview["review_plan"] = plan.model_dump(by_alias=True)
+    return datasets, preview
+
+
+def settings(layout="grouped"):
+    return {"layout": layout, "group_fields": ["ticker"], "source_key": "docify_key", "key_fields": ["ticker", "date"], "update_field": "close"}
+
+
+def test_composite_identity_types_delimiters_timezones_and_stock_count():
+    assert composite_key({"a": "x|y", "b": "z"}, ["a", "b"]) != composite_key({"a": "x", "b": "y|z"}, ["a", "b"])
+    assert composite_key({"a": 1, "b": "01"}, ["a", "b"]) != composite_key({"a": "1", "b": "01"}, ["a", "b"])
+    instant = datetime(2026, 6, 25, tzinfo=timezone.utc)
+    assert composite_key({"d": instant}, ["d"]) == composite_key({"d": instant.astimezone(timezone(timedelta(hours=-4)))}, ["d"])
+    for bad in (None, "", True, 1.2):
+        with pytest.raises(ValueError): composite_key({"a": bad}, ["a"])
+    datasets, preview = stock_preview()
+    assert preview["summary"]["accepted"] == 506
+    assert not preview["rejected"] and not preview["duplicates"]
+    assert len({e["document"]["docify_key"] for e in preview["accepted"]}) == 506
+    reversed_preview = build_preview(list(reversed(datasets)), stock_plan(datasets))
+    assert {e["document"]["docify_key"] for e in preview["accepted"]} == {e["document"]["docify_key"] for e in reversed_preview["accepted"]}
+    schema = TargetSchema.model_validate(preview["schema"])
+    assert schema.record_key_fields == ["ticker", "date"] and schema.record_key == "docify_key"
+    assert "record_key_fields" not in TargetSchema(fields=[{"name": "id"}]).model_dump()
+
+
+def test_grouped_materialization_preserves_earlier_rows_and_unknown_child_fields():
+    _, source = stock_preview()
+    grouped = layouts.materialize(source, settings())
+    assert grouped["summary"]["logical_records"] == 506 and len(grouped["accepted"]) == 5
+    existing = {e["document"][layouts.GROUP_KEY]: BSON.encode(e["document"]) for e in grouped["accepted"]}
+    existing = {k: BSON(v).decode(codec_options=CodecOptions(tz_aware=True)) for k, v in existing.items()}
+    partial = deepcopy(source); partial["accepted"] = partial["accepted"][:1]
+    identity = layouts._group_id(partial["accepted"][0]["document"], ["ticker"])
+    first = existing[identity][layouts.RECORDS][0]
+    first["user_note"] = "preserve"
+    updated = layouts.materialize(partial, settings(), existing)
+    assert len(updated["accepted"][0]["document"][layouts.RECORDS]) == 101
+    assert updated["accepted"][0]["document"][layouts.RECORDS][0]["user_note"] == "preserve"
+    assert updated["summary"]["logical_changes"] == 0
+
+
+@pytest.mark.parametrize("changes", [{"weights": {"lookup": float("nan")}}, {"growth_factor": float("inf")}, {"group_fields": ["ticker", "ticker"]}])
+def test_layout_request_rejects_invalid_settings(changes):
+    with pytest.raises(ValueError):
+        layouts.SelectionRequest(preview_id="a", destination={"database": "test", "collection": "quotes"}, group_fields=["ticker"], **changes) if "group_fields" not in changes else layouts.SelectionRequest(preview_id="a", destination={"database":"test", "collection":"quotes"}, **changes)
+
+
+@pytest.fixture
+def live(monkeypatch):
+    uri = os.getenv("DOCIFY_TEST_MONGODB_URI")
+    if not uri: pytest.skip("Native MongoDB acceptance is opt-in")
+    from pymongo import MongoClient
+    name = "docify_test_" + uuid.uuid4().hex
+    monkeypatch.setenv("MONGODB_URI", uri)
+    SESSIONS.clear()
+    with MongoClient(uri, tz_aware=True) as mongo, TestClient(app, base_url="http://127.0.0.1") as client:
+        try: yield client, mongo[name], uri
+        finally: mongo.drop_database(name); SESSIONS.clear()
+
+
+def ready(client, files=None):
+    response = client.post("/api/analyze", files=[("files", (name, raw, "text/csv")) for name, raw in (files or stock_data())])
+    assert response.status_code == 200, response.text
+    analysis = response.json(); sid = analysis["session_id"]
+    schema = analysis["schema"]; schema["record_key_fields"] = ["ticker", "date"]; schema["record_key"] = "docify_key"
+    plan = {"schema": schema, "reviewed": True, "mappings": [{k: m[k] for k in ("dataset_id", "source", "target")} | {"confirmed": True} for m in analysis["mappings"]]}
+    response = client.post(f"/api/sessions/{sid}/preview", json=plan)
+    assert response.status_code == 200, response.text
+    return sid, response.json()["preview_id"]
+
+
+def run_import(client, sid, pid, destination):
+    response = client.post(f"/api/sessions/{sid}/compare", json={"preview_id": pid, "destination": destination})
+    assert response.status_code == 200, response.text
+    review = response.json()
+    assert review["destination_validation"]["status"] in {"passed", "no_writes"}, review
+    assert review["unique_validation"]["status"] in {"passed", "no_writes"}, review
+    assert all(v >= 0 for v in review["timings_seconds"].values())
+    response = client.post(f"/api/sessions/{sid}/import", json={"preview_id": pid, "comparison_id": review["comparison_id"], "confirm_write": True, "confirm_changes": True})
+    assert response.status_code == 200, response.text
+    result = response.json(); assert result["complete"], result
+    assert "total_seconds" in result["timings_seconds"]
+    history = client.get(f"/api/imports/{result['run_id']}").json()
+    assert "timings_seconds" in history["report"]
+    return result
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_native_506_first_import_zero_write_replay_one_quote_update(live, grouped):
+    client, database, uri = live
+    destination = {"database": database.name, "collection": "quotes"}
+    sid, pid = ready(client)
+    if grouped:
+        preview = SESSIONS[sid]["previews"][pid]
+        SESSIONS[sid]["previews"][pid] = layouts.materialize(preview, settings())
+    first = run_import(client, sid, pid, destination)
+    assert first["inserted"] == (5 if grouped else 506)
+    assert database.quotes.count_documents({}) == (5 if grouped else 506)
+    replay = run_import(client, sid, pid, destination)
+    assert replay["attempted"] == replay["inserted"] == replay["modified"] == 0
+    files = stock_data(); name, raw = files[0]
+    lines = raw.decode().splitlines(); cells = lines[1].split(","); cells[-1] = str(float(cells[-1]) + 1); lines[1] = ",".join(cells)
+    # Only one quote is uploaded; all other destination quotes must survive.
+    changed = ("\n".join(lines[:2]) + "\n").encode()
+    sid2, pid2 = ready(client, [(name, changed)])
+    result = run_import(client, sid2, pid2, destination)
+    assert result["attempted"] == result["modified"] == 1 and result["inserted"] == 0
+    if grouped:
+        source = layouts.canonical(SESSIONS[sid]["previews"][pid])
+        assert len(layouts._facts(database.quotes, source, settings())) == 506
+        assert result["logical_changes"] == 1
+    else:
+        assert database.quotes.count_documents({}) == 506
+        indexes = list(database.quotes.list_indexes())
+        assert any(i.get("unique") and list(i["key"]) == ["ticker", "date"] for i in indexes)
+
+
+def test_native_measure_selects_minimum_checks_equivalence_and_leaves_destination(live):
+    client, database, uri = live
+    database.destination.insert_one({"sentinel": True})
+    before = database.destination.find_one({})
+    sid, pid = ready(client)
+    payload = {"preview_id": pid, "destination": {"database": database.name, "collection": "new_quotes"}, "group_fields": ["ticker"], "update_field": "close", "confirm_temporary_writes": True, "iterations": 3}
+    response = client.post(f"/api/sessions/{sid}/select-layout", json=payload)
+    assert response.status_code == 200, response.text
+    result = response.json(); report = result["report"]
+    assert report["goal"] == "workload" and report["logical_records"] == 506
+    assert len(report["candidates"]) == 2 and all(len(c["trials"]) == 3 for c in report["candidates"])
+    winner = min(report["candidates"], key=lambda c: c["score_ms"])
+    assert report["selected"]["layout"] == winner["layout"]
+    assert result["preview"]["layout"] == report["selected"]
+    assert database.destination.find_one({}) == before
+    assert database.list_collection_names() == ["destination"]
+    assert report["temporary_collections_removed"]
+    assert client.get(f"/api/sessions/{sid}/layout-report").status_code == 200
+    # Save flat-source pipelines, including keys and selected representation.
+    saved = client.post(f"/api/sessions/{sid}/pipelines", json={"preview_id": result["preview"]["preview_id"], "name": "Stock quotes", "destination": payload["destination"]})
+    assert saved.status_code == 200, saved.text
+    saved = saved.json()
+    assert saved["plan"]["assembly"] == "append"
+    assert saved["plan"]["physical_layout"] == report["selected"]
+    assert saved["plan"]["sources"][0]["schema"]["record_key_fields"] == ["ticker", "date"]
+
+
+def test_native_insert_workload_cleanup_and_growth_exclusion(live):
+    client, database, uri = live
+    _, source = stock_preview()
+    request = layouts.SelectionRequest(preview_id="test", destination={"database": database.name, "collection": "quotes"},
+        group_fields=["ticker"], update_field="close", confirm_temporary_writes=True, iterations=3,
+        weights={"lookup": 0., "group_read": 0., "summary": 0., "update": 0., "insert": 1.}, growth_factor=100.)
+    report = layouts.measure(source, request, database)
+    assert report["candidates"][0]["eligible"]
+    assert not report["candidates"][1]["eligible"]
+    assert not database.list_collection_names()
+
+
+def test_native_compound_unique_existing_collision_blocks_import(live):
+    client, database, uri = live
+    sid, pid = ready(client)
+    example = SESSIONS[sid]["previews"][pid]["accepted"][0]["document"]
+    legacy = {"ticker": example["ticker"], "date": example["date"]}
+    database.quotes.insert_many([{**legacy, "docify_key": "old1"}, {**legacy, "docify_key": "old2"}])
+    response = client.post(f"/api/sessions/{sid}/compare", json={"preview_id": pid, "destination": {"database": database.name,"collection":"quotes"}})
+    assert response.status_code == 200, response.text
+    review = response.json(); assert review["unique_validation"]["status"] == "blocked"
+    assert any(i["kind"] == "index_build" for i in review["unique_validation"]["issues"])
+    response = client.post(f"/api/sessions/{sid}/import", json={"preview_id":pid,"comparison_id":review["comparison_id"],"confirm_write":True,"confirm_changes":True})
+    assert response.status_code == 409
+    assert database.quotes.count_documents({}) == 2
+
+
+def test_native_grouped_concurrent_change_is_not_overwritten(live):
+    client, database, uri = live
+    sid, pid = ready(client)
+    SESSIONS[sid]["previews"][pid] = layouts.materialize(SESSIONS[sid]["previews"][pid],settings())
+    destination = {"database":database.name,"collection":"quotes"}
+    run_import(client,sid,pid,destination)
+    # New incoming quote changes one business value, then destination changes after comparison.
+    canonical = layouts.canonical(SESSIONS[sid]["previews"][pid]); canonical["accepted"][0]["document"]["close"] += 1
+    SESSIONS[sid]["previews"][pid] = layouts.materialize(canonical,settings())
+    review = client.post(f"/api/sessions/{sid}/compare",json={"preview_id":pid,"destination":destination}).json()
+    group = database.quotes.find_one({"ticker":"AAA"})
+    database.quotes.update_one({"_id":group["_id"]},{"$set":{f"{layouts.RECORDS}.0.close": 999.}})
+    response = client.post(f"/api/sessions/{sid}/import",json={"preview_id":pid,"comparison_id":review["comparison_id"],"confirm_write":True,"confirm_changes":True})
+    assert response.status_code == 409, response.text
+    assert database.quotes.find_one({"_id":group["_id"]})[layouts.RECORDS][0]["close"] == 999.
+
+
+def test_native_layout_measurement_failure_cleans_only_owned_collections(live, monkeypatch):
+    client,database,uri=live
+    database.sentinel.insert_one({"keep":True})
+    _,source=stock_preview()
+    request=layouts.SelectionRequest(preview_id="x",destination={"database":database.name,"collection":"quotes"},group_fields=["ticker"],update_field="close",confirm_temporary_writes=True,iterations=3)
+    def fail(*args): raise ValueError("Injected operation failure")
+    monkeypatch.setattr(layouts,"_operation",fail)
+    with pytest.raises(ValueError,match="Injected operation failure"): layouts.measure(source,request,database)
+    assert database.list_collection_names() == ["sentinel"]
+
+
+def test_native_database_import_goal_and_existing_layout_guard(live):
+    client,database,uri=live
+    _,source=stock_preview()
+    request=layouts.SelectionRequest(preview_id="x",destination={"database":database.name,"collection":"quotes"},group_fields=["ticker"],goal="database-import",confirm_temporary_writes=True,iterations=3)
+    report=layouts.measure(source,request,database)
+    assert all(t["weighted_ms"] == t["database_import_ms"] and not t["operation_ms"] for c in report["candidates"] for t in c["trials"])
+    assert report["input_sha256"]
+    destination=request.destination.model_dump(); layouts.catalog_write(uri,destination,settings("grouped"))
+    with pytest.raises(ValueError,match="different saved layout"):
+        layouts.prepare_destination(layouts.materialize(source,settings("flat")),database.quotes,uri,destination)
+
+
+def test_composite_merge_preserves_conflicts_for_user_review():
+    from docify.merge import build_merge_preview
+    from docify.models import MergePlan
+    dataset=parse_file("same.csv",b"ticker,date,close\nA,2026-01-01,1\nA,2026-01-01,2", "main")
+    schema={"record_key_fields":["ticker","date"],"fields":[{"name":"ticker"},{"name":"date","type":"date"},{"name":"close","type":"number"}]}
+    plan=MergePlan(main_dataset_id="main",reviewed=True,sources=[{"dataset_id":"main","schema":schema,"mappings":[{"dataset_id":"main","source":f,"target":f,"confirmed":True} for f in dataset.fields]}])
+    result=build_merge_preview([dataset],plan)
+    assert result["summary"]["unresolved_conflicts"] == 1 and not result["accepted"]
+
+
+def test_grouping_must_be_part_of_immutable_record_identity():
+    _,source=stock_preview()
+    unsafe=settings(); unsafe["group_fields"]=["other_label"]
+    source["schema"]["fields"].append({"name":"other_label","type":"string"})
+    for e in source["accepted"]: e["document"]["other_label"]="mutable"
+    with pytest.raises(ValueError,match="immutable record identity"):
+        layouts.materialize(source,unsafe)
+
+
+def test_native_cleanup_preserves_replaced_temporary_collection(live,monkeypatch):
+    client,database,uri=live
+    _,source=stock_preview()
+    replaced=[]
+    def replace(collection,*args):
+        name=collection.name
+        database.drop_collection(name)
+        database.create_collection(name)
+        database[name].insert_one({"replacement":True})
+        replaced.append(name)
+        raise ValueError("Injected replacement")
+    monkeypatch.setattr(layouts,"_operation",replace)
+    request=layouts.SelectionRequest(preview_id="x",destination={"database":database.name,"collection":"quotes"},group_fields=["ticker"],update_field="close",confirm_temporary_writes=True,iterations=3)
+    with pytest.raises(ValueError,match="cleanup needs attention"):
+        layouts.measure(source,request,database)
+    assert len(replaced)==1 and database[replaced[0]].find_one({"replacement":True})

@@ -50,7 +50,7 @@ function trackWorkspaceOperation(sessionId, operation) {
     try {
       const data = await api(`/api/sessions/${sessionId}/progress`);
       if (data.status === "idle") return;
-      if (data.operation !== (operation === "compare" ? "comparison" : "import")) return;
+      if (data.operation !== (operation === "compare" ? "comparison" : operation === "select-layout" ? "layout-selection" : "import")) return;
       $("progress-stage").textContent = `${data.stage}${data.status === "completed" ? " — complete" : data.status === "needs_attention" ? " — review the outcome" : data.status === "failed" ? " — stopped" : ""}`;
       $("progress-detail").textContent = `${data.elapsed_seconds.toFixed(1)} seconds elapsed${Number.isFinite(data.total) ? ` · ${data.completed || 0} of ${data.total} documents processed` : ""}${data.chunks_total ? ` · chunk ${data.chunk || 0} of ${data.chunks_total}` : ""}`;
       if (data.total > 0) { $("progress-bar").max = data.total; $("progress-bar").value = data.completed || 0; }

@@ -9,14 +9,26 @@ from .pipeline_models import ApplyPipelineRequest, RoleSignature, ColumnSignatur
 from .pipeline_store import PipelineConflict, get_pipeline, list_pipelines, save_definition, state_directory
 
 def save_pipeline(preview, datasets, name, destination, pipeline_id=None, expected_version=None):
-    if preview.get("mode") != "merge" or "merge_plan" not in preview:
-        raise ValueError("Validate a merge workflow before saving a pipeline")
+    if "merge_plan" not in preview:
+        if preview.get("mode", "flat") != "flat":
+            raise ValueError("Validate a workflow before saving a pipeline")
+        review = preview.get("review_plan")
+        if not review:
+            raise ValueError("Validate this flat workflow again before saving")
+        used = {m["dataset_id"] for m in review["mappings"]}
+        preview = {**preview, "merge_plan": {"assembly": "append", "main_dataset_id": next(d.id for d in datasets if d.id in used),
+            "sources": [{"dataset_id": d.id, "schema": review["schema"],
+                "mappings": [m for m in review["mappings"] if m["dataset_id"] == d.id]} for d in datasets if d.id in used],
+            "ignored_datasets": [d.id for d in datasets if d.id not in used], "reviewed": True}}
     if preview["summary"].get("unresolved_conflicts"):
         raise ValueError("Resolve or reject every conflict before saving the workflow")
     name = name.strip()
     if not name:
         raise ValueError("Enter a pipeline name")
     draft = MergePlan.model_validate(preview["merge_plan"])
+    if preview.get("layout"):
+        from .models import PhysicalLayoutPolicy
+        draft.physical_layout = PhysicalLayoutPolicy.model_validate(preview["layout"])
     dataset_lookup = {d.id: d for d in datasets}
     role_ids = {s.dataset_id: f"role_{i}" for i, s in enumerate(draft.sources, 1)}
     roles = []

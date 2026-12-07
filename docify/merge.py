@@ -27,6 +27,23 @@ def build_merge_preview(datasets, plan: MergePlan):
         raise ValueError("Review the schemas, mappings, relationships, and snapshot behavior before previewing")
     by_id = {d.id: d for d in datasets}
     sources = {s.dataset_id: s for s in plan.sources}
+    if plan.assembly == "append":
+        if len(sources) != len(plan.sources) or plan.relationships or plan.main_dataset_id not in sources:
+            raise ValueError("Append workflows require unique source roles and no relationships")
+        if set(sources) & set(plan.ignored_datasets) or set(sources) | set(plan.ignored_datasets) != set(by_id):
+            raise ValueError("Explicitly include or ignore every uploaded dataset")
+        target = sources[plan.main_dataset_id].schema_
+        if any(s.schema_.model_dump() != target.model_dump() for s in sources.values()):
+            raise ValueError("Append source roles must share the same target schema and record key")
+        result = build_preview([by_id[sid] for sid in sources], ReviewPlan(schema=target,
+            mappings=[m for s in sources.values() for m in s.mappings], reviewed=True))
+        result.update(mode="flat", merge_plan=plan.model_dump(by_alias=True),
+            review_plan={"schema": target.model_dump(), "reviewed": True,
+                "mappings": [m.model_dump() for source in sources.values() for m in source.mappings]})
+        if plan.physical_layout:
+            from .physical_layouts import materialize
+            result = materialize(result, plan.physical_layout.model_dump())
+        return result
     related = {r.dataset_id: r for r in plan.relationships}
     if len(sources) != len(plan.sources) or len(related) != len(plan.relationships):
         raise ValueError("Each dataset may have only one source plan and one relationship")
@@ -41,7 +58,9 @@ def build_merge_preview(datasets, plan: MergePlan):
     if not main_schema.record_key:
         raise ValueError("Choose a required, non-nullable main record key")
     root_key = main_schema.record_key
-    key_spec = next(f for f in main_schema.fields if f.name == root_key)
+    key_spec = next((f for f in main_schema.fields if f.name == root_key), None)
+    if key_spec is None and main_schema.record_key_fields:
+        key_spec = FieldSpec(name=root_key, type="string", required=True, nullable=False)
     targets = [r.target for r in plan.relationships]
     if len(targets) != len(set(targets)) or set(targets) & {f.name for f in main_schema.fields}:
         raise ValueError("Relationship destinations must be unique and must not overwrite main fields")
@@ -78,21 +97,21 @@ def build_merge_preview(datasets, plan: MergePlan):
         # Individual conversion uses the v0.1 engine, without its first-wins key policy.
         schema.record_key = None
         schemas[sid] = schema
-    output_schema = TargetSchema(fields=output_fields, record_key=root_key)
+    output_schema = TargetSchema(fields=output_fields, record_key=root_key, record_key_fields=main_schema.record_key_fields)
     converted, rejected, duplicates, unmatched, conflicts = {}, [], [], [], []
     invalid_keys = defaultdict(set)
     for sid, source in sources.items():
         if any(m.dataset_id != sid for m in source.mappings):
             raise ValueError("Mappings in a source plan must belong to that dataset")
         review = ReviewPlan(schema=schemas[sid], mappings=source.mappings, reviewed=True)
-        preview = build_preview([by_id[sid]], review)
+        preview = build_preview([by_id[sid]], review, deduplicate_keys=False)
         converted[sid] = preview["accepted"]
         rejected.extend({**e, "stage": "source"} for e in preview["rejected"])
         join_field = root_key if sid == plan.main_dataset_id else related[sid].foreign_key
         join_source = next((m.source for m in source.mappings if m.target == join_field), None)
-        if join_source is None:
+        if join_source is None and not sources[sid].schema_.record_key_fields:
             raise ValueError(f"Map a source field to join key {join_field}")
-        join_spec = next(f for f in schemas[sid].fields if f.name == join_field)
+        join_spec = next((f for f in schemas[sid].fields if f.name == join_field), key_spec)
         raw_lookup = {(r.file_name, r.location): r for r in by_id[sid].records}
         for rejected_entry in preview["rejected"]:
             r = raw_lookup[(rejected_entry["source"]["file_name"], rejected_entry["source"]["location"])]
@@ -228,7 +247,7 @@ def build_merge_preview(datasets, plan: MergePlan):
     if set(resolutions) != used_resolutions:
         raise ValueError("A conflict resolution is stale or unknown; clear resolutions and review again")
     unresolved = sum(not c["resolved"] for c in conflicts)
-    return {"mode": "merge", "summary": {"total": sum(len(d.records) for d in datasets),
+    result = {"mode": "merge", "summary": {"total": sum(len(d.records) for d in datasets),
             "main_records": len(by_id[plan.main_dataset_id].records), "accepted": len(accepted),
             "rejected": len(rejected), "duplicates": len(duplicates), "unmatched": len(unmatched),
             "conflicts": len(conflicts), "unresolved_conflicts": unresolved,
@@ -237,3 +256,8 @@ def build_merge_preview(datasets, plan: MergePlan):
             "accepted": accepted, "rejected": rejected, "duplicates": duplicates, "unmatched": unmatched,
             "conflicts": conflicts, "schema": output_schema.model_dump(), "validator": validator_for(output_schema),
             "snapshot_fields": targets, "merge_plan": plan.model_dump(by_alias=True)}
+
+    if plan.physical_layout:
+        from .physical_layouts import materialize
+        result = materialize(result, plan.physical_layout.model_dump())
+    return result

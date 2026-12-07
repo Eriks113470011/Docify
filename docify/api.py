@@ -7,6 +7,7 @@ import os
 import threading
 import time
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
@@ -39,10 +40,20 @@ from .unique_check import attach_unique_check
 from .preview_browser import browse_preview
 from . import workspace_progress
 from .design_advice import DesignAdviceRequest, advise
+from .mongo_clients import client_for, close_clients
+from . import physical_layouts
 
 load_configuration()
 
-app = FastAPI(title="Docify", version=__version__, description="Reviewable ingestion into MongoDB", docs_url=None, redoc_url=None)
+@asynccontextmanager
+async def application_lifespan(app):
+    try:
+        yield
+    finally:
+        close_clients()
+
+
+app = FastAPI(title="Docify", version=__version__, description="Reviewable ingestion into MongoDB", docs_url=None, redoc_url=None, lifespan=application_lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 STATIC = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -202,7 +213,7 @@ def connection_status():
               "message": "MongoDB is not configured. Previews and exports remain available."}
     if uri:
         try:
-            with MongoClient(uri, serverSelectionTimeoutMS=3000, connectTimeoutMS=3000, socketTimeoutMS=3000) as client:
+            with client_for(uri) as client:
                 client.admin.command("ping")
             result.update(connected=True, message="MongoDB server is reachable. Destination permissions and rules are checked during comparison and import.")
         except (PyMongoError, ValueError) as error:
@@ -547,26 +558,98 @@ def store_preview(session, result):
         result["matching"] = dict(session.get("matching", {"method": "rules"}))
         if result.get("mode") == "merge" and not session.get("pipeline_context"):
             result["matching"] = {"method": "rules-and-reviewed-relationships"}
-        if result.get("mode") == "merge" and session.get("pipeline_context"):
+        if session.get("pipeline_context"):
             result["pipeline_context"] = dict(session["pipeline_context"])
+    return preview_payload(preview_id, result)
+
+
+def preview_payload(preview_id, result):
     payload = {"preview_id": preview_id, "summary": result["summary"], "schema": result["schema"],
                "accepted": result["accepted"][:100], "rejected": result["rejected"][:100],
                "duplicates": result["duplicates"][:100], "validator": result["validator"], "sample_limit": 100,
                "mode": result.get("mode", "flat"), "unmatched": result.get("unmatched", [])[:100],
-               "matching": result.get("matching")}
+               "matching": result.get("matching"), "layout": result.get("layout"), "layout_report": result.get("layout_report"), "timings_seconds": result.get("timings_seconds")}
     # Unresolved conflicts take priority so large sessions can be reviewed in batches.
     payload["conflicts"] = sorted(result.get("conflicts", []), key=lambda c: c["resolved"])[:100]
     return json.loads(dumps(payload))
 
 
+@app.post("/api/sessions/{session_id}/select-layout")
+def select_layout(session_id: str, request: physical_layouts.SelectionRequest):
+    session = session_for(session_id)
+    result = preview_for(session_id, request.preview_id)
+    uri = os.getenv("MONGODB_URI", "").strip()
+    if not uri:
+        raise HTTPException(400, "Configure MongoDB before measuring layouts")
+    with LOCK:
+        try:
+            notify = workspace_progress.start(session, "layout-selection", LOCK)
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
+        session["importing"] = True
+    status = "failed"
+    connected = False
+    try:
+        with client_for(uri) as client:
+            client.admin.command("ping")
+            database = client[request.destination.database]
+            connected = True
+            report = physical_layouts.measure(result, request, database, notify)
+            destination = request.destination.model_dump()
+            known = physical_layouts.catalog_read(uri, destination)
+            occupied = database[request.destination.collection].find_one({}, {"_id": 1}) is not None
+            compatible = not occupied or known and known["layout"] == report["selected"]["layout"] and known["group_fields"] == report["selected"]["group_fields"]
+            if occupied and not known and report["selected"]["layout"] == "flat":
+                compatible = True
+            report["applied_to_preview"] = bool(compatible)
+            if not compatible:
+                report["note"] = "The fastest measured design differs from this existing collection. Choose a new collection to use it; no existing documents were reorganized."
+                report["sha256"] = hashlib.sha256(dumps({k: v for k, v in report.items() if k != "sha256"}, sort_keys=True).encode()).hexdigest()
+                session["layout_report"] = report
+                status = "completed"
+                return {"report": report, "preview": None}
+            report["sha256"] = hashlib.sha256(dumps({k: v for k, v in report.items() if k != "sha256"}, sort_keys=True).encode()).hexdigest()
+            prepared = physical_layouts.materialize(physical_layouts.canonical(result), report["selected"])
+            prepared["layout_destination"] = destination
+            prepared["layout_report"] = report
+        status = "completed"
+    except (ValueError, TypeError) as error:
+        raise HTTPException(400, str(error) if connected else "Check the MongoDB connection settings before measuring layouts") from error
+    except OSError as error:
+        raise HTTPException(503, "Local layout settings are unavailable; check the state directory") from error
+    except Exception as error:
+        from pymongo.errors import PyMongoError
+        if isinstance(error, PyMongoError):
+            raise HTTPException(503, mongo_failure_message(error, "comparison")) from error
+        raise
+    finally:
+        with LOCK:
+            session["importing"] = False
+            workspace_progress.finish(session, status, LOCK)
+    session["layout_report"] = report
+    return {"report": report, "preview": store_preview(session, prepared)}
+
+
+@app.get("/api/sessions/{session_id}/layout-report")
+def layout_report(session_id: str):
+    report = session_for(session_id).get("layout_report")
+    if report is None:
+        raise HTTPException(404, "Measure layouts before downloading a report")
+    return Response(dumps(report, indent=2), media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="docify-layout-measurement.json"'})
+
+
 @app.post("/api/sessions/{session_id}/preview")
 def preview(session_id: str, plan: ReviewPlan):
+    started = time.perf_counter()
     session = session_for(session_id)
     if session.get("matcher") is not None and any(not mapping.confirmed for mapping in plan.mappings):
         raise HTTPException(400, "Confirm every enhanced mapping or explicit skip before validating")
     session = session_for(session_id)
     try:
         result = build_preview(session["datasets"], plan)
+        result["review_plan"] = plan.model_dump(by_alias=True)
+        result["timings_seconds"] = {"validation_seconds": time.perf_counter() - started}
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
     return store_preview(session, result)
@@ -613,7 +696,7 @@ def export(session_id: str, preview_id: str, kind: str):
     result = preview_for(session_id, preview_id)
     if kind == "documents":
         data = [extended(mongo_document(entry)) for entry in result["accepted"]]
-    elif kind in {"rejected", "duplicates", "schema", "validator", "unmatched", "conflicts", "merge_plan", "database_review", "destination_validation", "unique_validation"}:
+    elif kind in {"rejected", "duplicates", "schema", "validator", "unmatched", "conflicts", "merge_plan", "database_review", "destination_validation", "unique_validation", "layout_report"}:
         if kind not in result:
             raise HTTPException(404, "This export is only available for a merge preview")
         data = result[kind]
@@ -625,14 +708,27 @@ def export(session_id: str, preview_id: str, kind: str):
                     headers={"Content-Disposition": f'attachment; filename="docify-{kind}.json"'})
 
 
+def prepare_layout_write(collection, preview, uri, destination):
+    settings = preview.get("layout")
+    if not settings:
+        return
+    known = physical_layouts.catalog_read(uri, destination)
+    if known and any(known[k] != settings[k] for k in ("layout", "group_fields", "source_key", "key_fields")):
+        raise ValueError("Destination layout changed; compare again before importing")
+    physical_layouts.add_indexes(collection, preview)
+    physical_layouts.catalog_write(uri, destination, settings)
+
+
 @app.post("/api/sessions/{session_id}/compare")
 def database_compare(session_id: str, request: CompareRequest):
+    request_started = time.perf_counter()
+    timings = {}
     session = session_for(session_id)
     result = preview_for(session_id, request.preview_id)
     uri = os.getenv("MONGODB_URI", "").strip()
     if not uri:
         raise HTTPException(409, "Configure MONGODB_URI before comparing the database; previews and exports work offline")
-    from pymongo import MongoClient,ReadPreference
+    from pymongo import ReadPreference
     from pymongo.errors import PyMongoError
     stage = "connection"
     update_progress = None
@@ -652,16 +748,32 @@ def database_compare(session_id: str, request: CompareRequest):
         context = result.get("pipeline_context")
         if context and get_pipeline(context["id"]).version != context["version"]:
             raise PipelineConflict("Saved pipeline changed; reload it before reviewing database changes")
-        with MongoClient(uri, serverSelectionTimeoutMS=5000, connectTimeoutMS=5000, socketTimeoutMS=30000, tz_aware=True) as client:
+        started = time.perf_counter()
+        with client_for(uri) as client:
             client.admin.command("ping")
+            timings["connection_seconds"] = time.perf_counter() - started
             stage = "comparison"
             collection=client[request.destination.database][request.destination.collection].with_options(read_preference=ReadPreference.PRIMARY)
+            destination = request.destination.model_dump()
+            if result.get("layout_destination") and result["layout_destination"] != destination:
+                raise ValueError("The measured layout belongs to another destination; measure again or revalidate")
+            prepared = physical_layouts.prepare_destination(result, collection, uri, destination)
+            if prepared is not result:
+                result.clear(); result.update(prepared)
             update_progress("Comparing destination documents")
+            started = time.perf_counter()
             review = compare_preview(result,collection)
+            timings["comparison_seconds"] = time.perf_counter() - started
             update_progress("Checking destination rules")
+            started = time.perf_counter()
             attach_preflight(result,collection,review)
+            timings["destination_check_seconds"] = time.perf_counter() - started
             update_progress("Checking unique values across the complete batch")
+            started = time.perf_counter()
             attach_unique_check(result,collection,review,mode="batched",max_writes=25_000)
+            timings["unique_check_seconds"] = time.perf_counter() - started
+        timings["total_seconds"] = time.perf_counter() - request_started
+        review["report"]["timings_seconds"] = timings
         comparison_id = uuid.uuid4().hex
         from datetime import datetime, timezone, timedelta
         report = {**review["report"], "comparison_id": comparison_id, "preview_id": request.preview_id,
@@ -679,7 +791,8 @@ def database_compare(session_id: str, request: CompareRequest):
         validation=report["destination_validation"]
         unique=report["unique_validation"]
         progress_status = "completed"
-        return {**report, "changes": report["changes"][:100], "unchanged": report["unchanged"][:100], "sample_limit": 100,
+        return {**report, "physical_preview": preview_payload(request.preview_id, result) if result.get("layout") else None,
+                "changes": report["changes"][:100], "unchanged": report["unchanged"][:100], "sample_limit": 100,
                 "unique_validation":{**unique,"issues":unique["issues"][:100],"issue_count":len(unique["issues"]),"sample_limit":100},
                 "destination_validation":{**validation,"issues":validation["issues"][:100],"issue_count":len(validation["issues"]),"sample_limit":100}}
     except (PipelineConflict, ComparisonStale) as error:
@@ -740,6 +853,8 @@ def import_failed_export(run_id: str):
 
 @app.post("/api/sessions/{session_id}/import")
 def import_records(session_id: str, request: ImportRequest):
+    request_started = time.perf_counter()
+    timings = {}
     if not request.confirm_write:
         raise HTTPException(400, "Explicitly confirm the MongoDB write")
     uri = os.getenv("MONGODB_URI", "").strip()
@@ -771,7 +886,7 @@ def import_records(session_id: str, request: ImportRequest):
         except ValueError as error:
             raise HTTPException(409, str(error)) from error
         session["importing"] = True
-    from pymongo import MongoClient,ReadPreference
+    from pymongo import ReadPreference
     from pymongo.errors import PyMongoError
     stage = "connection"
     run_id = None
@@ -780,30 +895,43 @@ def import_records(session_id: str, request: ImportRequest):
         context = review["report"].get("pipeline_context") if review else None
         destination = review["destination"] if review else {"database":os.getenv("DOCIFY_DATABASE","docify_demo"),
                                                           "collection":os.getenv("DOCIFY_COLLECTION","students")}
+        started = time.perf_counter()
         run_id=history.start_run({"destination":destination,"pipeline":context,"preview_id":request.preview_id,
                                  "mode":result.get("mode","flat"),"record_key":result["schema"]["record_key"],
                                  "accepted":len(result["accepted"]),
                                  "matching":result.get("matching"),
+                                 "layout":result.get("layout"),
                                  "destination_validation":({key:value for key,value in review["report"]["destination_validation"].items() if key!="issues"} if review else None),
                                  "unchecked_validation_confirmed":bool(review and review["report"]["destination_validation"]["requires_unchecked_confirmation"] and request.confirm_unchecked_validation),
                                  "unique_validation":({key:value for key,value in review["report"]["unique_validation"].items() if key!="issues"} if review else None),
                                  "unchecked_indexes_confirmed":bool(review and review["report"]["unique_validation"]["requires_unchecked_confirmation"] and request.confirm_unchecked_indexes),
                                  "plan_hash":hashlib.sha256(dumps(result.get("merge_plan",result["schema"]),sort_keys=True).encode()).hexdigest()})
+        timings["journal_start_seconds"] = time.perf_counter() - started
         if context and get_pipeline(context["id"]).version != context["version"]:
             raise ComparisonStale("Saved pipeline changed since the review; reload it and compare again. No document writes were attempted.")
-        with MongoClient(uri, serverSelectionTimeoutMS=5000, connectTimeoutMS=5000, socketTimeoutMS=30000, tz_aware=True, retryWrites=False) as client:
+        started = time.perf_counter()
+        with client_for(uri) as client:
             # Separate connection/authentication failures from a possibly partial import.
             client.admin.command("ping")
+            timings["connection_seconds"] = time.perf_counter() - started
             stage = "import"
             if review is not None:
                 collection=client[destination["database"]][destination["collection"]].with_options(read_preference=ReadPreference.PRIMARY)
                 report=import_comparison(result,collection,review,request.batch_size,
                                          allow_unchecked_indexes=request.confirm_unchecked_indexes,
                                          allow_unchecked_validation=request.confirm_unchecked_validation,
-                                         progress=update_progress)
+                                         progress=update_progress, timings=timings,
+                                         destination_ready=lambda c, p: prepare_layout_write(c, p, uri, destination))
             else:
                 report=import_preview(result,client[destination["database"]][destination["collection"]],request.batch_size)
+        report["timings_seconds"] = timings
+        if result.get("layout"):
+            report["layout"] = result["layout"]
+            report["logical_records"] = result["summary"].get("logical_records", len(result["accepted"]))
+            report["logical_changes"] = result["summary"].get("logical_changes")
+        timings["total_seconds"] = time.perf_counter() - request_started
         saved=record_import_outcome(run_id,report)
+        timings["total_seconds"] = time.perf_counter() - request_started
         progress_status = "completed" if report.get("complete") else "needs_attention"
         public=history.public_report(report)
         public["failed_total"]=len(public["failed"])

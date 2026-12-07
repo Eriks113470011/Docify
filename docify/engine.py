@@ -163,6 +163,9 @@ def validator_for(schema: TargetSchema) -> dict:
     properties = {field.name: rule_for(field) for field in schema.fields}
     body = {"bsonType": "object", "properties": properties}
     required = [field.name for field in schema.fields if field.required]
+    if schema.record_key_fields:
+        properties["docify_key"] = {"bsonType": "string"}
+        required.append("docify_key")
     if required:
         body["required"] = required
     return {"$jsonSchema": body}
@@ -190,7 +193,7 @@ def validate_plan(datasets: list[Dataset], plan: ReviewPlan):
         targets.add(pair)
 
 
-def build_preview(datasets: list[Dataset], plan: ReviewPlan) -> dict:
+def build_preview(datasets: list[Dataset], plan: ReviewPlan, *, deduplicate_keys=True) -> dict:
     validate_plan(datasets, plan)
     schema = plan.schema_
     by_dataset = {}
@@ -228,6 +231,15 @@ def build_preview(datasets: list[Dataset], plan: ReviewPlan) -> dict:
                                       "date_format": field.date_format if field.type == "date" else None})
                 except (ValueError, TypeError, OverflowError) as error:
                     errors.append({"field": target, "code": "conversion", "message": str(error)})
+            if schema.record_key_fields and not errors:
+                try:
+                    from .record_keys import composite_key
+                    document["docify_key"] = composite_key(document, schema.record_key_fields)
+                    decisions.append({"source_field": list(schema.record_key_fields), "target_field": "docify_key",
+                                      "target_type": "string", "original": None, "converted": document["docify_key"],
+                                      "generated": "typed-composite-v1"})
+                except ValueError as error:
+                    errors.append({"field": "docify_key", "code": "key_component", "message": str(error)})
             for field in schema.fields:
                 if field.required and field.name not in document and not any(e["field"] == field.name for e in errors):
                     errors.append({"field": field.name, "code": "required", "message": "Required field has no source value"})
@@ -237,7 +249,7 @@ def build_preview(datasets: list[Dataset], plan: ReviewPlan) -> dict:
             if errors:
                 rejected.append({**envelope, "errors": errors})
                 continue
-            if schema.record_key:
+            if schema.record_key and deduplicate_keys:
                 value = document[schema.record_key]
                 key = (type(value).__name__, value)
                 if key in seen:
@@ -260,7 +272,7 @@ def build_preview(datasets: list[Dataset], plan: ReviewPlan) -> dict:
                 rejected.append({**envelope, "errors": [{"field": "*", "code": "document_size", "message": "Document plus provenance exceeds 15 MiB"}]})
                 continue
             accepted.append(entry)
-            if schema.record_key:
+            if schema.record_key and deduplicate_keys:
                 seen[key] = entry
     total = sum(len(dataset.records) for dataset in datasets)
     return {"summary": {"total": total, "accepted": len(accepted), "rejected": len(rejected), "duplicates": len(duplicates)},

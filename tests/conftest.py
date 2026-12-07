@@ -12,8 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture(autouse=True)
 def isolated_state(tmp_path,monkeypatch):
     monkeypatch.setenv("DOCIFY_STATE_DIR",str(tmp_path/"state"))
+    from docify.mongo_clients import close_clients
+    close_clients()
     # Historical fixtures use example routes explicitly. Normal startup does not.
     monkeypatch.setenv("DOCIFY_ENABLE_DEMOS", "1")
+    yield
+    close_clients()
 
 
 @pytest.fixture

@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator, model_serializer
 
 DataType = Literal["string", "integer", "number", "boolean", "date", "object", "array"]
 
@@ -42,6 +42,7 @@ class TargetSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
     fields: list[FieldSpec] = Field(min_length=1, max_length=500)
     record_key: str | None = None
+    record_key_fields: list[str] = Field(default_factory=list, max_length=8)
     reject_unmapped: bool = False
 
     @model_validator(mode="after")
@@ -55,11 +56,29 @@ class TargetSchema(BaseModel):
         names = [field.name for field in self.fields]
         if len(names) != len(set(names)):
             raise ValueError("Target field names must be unique")
-        if self.record_key:
+        if self.record_key_fields:
+            if len(self.record_key_fields) < 2 or len(set(self.record_key_fields)) != len(self.record_key_fields):
+                raise ValueError("Select two to eight different fields for a composite key")
+            if "docify_key" in names or self.record_key not in (None, "docify_key"):
+                raise ValueError("Composite keys reserve the generated field docify_key; rename any conflicting target field")
+            for name in self.record_key_fields:
+                component = next((f for f in self.fields if f.name == name), None)
+                if component is None or component.type not in {"string", "integer", "date"}:
+                    raise ValueError("Key components must be existing string, integer or date fields")
+                component.required, component.nullable = True, False
+            self.record_key = "docify_key"
+        elif self.record_key:
             key = next((field for field in self.fields if field.name == self.record_key), None)
             if not key or key.type not in {"string", "integer"} or not key.required or key.nullable:
                 raise ValueError("record_key must name a required, non-nullable string or integer field")
         return self
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        result = handler(self)
+        if not self.record_key_fields:
+            result.pop("record_key_fields", None)
+        return result
 
 
 class Mapping(BaseModel):
@@ -119,6 +138,15 @@ class MergeResolution(BaseModel):
         return self
 
 
+class PhysicalLayoutPolicy(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    layout: Literal["flat", "grouped"]
+    group_fields: list[str] = Field(min_length=1, max_length=3)
+    source_key: str
+    key_fields: list[str] = Field(default_factory=list, max_length=8)
+    update_field: str | None = None
+
+
 class MergePlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
     main_dataset_id: str
@@ -128,6 +156,17 @@ class MergePlan(BaseModel):
     main_duplicate_policy: Literal["review", "drop_exact"] = "review"
     resolutions: list[MergeResolution] = Field(default_factory=list, max_length=25000)
     reviewed: bool = False
+    assembly: Literal["relationships", "append"] = "relationships"
+    physical_layout: PhysicalLayoutPolicy | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        result = handler(self)
+        if self.physical_layout is None:
+            result.pop("physical_layout", None)
+        if self.assembly == "relationships":
+            result.pop("assembly", None)
+        return result
 
 
 @dataclass

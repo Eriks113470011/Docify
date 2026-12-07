@@ -189,3 +189,10 @@ Flat mode retains the first valid document for a differing repeated key; merge m
 
 This is a local development tool with no accounts. It binds to `127.0.0.1`, checks host headers and blocks cross-origin writes. Do not expose it publicly. Limits: 10 files, 10 MiB/file, 25 MiB/session, 25,000 source records, 500 fields, five concurrent upload sessions, 100 saved pipelines, 100 retained snapshots per pipeline (2 MiB each) and a 64 MiB projected database-read budget per comparison. It is not an end-to-end streaming system or a background-job service.
 
+
+
+## Composite identities and measured layouts
+
+Choose multiple **Record identity** fields when one field alone repeats, for example `ticker` and `date`. Validate the mappings, then use **Measure & select fastest** to compare indexed records against grouped arrays using a declared read/update workload or database-import goal. The selector tests approved temporary collections, verifies equivalent facts and applies the lowest measured eligible cost to the preview. Review and compare that representation before approving the actual import. Save the workflow to retain both identity and layout.
+
+Grouped partial uploads preserve earlier records outside the upload. Their logical-record counts differ from storage-document counts. The feature does not migrate an incompatible existing collection. Full measurement scope, growth limits, permissions, stock acceptance checks, pooling and stage timing definitions are in the [V1.12 guide](../UPGRADE-v1.12.md).
