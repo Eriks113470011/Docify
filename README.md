@@ -2,7 +2,7 @@
 
 **Reviewed data imports into MongoDB, with reproducible schema-matching and database experiments.**
 
-Docify is a local FastAPI application for profiling CSV, Excel and JSON files, reviewing schemas and field mappings, validating records, comparing proposed changes with MongoDB, and explicitly approving imports. It also provides a research CLI for comparing frozen column matchers and measuring the effects of MongoDB document layouts. The current application version is **1.11.0**. Completed research results below remain tied to the frozen V1.10 implementation.
+Docify is a local FastAPI application for profiling CSV, Excel and JSON files, reviewing schemas and field mappings, validating records, comparing proposed changes with MongoDB, and explicitly approving imports. It also provides a research CLI for comparing frozen column matchers and measuring the effects of MongoDB document layouts. The current application version is **1.12.2**. Completed research results below remain tied to the frozen V1.10 implementation.
 
 [Quick start](#quick-start) · [Application guide](docs/USER_GUIDE.md) · [Benchmark results](docs/BENCHMARK_RESULTS.md) · [Reproduction guides](#reproducing-the-experiments) · [Verification](VERIFICATION.md)
 
@@ -14,7 +14,7 @@ Docify is a local FastAPI application for profiling CSV, Excel and JSON files, r
 - **Reuse and audit:** save versioned pipelines, review file/column changes in later batches, search previews, and retain local import history and rejection reports.
 - **Evaluate alternatives:** compare rule, lexical, semantic and measurement-enhanced matchers, and run separate controlled import and physical-layout experiments.
 
-The web application defaults to **rule-based suggestions**. Optional enhanced matching uses an existing, checksum-validated frozen TF-IDF or measurement model with an explicit target schema and separate reference examples. Learned proposals always require confirmation. The optional layout comparison ranks supplied equivalent-operation costs and growth estimates; it does not modify collections. The historical physical-layout benchmark retains its separate shared rule planner.
+The web application defaults to **rule-based suggestions**. Optional enhanced matching uses an existing, checksum-validated frozen TF-IDF or measurement model with an explicit target schema and separate reference examples. Learned proposals always require confirmation. The application can measure indexed-record and grouped-array layouts on explicitly approved temporary collections, then select the fastest measured eligible design for a declared workload. Review the selected preview before approving destination writes. A separate advisor still accepts supplied costs. The historical physical-layout benchmark retains its separate shared rule planner.
 
 ## Quick start
 
@@ -44,17 +44,28 @@ For an optional local application database, run `docker compose up -d` and use `
 ## Review and import workflow
 
 1. Upload your files and optionally supply a target schema. Choose enhanced matching only when a compatible model is configured and you can supply target reference examples.
-2. Review schemas, mappings or explicit skips, conversion rules, and any relationships.
+2. Review schemas, mappings or explicit skips, conversion rules, and any relationships. Select one record-key field or a composite identity such as `ticker` + `date`.
 3. Validate documents and resolve or explicitly reject merge conflicts.
-4. Select the destination and **Compare with MongoDB**. Inspect changes and destination checks.
-5. Approve the reviewed changes and the MongoDB write, then import.
+4. Optionally **Measure & select fastest** for your read/update workload (the default) or database import stage. It compares eligible groupings automatically, applies the winner, selects a compatible collection and runs destination checks. Review the updated batch and destination, then click **Approve & import optimized batch**.
+5. For a workflow without optimization, select the destination, **Compare with MongoDB**, review its checks and explicitly approve the import.
 6. Inspect **Import history** and download any known rejection details. Compare again before retrying.
 
 Reviewed imports preserve unrelated destination fields, conditionally update changed records, and skip unchanged business data. They do not delete main records absent from a batch. Relationship arrays represent the configured snapshot, so review removals as well as additions. Saved pipelines support reviewed reuse on later files and retain previous versions.
 
 See the [application guide](docs/USER_GUIDE.md) for reviewed pipeline reuse, enhanced matching, preview search, portable pipeline files, schema and unique-index checks, API endpoints, local persistence, and partial or uncertain outcomes.
 
-## Application upgrades in V1.11
+## Application upgrades in V1.12
+
+- **1.12.2 complete optimization:** automatic grouping search under one consistent workload, automatic compatible destination selection, updated previews/checks, and one final **Approve & import optimized batch** action. Existing incompatible collections remain intact.
+- **1.12.1 identity recovery:** Measure revisits the full original upload when a grouping field was mistakenly used as a unique key. It proposes a consistent date/identifier combination, rebuilds every valid row, and then times layouts. It cannot silently benchmark only the surviving rows. Genuine same-identity conflicts remain blocking for measurement.
+- Composite record identities, persisted in saved flat and relationship workflows. For stock quotes, ticker + date identifies each observation; the generated regression case has 506 quotes.
+- Actual application layout measurements, result-equivalence checks, growth limits, automatic selection into a reviewable preview, and downloadable evidence. Existing destination collections are not migrated automatically.
+- Grouped-record upserts preserve earlier rows outside a partial upload. An identical replay performs zero document writes; changing one quote updates one corresponding storage document.
+- Shared application-lifetime MongoDB connection pools and visible validation, connection, comparison, uniqueness-check and write timings.
+
+See the [V1.12 usage, measurement scope and acceptance guide](UPGRADE-v1.12.md). Earlier V1.11 features remain available:
+
+### V1.11 foundation
 
 - A file-first workspace with runtime version labels and no demo buttons.
 - Batched native uniqueness checks across the entire review, with bounded destination queries and 500-record browser write chunks. Cross-chunk duplicates remain blocking. The existing 30-second check, 14 MiB command and 64 MiB full-image budgets still apply; a larger record allowance does not guarantee every document shape fits those budgets.

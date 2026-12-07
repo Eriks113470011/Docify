@@ -93,8 +93,10 @@ def test_connection_error_is_actionable_private_and_retryable(client, monkeypatc
             self.admin = self
         def __enter__(self):
             return self
-        def __exit__(self, *args):
+        def close(self):
             events.append("closed")
+        def __exit__(self, *args):
+            self.close()
         def command(self, command):
             assert command == "ping"
             events.append("ping")
@@ -115,7 +117,7 @@ def test_connection_error_is_actionable_private_and_retryable(client, monkeypatc
     assert "Authentication failed" in failed.json()["detail"]
     assert "code 18" in failed.json()["detail"]
     assert "No document writes" in failed.json()["detail"]
-    assert events == ["ping", "closed"]
+    assert events == ["ping"]
     assert SESSIONS[sid]["importing"] is False
     for secret in ("private-password", "private-host.test", "mongodb://"):
         assert secret not in failed.text + caplog.text
@@ -123,7 +125,10 @@ def test_connection_error_is_actionable_private_and_retryable(client, monkeypatc
     retried = client.post(f"/api/sessions/{sid}/import", json=payload)
     assert retried.status_code == 200
     assert retried.json()["upserted"] == 5
-    assert events == ["ping", "closed", "ping", "write", "closed"]
+    assert events == ["ping", "ping", "write"]
+    from docify.mongo_clients import close_clients
+    close_clients()
+    assert events == ["ping", "ping", "write", "closed"]
 
 
 def test_import_permission_error_keeps_partial_write_warning(client, monkeypatch):
@@ -137,6 +142,8 @@ def test_import_permission_error_keeps_partial_write_warning(client, monkeypatch
             self.admin = self
         def __enter__(self):
             return self
+        def close(self):
+            pass
         def __exit__(self, *args):
             pass
         def command(self, command):

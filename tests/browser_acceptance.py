@@ -113,3 +113,84 @@ if __name__ == "__main__":
     args = parser.parse_args()
     print(json.dumps(run(args.base_url.rstrip("/"), executable=args.browser_executable, output=args.output,
                          enhanced=args.enhanced, owned_database=args.owned_database), indent=2))
+
+
+def run_stock_layout(base_url, *, executable, owned_database, output=None, recover_bad_key=False, existing_collection=None):
+    """Exercise real composite-key selection, measurement and saved flat pipeline reuse."""
+    from playwright.sync_api import expect, sync_playwright
+    if urlparse(base_url).hostname not in {"localhost", "127.0.0.1"} or not re.fullmatch(r"docify_test_ui_[a-f0-9]{32}", owned_database):
+        raise ValueError("Stock browser acceptance requires an owned local test namespace")
+    fixtures = Path(__file__).parent / "fixtures" / "stock-quotes"
+    errors = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=executable, headless=True, args=["--no-sandbox"])
+        try:
+            page = browser.new_page(viewport={"width":1440,"height":1000}); page.set_default_timeout(30_000)
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(base_url, wait_until="networkidle")
+            page.locator("#files").set_input_files([str(f) for f in sorted(fixtures.glob("*.csv"))])
+            page.locator("#analyze").click(); page.locator("#mapping-list table").first.wait_for()
+            page.get_by_label("Record key: ticker", exact=True).check()
+            if not recover_bad_key:
+                page.get_by_label("Record key: date", exact=True).check()
+                expect(page.locator("#identity-note")).to_contain_text("ticker + date")
+            for checkbox in page.locator("#mapping-list input[type=checkbox]").all(): checkbox.check()
+            page.locator("#approved").check(); page.locator("#validate").click()
+            expect(page.locator("#result-stats .stat").filter(has_text="ACCEPTED").locator("strong")).to_have_text("5" if recover_bad_key else "506")
+            if recover_bad_key: expect(page.locator("#identity-warning")).to_contain_text("501 rows conflict")
+            page.locator("#compare-database").fill(owned_database); page.locator("#compare-collection").fill(existing_collection or ("quotes_recovered" if recover_bad_key else "quotes"))
+            expect(page.locator("#layout-goal")).to_have_value("workload")
+            expect(page.locator("#layout-search")).to_have_value("auto")
+            expect(page.locator("#layout-update")).to_have_value("open")
+            page.locator("#layout-temporary").check(); page.locator("#measure-layout").click()
+            expect(page.locator("#layout-result")).to_be_visible(timeout=130_000)
+            assert page.locator("#layout-result table tr").count() >= 4
+            expect(page.locator("#database-review-panel")).to_be_visible()
+            expect(page.locator("#import-button")).to_have_text("Approve & import optimized batch")
+            expect(page.locator("#import-button")).to_be_enabled()
+            expect(page.locator("#confirm-import")).not_to_be_visible()
+            expect(page.locator("#confirm-db-changes")).not_to_be_visible()
+            if existing_collection:
+                assert page.locator("#compare-collection").input_value().startswith(existing_collection+"_optimized_")
+                expect(page.locator("#layout-result")).to_contain_text("automatically selected")
+            if recover_bad_key:
+                expect(page.locator("#layout-result")).to_contain_text("501 previously rejected records recovered")
+                expect(page.locator("#identity-note")).to_contain_text("ticker + date")
+                expect(page.locator("#result-stats .stat").filter(has_text="REJECTED").locator("strong")).to_have_text("0")
+            expect(page.locator("#result-stats .stat").filter(has_text="LOGICAL RECORDS").locator("strong")).to_have_text("506")
+            count = int(page.locator("#result-stats .stat").filter(has_text="STORAGE DOCUMENTS").locator("strong").inner_text())
+            page.locator("#pipeline-name").fill("Stock quote workflow"); page.locator("#pipeline-save").click()
+            expect(page.locator("#pipeline-active")).to_contain_text("Saved Stock quote workflow")
+            expect(page.locator("#database-review-panel")).to_be_visible()
+            expect(page.locator("#database-change-stats .stat").filter(has_text="NEW").locator("strong")).to_have_text(str(count))
+            if recover_bad_key: expect(page.locator("#pipeline-active")).to_contain_text("Saved Stock quote workflow")
+            page.locator("#import-button").click()
+            expect(page.locator("#import-summary h4")).to_have_text("Import completed")
+            assert page.locator("#import-summary .stage-timings").count() == 1
+            page.get_by_role("button", name="Compare current database state", exact=True).click()
+            expect(page.locator("#database-change-stats .stat").filter(has_text="UNCHANGED").locator("strong")).to_have_text(str(count))
+            page.locator("#import-button").click()
+            expect(page.locator("#import-result")).to_contain_text('"attempted": 0')
+            # Reapply the saved append workflow, retaining composite keys and selected shape.
+            page.locator("#pipeline-match").click(); expect(page.locator("#pipeline-bindings-panel")).to_be_visible()
+            page.locator("#pipeline-inspect").click(); expect(page.locator("#pipeline-drift")).not_to_have_text("")
+            page.locator("#pipeline-ack").check(); page.locator("#pipeline-apply").click()
+            expect(page.locator("#pipeline-active")).to_contain_text("Loaded Stock quote workflow")
+            page.locator("#approved").check(); page.locator("#validate").click()
+            expect(page.locator("#result-stats .stat").filter(has_text="STORAGE DOCUMENTS").locator("strong")).to_have_text(str(count))
+            page.locator("#compare-button").click()
+            expect(page.locator("#database-change-stats .stat").filter(has_text="UNCHANGED").locator("strong")).to_have_text(str(count))
+            if output:
+                output=Path(output);output.mkdir(parents=True,exist_ok=True);page.screenshot(path=str(output/"stock-layout.png"),full_page=True)
+            page.set_viewport_size({"width":390,"height":844})
+            overflow=page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
+            if overflow:
+                print("Mobile overflow elements:",page.evaluate("Array.from(document.querySelectorAll('body *')).filter(e=>e.getBoundingClientRect().right>window.innerWidth+1).map(e=>({tag:e.tagName,id:e.id,cls:e.className,right:e.getBoundingClientRect().right,text:(e.innerText||'').slice(0,70)})).slice(-20)"),flush=True)
+            assert not overflow, "Mobile overflow"
+            assert not errors, errors
+            return {"stock_records":506,"storage_documents":count,"recovered_key_conflicts":501 if recover_bad_key else 0,"zero_write_replay":True,"pipeline_reuse":True,"browser_errors":errors}
+        except Exception:
+            print("Stock UI error:",page.locator("#notice").inner_text(),"JS:",errors,flush=True)
+            if output: page.screenshot(path=str(Path(output)/"stock-failure.png"),full_page=True)
+            raise
+        finally: browser.close()

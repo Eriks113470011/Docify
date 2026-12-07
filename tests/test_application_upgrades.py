@@ -40,7 +40,7 @@ def test_real_upload_is_the_default_and_examples_are_opt_in(client, monkeypatch)
         assert "/api/" + route not in client.get("/openapi.json").json()["paths"]
     assert upload(client).status_code == 200
     health = client.get("/api/health").json()
-    assert health["version"] == "1.11.0" and health["limits"]["checked_writes"] == 25_000
+    assert health["version"] == "1.12.2" and health["limits"]["checked_writes"] == 25_000
     monkeypatch.setenv("DOCIFY_ENABLE_DEMOS", "1")
     assert client.post("/api/demo").status_code == 200
 
@@ -66,6 +66,8 @@ def test_reachability_is_not_inferred_from_a_configured_uri(client, monkeypatch)
     class Mongo:
         def __init__(self, *args, **kwargs): self.admin = self
         def __enter__(self): return self
+        def close(self):
+            pass
         def __exit__(self, *args): pass
         def command(self, name): raise OperationFailure("private-password private-host", code=18)
     monkeypatch.setattr("pymongo.MongoClient", Mongo)

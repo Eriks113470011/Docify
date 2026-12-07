@@ -73,6 +73,12 @@ def _definitions(preview, metadata):
         creation = {"name": f"{key}_1", "key": [(key, 1)], "unique": True, "proposed": True}
         collision = any(i.get("name") == creation["name"] for i in indexes)
         definitions.append(creation)
+    components = preview["schema"].get("record_key_fields", [])
+    if components and not any(i["key"] == [(f, 1) for f in components] and i.get("unique")
+        and not i.get("sparse") and not i.get("partialFilterExpression") and _simple(i.get("collation", default)) for i in indexes):
+        definitions.append({"name": "docify_composite_identity", "key": [(f, 1) for f in components], "unique": True,
+            "proposed": True, "composite_proposed": True,
+            "name_collision": any(i["name"] == "docify_composite_identity" for i in indexes)})
     return definitions, creation, collision
 
 
@@ -151,6 +157,9 @@ def _check(preview, collection, metadata, writes, deadline, mode="row-wise"):
     if collision:
         issue(creation, "index_definition", "The required record-key index name is already used by a different definition. Review its indexes in Compass before comparing again.")
     for index in definitions:
+        if index.get("name_collision"):
+            issue(index, "index_definition", "The composite-key index name is already used by another definition")
+            continue
         reason = _unsupported(index, metadata["policy"])
         if reason:
             report["unchecked_indexes"].append({"index": str(index.get("name", ""))[:200], "reason": reason})
@@ -185,10 +194,12 @@ def _check(preview, collection, metadata, writes, deadline, mode="row-wise"):
                 # create_index runs before document writes, so inspect ALL existing
                 # record keys, including records outside this uploaded batch.
                 key = fields[0]
-                unusual = _run(collection, [{"$match": {"$expr": {"$not": [{"$in": [{"$type": f"${key}"}, SCALAR_TYPES]}]}}}, {"$limit": 1}, {"$project": {"_id": 1}}], deadline)
+                unusual_predicate = {"$or": [{"$not": [{"$in": [{"$type": f"${field}"}, SCALAR_TYPES]}]} for field in fields]} if index.get("composite_proposed") else {"$not": [{"$in": [{"$type": f"${key}"}, SCALAR_TYPES]}]}
+                unusual = _run(collection, [{"$match": {"$expr": unusual_predicate}}, {"$limit": 1}, {"$project": {"_id": 1}}], deadline)
                 if unusual:
                     raise CheckUnavailable("Existing record keys contain non-scalar values; creation of the required unique index remains unchecked")
-                groups = _run(collection, [{"$group": {"_id": {"$ifNull": [f"${key}", None]}, "count": {"$sum": 1}}},
+                grouping = {f"k{i}": {"$ifNull": [f"${field}", None]} for i, field in enumerate(fields)} if index.get("composite_proposed") else {"$ifNull": [f"${key}", None]}
+                groups = _run(collection, [{"$group": {"_id": grouping, "count": {"$sum": 1}}},
                                            {"$match": {"count": {"$gt": 1}}}, {"$limit": 1}, {"$project": {"_id": 0, "count": 1}}], deadline)
                 if groups:
                     issue(index, "index_build", "Existing records contain duplicate or missing/null record keys. The required unique index cannot be created; inspect the destination before comparing again.")

@@ -28,6 +28,7 @@ def database(monkeypatch):
     class Client:
         def __init__(self,*args,**kwargs):self.admin=self
         def __enter__(self):return self
+        def close(self):pass
         def __exit__(self,*args):pass
         def command(self,name):assert name=="ping";return {"ok":1}
         def __getitem__(self,name):return Database(name)
