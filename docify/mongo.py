@@ -58,10 +58,10 @@ def import_preview(preview: dict, collection, batch_size: int = 500) -> dict:
     return report
 
 
-def import_comparison(preview, collection, review, batch_size=500, *, allow_unchecked_validation=False, allow_unchecked_indexes=False, timings=None):
+def import_comparison(preview, collection, review, batch_size=500, *, allow_unchecked_validation=False, allow_unchecked_indexes=False, timings=None, progress=None):
     """Apply only reviewed changes; never upsert over an unexpected existing record."""
     from pymongo import InsertOne, UpdateOne
-    from pymongo.errors import BulkWriteError
+    from pymongo.errors import BulkWriteError, PyMongoError
     from .comparison import expected_filter, verify_comparison
     from .preflight import verify_preflight
     from .unique_check import verify_unique_check, has_required_index
@@ -71,22 +71,30 @@ def import_comparison(preview, collection, review, batch_size=500, *, allow_unch
         if timings is not None:
             timings[name] = timings.get(name, 0.) + time.perf_counter()-started
 
+    def notify(stage, **counts):
+        if progress is not None:
+            progress(stage, **counts)
+
     if not 1 <= batch_size <= 1000:
         raise ValueError("Batch size must be between 1 and 1000")
     if preview["summary"].get("unresolved_conflicts", 0):
         raise ValueError("Resolve every merge conflict before importing")
     started = time.perf_counter()
+    notify("Rechecking reviewed changes")
     verify_comparison(preview, collection, review)
     mark("comparison_recheck_seconds", started); started = time.perf_counter()
+    notify("Rechecking destination rules")
     verify_preflight(preview,collection,review,allow_unchecked_validation)
     mark("destination_recheck_seconds", started); started = time.perf_counter()
+    notify("Rechecking unique values")
     verify_unique_check(preview,collection,review,allow_unchecked_indexes)
     mark("unique_recheck_seconds", started)
     selected = [r for r in review["records"] if r["kind"] != "unchanged"]
     prepared={write["entry_index"]:write for write in (review.get("unique_check",{}).get("writes") or review.get("preflight",{}).get("writes",[]))}
     report = {"compared": len(review["records"]), "attempted": 0, "inserted": 0, "matched": 0, "modified": 0,
               "unchanged": len(review["records"]) - len(selected), "concurrent_conflicts": 0,
-              "failed": [], "validator_installed": False, "complete": True}
+              "failed": [], "validator_installed": False, "complete": True,
+              "chunks_completed": 0, "chunks_total": (len(selected) + batch_size - 1) // batch_size}
     if not selected:
         return report
     key = preview["schema"]["record_key"]
@@ -120,6 +128,9 @@ def import_comparison(preview, collection, review, batch_size=500, *, allow_unch
                 operations.append(UpdateOne(condition, update, upsert=False))
         mark("write_preparation_seconds", started)
         report["attempted"] += len(chunk)
+        acknowledged_before = {key: report[key] for key in ("inserted", "matched", "modified")}
+        notify("Writing reviewed documents", completed=offset, total=len(selected),
+               chunk=offset // batch_size + 1, chunks_total=report["chunks_total"])
         try:
             started = time.perf_counter()
             result = collection.bulk_write(operations, ordered=False)
@@ -143,9 +154,22 @@ def import_comparison(preview, collection, review, batch_size=500, *, allow_unch
             report["concurrent_conflicts"] += max(0, expected_updates - details.get("nMatched", 0) - failed_updates)
             if details.get("writeConcernErrors"):
                 report["complete"] = False
+                report["counts_known"] = False
+                report["acknowledged_before_uncertainty"] = acknowledged_before
                 report["acknowledgement_uncertain"] = True
                 report["message"] = "Write acknowledgement is uncertain; inspect the collection before comparing again"
                 break
+        except PyMongoError:
+            mark("bulk_write_seconds", started)
+            # Earlier acknowledged chunks remain visible. Never infer the outcome
+            # of this command or retry it after a network/acknowledgement failure.
+            report.update(complete=False, counts_known=False, acknowledgement_uncertain=True,
+                          acknowledged_before_uncertainty=acknowledged_before,
+                          message="A write outcome is uncertain. Earlier acknowledged counts are retained; compare the current database state before retrying.")
+            break
+        report["chunks_completed"] += 1
+        notify("Writing reviewed documents", completed=min(offset + len(chunk), len(selected)),
+               total=len(selected), chunk=report["chunks_completed"], chunks_total=report["chunks_total"])
     report["complete"] = report["complete"] and not report["failed"] and not report["concurrent_conflicts"]
     if report["concurrent_conflicts"]:
         report["message"] = "A reviewed record changed during import and was not overwritten; compare again"

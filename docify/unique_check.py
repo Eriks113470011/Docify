@@ -206,17 +206,20 @@ def _check(preview, collection, metadata, writes, deadline, mode="row-wise"):
     return report
 
 
-def attach_unique_check(preview, collection, review, *, mode="row-wise"):
+def attach_unique_check(preview, collection, review, *, mode="row-wise", max_writes=None):
     if mode not in {"row-wise", "batched"}:
         raise ValueError("Unique check mode must be row-wise or batched")
+    limit = MAX_WRITES if max_writes is None else max_writes
+    if type(limit) is not int or not 0 <= limit <= 25_000:
+        raise ValueError("Unique-check write limit must be in 0..25,000")
     state = {"metadata": None, "writes": [], "report": None, "mode": mode}
     review["unique_check"] = state
     deadline = time.monotonic() + TOTAL_SECONDS
     try:
         metadata = _metadata(preview, collection); state["metadata"] = metadata
         selected = [r for r in review["records"] if r["kind"] != "unchanged"]
-        if len(selected) > MAX_WRITES:
-            raise CheckUnavailable("Unique-index checks support up to 1,000 planned writes per comparison; use a smaller batch")
+        if len(selected) > limit:
+            raise CheckUnavailable(f"Unique-index checks support up to {limit:,} planned writes per comparison; use a smaller batch")
         writes = deepcopy(review.get("preflight", {}).get("writes", []))
         if not writes and selected: writes = _prepare_writes(preview, collection, selected, deadline)
         for write in writes: write.pop("candidate", None)
@@ -229,6 +232,10 @@ def attach_unique_check(preview, collection, review, *, mode="row-wise"):
                   "planned_documents": sum(r["kind"] != "unchanged" for r in review["records"]), "conflicts": 0,
                   "can_import": False, "requires_unchecked_confirmation": True, "issues": [], "unchecked_indexes": [],
                   "note": str(error) if isinstance(error, CheckUnavailable) else "MongoDB could not inspect unique indexes or complete the read-only check. Check listIndexes/read permissions, MongoDB 6.0+ support, and batch size."}
+    if max_writes is not None:
+        # Application execution metadata stays outside the historical benchmark
+        # outcome contract, whose row-wise/batched reports remain comparable.
+        report.update(check_mode=mode, write_limit=limit)
     state["report"] = json_safe(report)
     review["report"]["unique_validation"] = state["report"]
     review["created"] = time.monotonic()

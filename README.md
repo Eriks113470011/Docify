@@ -2,7 +2,7 @@
 
 **Reviewed data imports into MongoDB, with reproducible schema-matching and database experiments.**
 
-Docify is a local FastAPI application for profiling CSV, Excel and JSON files, reviewing schemas and field mappings, validating records, comparing proposed changes with MongoDB, and explicitly approving imports. It also provides a research CLI for comparing frozen column matchers and measuring the effects of MongoDB document layouts. The current version is **1.10.0**.
+Docify is a local FastAPI application for profiling CSV, Excel and JSON files, reviewing schemas and field mappings, validating records, comparing proposed changes with MongoDB, and explicitly approving imports. It also provides a research CLI for comparing frozen column matchers and measuring the effects of MongoDB document layouts. The current application version is **1.11.0**. Completed research results below remain tied to the frozen V1.10 implementation.
 
 [Quick start](#quick-start) · [Application guide](docs/USER_GUIDE.md) · [Benchmark results](docs/BENCHMARK_RESULTS.md) · [Reproduction guides](#reproducing-the-experiments) · [Verification](VERIFICATION.md)
 
@@ -14,7 +14,7 @@ Docify is a local FastAPI application for profiling CSV, Excel and JSON files, r
 - **Reuse and audit:** save versioned pipelines, review file/column changes in later batches, search previews, and retain local import history and rejection reports.
 - **Evaluate alternatives:** compare rule, lexical, semantic and measurement-enhanced matchers, and run separate controlled import and physical-layout experiments.
 
-The web application's suggestions remain **rule based**. Learned matchers run in the research CLI; `propose-import` can create an unapproved reference-aware review plan. Model predictions never confirm mappings or authorize writes. The physical-layout benchmark uses a shared rule planner rather than a separately trained database designer for each model.
+The web application defaults to **rule-based suggestions**. Optional enhanced matching uses an existing, checksum-validated frozen TF-IDF or measurement model with an explicit target schema and separate reference examples. Learned proposals always require confirmation. The optional layout comparison ranks supplied equivalent-operation costs and growth estimates; it does not modify collections. The historical physical-layout benchmark retains its separate shared rule planner.
 
 ## Quick start
 
@@ -29,7 +29,7 @@ python3 -m docify.cli serve
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The interactive API reference is at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). On Windows, activate the environment with `.venv\Scripts\activate`.
 
-The student and merge demos, previews, saved pipelines, and import history can be explored without MongoDB. To enable database comparison and imports, add your working connection settings to a local `.env`:
+Upload your own files to use previews, saved pipelines, and import history without MongoDB. Demo controls have been removed from the application; historical example endpoints require the explicit development-only `DOCIFY_ENABLE_DEMOS=1` setting. To enable database comparison and imports, add your working connection settings to a local `.env`:
 
 ```text
 MONGODB_URI=your-working-connection-uri
@@ -43,7 +43,7 @@ For an optional local application database, run `docker compose up -d` and use `
 
 ## Review and import workflow
 
-1. Upload files or choose a bundled demo.
+1. Upload your files and optionally supply a target schema. Choose enhanced matching only when a compatible model is configured and you can supply target reference examples.
 2. Review schemas, mappings or explicit skips, conversion rules, and any relationships.
 3. Validate documents and resolve or explicitly reject merge conflicts.
 4. Select the destination and **Compare with MongoDB**. Inspect changes and destination checks.
@@ -52,7 +52,23 @@ For an optional local application database, run `docker compose up -d` and use `
 
 Reviewed imports preserve unrelated destination fields, conditionally update changed records, and skip unchanged business data. They do not delete main records absent from a batch. Relationship arrays represent the configured snapshot, so review removals as well as additions. Saved pipelines support reviewed reuse on later files and retain previous versions.
 
-See the [application guide](docs/USER_GUIDE.md) for the next-batch demo, preview search, portable pipeline files, schema and unique-index checks, API endpoints, local persistence, and partial or uncertain outcomes.
+See the [application guide](docs/USER_GUIDE.md) for reviewed pipeline reuse, enhanced matching, preview search, portable pipeline files, schema and unique-index checks, API endpoints, local persistence, and partial or uncertain outcomes.
+
+## Application upgrades in V1.11
+
+- A file-first workspace with runtime version labels and no demo buttons.
+- Batched native uniqueness checks across the entire review, with bounded destination queries and 500-record browser write chunks. Cross-chunk duplicates remain blocking. The existing 30-second check, 14 MiB command and 64 MiB full-image budgets still apply; a larger record allowance does not guarantee every document shape fits those budgets.
+- Visible comparison/import stages, elapsed time, chunk counts, readable outcomes, and read-only MongoDB reachability checks. Unknown write outcomes are never automatically retried; earlier acknowledged counts are retained.
+- Visible mapping evidence and alternatives. Optional frozen model proposals remain unapproved and retain model/reference identities in the audit and import history.
+- An optional layout comparison using your supplied equivalent-operation costs, document-growth bounds and separate storage figures. Missing evidence prevents a recommendation; it never migrates a collection or applies indexes.
+
+To use an existing enhanced model, add a compatible local JSON model path to `.env`, then restart:
+
+```text
+DOCIFY_MATCHING_MODEL=model-runs/wdc-v18-measurements-001/tfidf-measurements/model.json
+```
+
+Models are not bundled or retrained on startup. Under **Matching options**, select enhanced matching, upload a separate target reference file, and supply a target schema whose columns agree with that reference. Reference records are not imported. The base application needs no ML training libraries for portable inference. See [V1.11 upgrade and acceptance guide](UPGRADE-v1.11.md).
 
 ## Final benchmark results
 
@@ -70,7 +86,7 @@ The measurement-enhanced model improved F1 over COMA by **1.87 percentage points
 
 In the separate **45-task nested-JSON import holdout** at 100, 1,000 and 10,000 rows, all three methods required **zero corrections across 360 mapping decisions** and produced correct automatic and reviewed database states. Unchanged reimports attempted zero writes. Complete reviewed machine-processing medians were **130.778 s for COMA, 129.715 s for TF-IDF, and 130.816 s for measurement TF-IDF**: matching-stage gains did not become a substantial complete-import speed advantage.
 
-A controlled **development** comparison on 15 original import tasks at 1,000 rows reduced complete machine-processing time by **73.77–75.48%** when equivalent uniqueness checks were batched. That shared workflow improvement benefits every matcher, including COMA. Batching remains opt-in through `--unique-check-mode batched`; the browser default remains row-wise.
+A controlled **development** comparison on 15 original import tasks at 1,000 rows reduced complete machine-processing time by **73.77–75.48%** when equivalent uniqueness checks were batched. That shared workflow improvement benefits every matcher, including COMA. In the measured V1.10 release, batching was opt-in through `--unique-check-mode batched`. V1.11 now enables batched checks in the browser, supports up to 25,000 planned writes within existing resource budgets, and reports bounded write progress. This product integration does not rerun or change the published measurements.
 
 These are synthetic, Valentine-inspired tasks, not a reproduction of the published Valentine corpus or proof of superiority over all Valentine algorithms. Nested data uses the same adapter for every matcher, and the import tasks use supplied schemas. The results do not establish arbitrary schema discovery, semantic row identity, or automatic dataset consolidation. Timing is descriptive; three repetitions do not establish statistical significance. Worker memory excludes MongoDB server memory.
 
@@ -101,7 +117,7 @@ The benchmark MongoDB service is pinned to **7.0.48**, binds to loopback port **
 
 Use `.[models]` when fitting classifiers and `.[semantic]` for the pinned local encoder. These are optional extras, not requirements for the base web application. On Apple Silicon, the DistributionBased baseline may need native CBC; its verified `--cbc` setup is documented in [V1.7](UPGRADE-v1.7.md).
 
-Always use a new output directory for a new attempt. Existing completed reports are never overwritten. Previously used holdouts remain evaluated evidence: a new model or policy needs newly reserved data. The upgrade guides retain the original chronological commands; [BENCHMARK_RESULTS.md](docs/BENCHMARK_RESULTS.md) records the completed evaluation status.
+For exact reproduction of sealed V1.10 protocols, use the evaluated source commit `7e9fcf27263ef8a6026470a7289752f95aa4d66a` in a separate checkout; the application upgrades deliberately change the implementation identity. Always use a new output directory for a new attempt. Existing completed reports are never overwritten. Previously used holdouts remain evaluated evidence: a new model or policy needs newly reserved data. The upgrade guides retain the original chronological commands; [BENCHMARK_RESULTS.md](docs/BENCHMARK_RESULTS.md) records the completed evaluation status.
 
 ## Tests and verification
 

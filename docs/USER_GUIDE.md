@@ -1,11 +1,11 @@
 # Docify application guide
 
-Detailed behavior of the local review and import application in V1.10.0. Start with the [README](../README.md) for installation and the [benchmark results](BENCHMARK_RESULTS.md) for research measurements.
+Detailed behavior of the local review and import application in V1.11.0. Start with the [README](../README.md) for installation and the [benchmark results](BENCHMARK_RESULTS.md) for research measurements.
 
 ## Review and import
 
 
-1. Upload sources or load **Try the student demo** / **Try the merge demo**.
+1. Upload your sources. Optionally provide a target schema; enhanced matching also requires a configured frozen model and a separate target reference file.
 2. Review target schemas, each mapping or explicit skip, and the main dataset/relationships. Confirm the review and validate documents.
 3. Resolve or explicitly reject merge conflicts and validate again until no conflicts remain.
 4. Choose the database and collection, then **Compare with MongoDB**. This reads relevant fields and destination constraints without creating a collection or index; a proposed record-key index can require checking the full collection.
@@ -19,16 +19,40 @@ Reviews expire after ten minutes. Revalidating or changing the workflow clears t
 
 The interface requires comparison for both workflows. The legacy flat API path without a comparison token retains upsert behavior for compatibility.
 
-## Saved pipelines and the next-batch demo
+## Matching methods and evidence
+
+The default method uses rule evidence and requires no installed model. Open **Matching options** before uploading to choose enhanced matching. The server must have `DOCIFY_MATCHING_MODEL` set to an existing checksum-valid portable TF-IDF or measurement JSON model. Supply a Docify target schema and a separate reference file whose columns exactly match the target fields. Reference examples contribute matching evidence only and never become source records or destination writes.
+
+Enhanced matching uses up to the first 20 rows from each side, bounded to 160 characters per matching cell and 25,000 candidate pairs across the session. It does not fit weights, vocabularies or thresholds. The selected model and reference identity stay fixed for the session. An incompatible/corrupt/missing model or mismatched reference produces an explicit error; the application does not silently fall back to another method. If the target field names change, upload compatible reference examples again. Target aliases remain separate rule hints, not extra learned-model inputs.
+
+Every learned proposal remains unconfirmed, including abstentions. Confirm the intended mapping or explicitly confirm skipping that field before validation. **Evidence & alternatives** shows the candidate scores and available rule signals. A score is not a calibrated probability. Selecting another target updates or clears its displayed score; the previous target's score is not reused for a manual choice. Audit/history metadata identifies the proposal method, model checksum, threshold and reference identity. It does not retain model coefficients or reference records in history. Saved pipelines retain reviewed mappings, not a model or reference dataset. Relationship suggestions and merge assembly remain explicit rule/review workflows.
+
+## Bounded processing and outcome recovery
+
+The browser now uses the existing batched native uniqueness engine. MongoDB checks the entire incoming candidate set for duplicates before writes, including values in different eventual write chunks. Destination conflict queries group at most 50 unchanged predicates per command. Schema checks already use bounded commands. Approved browser imports send at most 500 document writes per command and retain one overall import-history entry. Checks and guarded writes still enforce the same supported index semantics, stale-review rules and explicit acknowledgements.
+
+The application accepts up to 25,000 planned writes, matching its existing source-record allowance. The 14 MiB command, 64 MiB full-update-image and 30-second check budgets remain in force. Global duplicate grouping must fit its command budget; exceeding a budget yields **unavailable**, never a fabricated pass. Wide/large documents can therefore require a smaller import even below 25,000 records. This is bounded in-memory processing, not streaming ingestion, resumable jobs or a transaction.
+
+A progress panel reports comparison/import stages, elapsed time and acknowledged write chunks. The page must remain open; progress snapshots and active sessions remain process-local. Import history is the durable outcome record. After a network or acknowledgement failure, Docify retains earlier acknowledged counts, marks final totals uncertain and never automatically retries the interrupted write. Use **Compare current database state** with the same preview, or upload the original sources again after a session expires. Check the destination and approve a new review before retrying.
+
+**Check MongoDB** performs a read-only ping and shows its timestamp in the status tooltip. A configured URI is not a live connection; a successful ping also does not prove destination read/write permissions or schema/index compatibility.
+
+## Optional layout comparison
+
+Use **Optional layout comparison for a new collection** to compare separate collections and two embedding directions. Enter operation frequencies and either estimates or separately measured milliseconds for equivalent operations on each layout. Enter projected maximum document size and, for embeddings, maximum child count including growth; optional storage figures are shown independently.
+
+The comparison normalizes frequencies and sums frequency × operation cost. It reports each operation's contribution so an infrequent expensive aggregation is visible. Missing positive-weight costs, unknown growth bounds or an unconfirmed equivalence statement prevent a recommendation. Candidates exceeding the conservative 80% document-size budget or 10,000-child policy are excluded. Equal supplied costs remain tied.
+
+This is an advisory comparison of supplied evidence, not an automatic database optimizer or a new benchmark result. It does not inspect or modify MongoDB, select import mappings, create indexes, migrate a collection, or prove a production speedup. The historical school-workload planner remains separate and unchanged.
+
+## Saved pipelines and later batches
 
 
-After validating the merge demo, enter a pipeline name and select **Save validated workflow as new**. A definition stores schemas, mappings, conversion rules, duplicate policies, direct relationships, dataset-role signatures and destination names. Uploaded rows, samples, the MongoDB URI and per-run conflict choices are not saved. **Save new version** increments the current version and retains the previous definition. Open **Pipeline versions** to compare or restore retained rules.
+After validating your merged documents, enter a pipeline name and select **Save validated workflow as new**. A definition stores schemas, mappings, conversion rules, duplicate policies, direct relationships, dataset-role signatures and destination names. Uploaded rows, samples, the MongoDB URI and per-run conflict choices are not saved. **Save new version** increments the current version and retains the previous definition. Open **Pipeline versions** to compare or restore retained rules.
 
-For the baseline merge demo, expect **2 accepted main documents, 5 attached related rows and 1 unmatched enrollment**. On an empty collection, comparison shows 2 new records; import inserts 2.
+For a later batch, upload its source files, choose the saved pipeline and select **Match uploaded files**. Review the role assignments, choose **Check column and type changes**, acknowledge the changes, and **Apply saved workflow**. Review and validate the loaded rules, then compare the new, changed and unchanged database records before approving the import. Repeating an unchanged, reviewed batch attempts zero document writes.
 
-Then load **Load next batch demo**, choose the saved pipeline and **Match uploaded files**. Review the role assignments, select **Check column and type changes**, acknowledge, and **Apply saved workflow**. Review/validate the loaded rules. Expect **3 accepted main documents, 7 attached related rows and 1 unmatched enrollment**. Compare against the baseline: **1 new (Jules), 1 changed (Sam's GPA 3.2 → 3.6), 1 unchanged (Ana)**. Import yields 3 total documents. Comparing again shows 3 unchanged and a repeat import attempts 0 document writes.
-
-Role matching uses headers and observed type names instead of filenames or upload order. Assignments require review. Missing required mapped columns block loading until explicitly replaced. Added columns start skipped; optional missing columns and changed observed types require review. The saved conversion rules still apply. `static/pipeline_demo/students_drift.csv` demonstrates renamed columns, a new Phone column and a nonnumeric GPA. Every unassigned upload must be explicitly ignored.
+Role matching uses headers and observed type names instead of filenames or upload order. Assignments require review. Missing required mapped columns block loading until explicitly replaced. Added columns start skipped; optional missing columns and changed observed types require review. The saved conversion rules still apply. Every unassigned upload must be explicitly ignored.
 
 ## Searchable record previews
 
@@ -37,9 +61,7 @@ Accepted, Rejected, Exact duplicates and Unmatched tabs now browse the complete 
 
 **These are view filters. Comparison and import still use the entire validated accepted batch.** The browser and write acknowledgment explicitly display that full count. Browsing neither changes documents nor consumes approvals, and hiding a blocking record does not bypass destination checks. Source filtering uses the entry's primary source; text search also covers its nested original values and issue text.
 
-Try **the large preview demo**: two synthetic CSV files yield 150 accepted documents, four rejected entries and one exact duplicate after the preset schema/mappings are reviewed. Search for `00135` to find an entry beyond the initial 100-record API sample. The existing preview POST shape remains compatible; the new read-only record endpoint supplies full-category pages and filtered downloads.
-
-Filters operate on in-memory stored previews; this is not streaming ingestion or a higher batch/record limit. Conflict resolution and database/history report sampling remain unchanged. See [UPGRADE-v0.9.md](../UPGRADE-v0.9.md) for the demo, import-scope check, exact search semantics and API parameters.
+Filters operate on in-memory stored previews; this is not streaming ingestion or a higher batch/record limit. Conflict resolution and database/history report sampling remain unchanged. See [UPGRADE-v0.9.md](../UPGRADE-v0.9.md) for historical examples, the import-scope check, exact search semantics and API parameters. Historical example API endpoints require `DOCIFY_ENABLE_DEMOS=1`; normal application startup disables them.
 
 ## Pipeline version history
 
@@ -94,7 +116,7 @@ Partial unique indexes, non-simple collations, dotted index fields, planned arra
 
 Index definitions and native conflict queries are rechecked before index/document writes. Complete update images checked for uniqueness are also re-read and guarded, including when no schema validator exists. Concurrent changes after that recheck can still cause error 11000; MongoDB remains the final authority and existing partial/uncertain reporting still applies. A passing check does not prove write permissions or transaction guarantees.
 
-Index-check limits: 1,000 planned writes, 32 unique/proposed indexes, 128 total index definitions/1 MiB metadata, 14 MiB commands, 64 MiB full update-image reads and a 30-second budget with bounded operations and no disk spilling. A proposed record-key index may require a full collection scan. These read-only checks require MongoDB 6.0+ and collection/index inspection plus data-read permissions. Comparison creates or modifies no collections, indexes, validators or documents.
+Application index-check limits: 25,000 planned writes, 32 unique/proposed indexes, 128 total index definitions/1 MiB metadata, 14 MiB commands, 64 MiB full update-image reads and a 30-second budget with bounded operations and no disk spilling. A proposed record-key index may require a full collection scan. These read-only checks require MongoDB 6.0+ and collection/index inspection plus data-read permissions. Comparison creates or modifies no collections, indexes, validators or documents.
 
 See [UPGRADE-v0.6.md](../UPGRADE-v0.6.md) for installation and a duplicate-email acceptance test. Comparison adds `unique_validation`; its full export is `/api/sessions/{session_id}/export/{preview_id}/unique_validation`. Reviewed import accepts `confirm_unchecked_indexes` independently of `confirm_unchecked_validation`. The legacy flat API import without comparison remains compatible and runs neither preflight check.
 
@@ -137,9 +159,11 @@ Pending pipeline-file reviews remain in memory for ten minutes and do not surviv
 
 | Method and path | Purpose |
 | --- | --- |
+| `GET /api/connection` | Read-only server reachability result, timestamp and sanitized advice |
+| `GET /api/sessions/{session_id}/progress` | Process-local comparison/import stage, counts and elapsed seconds |
+| `POST /api/design-advice` | Read-only ranking of explicitly supplied layout costs and growth bounds |
 | `POST /api/sessions/{session_id}/compare` | Review changes and sampled schema/unique-index reports |
 | `GET /api/sessions/{session_id}/previews/{preview_id}/records` | Read-only search, source/error filters and complete-category pages; `download=true` exports all matches |
-| `POST /api/preview-browser-demo` | Analyze the bundled synthetic large preview demo |
 | `GET /api/pipelines/{id}/versions` | List retained pipeline versions |
 | `GET /api/pipelines/{id}/versions/{version}/bundle` | Download a portable configuration |
 | `POST /api/pipeline-imports/preview` | Validate/stage a pipeline JSON file for review |
@@ -161,7 +185,7 @@ Successful import responses include `run_id`, `history_saved`, `failed_total`, a
 
 Identifiers and keys retain leading zeros. Keys must be required, non-nullable strings or integers. Matching across datasets is exact and type-aware: `00101` differs from `101`. Unknown values are not silently converted into null tokens. Decimal-to-integer conversions and imprecise numeric conversions are rejected. Ambiguous dates require an explicit `mdy` or `dmy` rule; dates normalize to UTC. Nested object/array schemas and validation are supported in merge assembly. No fuzzy identity resolution, LLM conflict resolution, cross-collection references or chained joins are implemented.
 
-The flat student demo expects **5 accepted documents, 5 rejected records and 2 exact duplicates**. Flat mode retains the first valid document for a differing repeated key; merge mode requires explicit conflict choices. Related rows with conversion errors reject their matching assembled main document, preventing an incomplete relationship snapshot. Full audits retain source lineage, transformation decisions, conflicts and unmatched rows.
+Flat mode retains the first valid document for a differing repeated key; merge mode requires explicit conflict choices. Related rows with conversion errors reject their matching assembled main document, preventing an incomplete relationship snapshot. Full audits retain source lineage, transformation decisions, conflicts and unmatched rows.
 
 This is a local development tool with no accounts. It binds to `127.0.0.1`, checks host headers and blocks cross-origin writes. Do not expose it publicly. Limits: 10 files, 10 MiB/file, 25 MiB/session, 25,000 source records, 500 fields, five concurrent upload sessions, 100 saved pipelines, 100 retained snapshots per pipeline (2 MiB each) and a 64 MiB projected database-read budget per comparison. It is not an end-to-end streaming system or a background-job service.
 
