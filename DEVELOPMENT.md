@@ -1,5 +1,7 @@
 # Development path
 
+V1.11 removes example controls from the normal workspace. Historical fixture API routes are development-only: set `DOCIFY_ENABLE_DEMOS=1` explicitly when following older walkthroughs. Tests enable this flag only inside isolated fixtures; normal startup disables these routes. See [UPGRADE-v1.11.md](UPGRADE-v1.11.md) for current acceptance checks.
+
 ## Milestone 1: complete foundation
 
 The current implementation provides a real path from supported files to a reviewed import plan, validated documents, traceable rejection reports, and a PyMongo writer. The local review interface, CLI, synthetic fixtures, and tests make that path reproducible.

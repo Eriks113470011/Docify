@@ -14,7 +14,7 @@ function renderUniqueValidation(check){
   invalidateUniqueValidation();$("unique-validation-panel").hidden=false;
   const root=$("unique-issues");root.replaceChildren();
   $("unique-stats").replaceChildren();$("unique-note").textContent="";
-  if(!check){$("unique-status").textContent="Unique-index review is missing; compare again using V0.6.";return;}
+  if(!check){$("unique-status").textContent="Unique-index review is missing; compare again.";return;}
   const names={passed:"Unique-index check passed",blocked:"Unique-index conflicts block this import",unavailable:"Some unique-index rules could not be checked",no_writes:"No document writes planned"};
   $("unique-status").textContent=names[check.status]||check.status;
   $("unique-status").className=check.status==="blocked"?"validation-blocked":"validation-summary";

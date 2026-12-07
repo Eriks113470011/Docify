@@ -41,6 +41,8 @@ function showHistoryRun(run){
   if(run.destination_validation){const check=run.destination_validation;text+=` Destination check: ${check.status}; ${check.checked} checked, ${check.failed} blocking, ${check.warnings} warning(s).`;if(run.unchecked_validation_confirmed)text+=" Import was explicitly approved with destination validation unchecked.";}
   if(run.unique_validation){const check=run.unique_validation;text+=` Unique-index check: ${check.status}; ${check.checked_indexes} index(es) checked, ${check.conflicts} conflict(s).`;if(run.unchecked_indexes_confirmed)text+=" Import was explicitly approved with unique indexes unchecked.";}
   if(["uncertain","interrupted"].includes(run.status))text+=" Some writes may have succeeded. Compare with MongoDB before retrying.";
+  if(run.report.acknowledged_before_uncertainty){const known=run.report.acknowledged_before_uncertainty;text+=` Earlier acknowledged chunks: ${known.inserted} inserted and ${known.modified} modified; the interrupted chunk remains unknown.`;}
+  if(run.matching?.model_sha256)text+=` Proposal method: ${run.matching.method}; model ${run.matching.model_sha256.slice(0,12)}; threshold ${run.matching.threshold}.`;
   if(run.status==="running")text+=" Refresh after the import finishes.";
   $("history-detail-note").textContent=text;
   const unknown=["interrupted","running"].includes(run.status)||run.counts.known===false;

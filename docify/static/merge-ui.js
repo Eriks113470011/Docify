@@ -152,4 +152,3 @@ function renderMergeConflicts(conflicts) {
 $("workflow-mode").addEventListener("change",changeMode);
 $("merge-main").addEventListener("change",()=>{if(!state.merge)return;state.merge.main=$("merge-main").value;defaultsForRelationships();invalidate();renderMergeSources();});
 $("main-duplicates").addEventListener("change",()=>{state.merge.main_duplicate_policy=$("main-duplicates").value;invalidate();});
-$("merge-demo").addEventListener("click",()=>busy(async()=>{await discard();$("workflow-mode").value="merge";loadAnalysis(await api("/api/merge-demo",{method:"POST"}));notice("Merge demo loaded: students + addresses + enrollments. Review the keys, relationship destinations, schemas, and mappings.");}));

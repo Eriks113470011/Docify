@@ -12,6 +12,9 @@ from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Path as ApiPath, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
+from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -34,6 +37,8 @@ from . import history
 from .preflight import attach_preflight
 from .unique_check import attach_unique_check
 from .preview_browser import browse_preview
+from . import workspace_progress
+from .design_advice import DesignAdviceRequest, advise
 
 load_configuration()
 
@@ -48,6 +53,18 @@ MAX_SESSIONS = 5
 MAX_TOTAL_BYTES = 25 * 1024 * 1024
 LOGGER = logging.getLogger("uvicorn.error")
 PIPELINE_TRANSFERS = TransferReviews()
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError):
+    if request.url.path == "/api/design-advice":
+        # Do not echo invalid non-finite input values into a JSON error response.
+        # The normal handler cannot serialize NaN/Infinity, turning a bad cost
+        # into a server error instead of a useful validation response.
+        return JSONResponse(status_code=422, content={"detail": [
+            {"field": ".".join(map(str, item["loc"]))[:200], "message": item["msg"][:500]}
+            for item in error.errors()[:25]]})
+    return await request_validation_exception_handler(request, error)
 
 
 def mongo_failure_message(error, stage: str) -> str:
@@ -113,7 +130,7 @@ def session_for(session_id):
         return session
 
 
-def analyze(files: list[tuple[str, bytes]], target: TargetSchema | None = None):
+def analyze(files: list[tuple[str, bytes]], target: TargetSchema | None = None, *, matcher=None):
     if not 1 <= len(files) <= 10:
         raise ValueError("Choose between 1 and 10 files")
     if sum(len(content) for _, content in files) > MAX_TOTAL_BYTES:
@@ -123,7 +140,13 @@ def analyze(files: list[tuple[str, bytes]], target: TargetSchema | None = None):
         raise ValueError("At most 25,000 records per session are supported")
     profiles = [profile_dataset(dataset) for dataset in datasets]
     target = target or infer_schema(profiles)
-    suggestions = suggest_mappings(profiles, target)
+    matching = {"method": "rules", "review_required": True}
+    if matcher is not None:
+        from .application_matching import enhanced_suggestions
+        suggestions, matching = enhanced_suggestions(datasets, target, matcher["reference"], matcher["model"])
+        matching["reference_sha256"] = matcher["reference_sha256"]
+    else:
+        suggestions = suggest_mappings(profiles, target)
     session_id = uuid.uuid4().hex
     with LOCK:
         for key, value in list(SESSIONS.items()):
@@ -132,7 +155,7 @@ def analyze(files: list[tuple[str, bytes]], target: TargetSchema | None = None):
         if len(SESSIONS) >= MAX_SESSIONS:
             raise HTTPException(429, "Five review sessions are already open; discard one or restart the server")
         SESSIONS[session_id] = {"created": time.monotonic(), "datasets": datasets, "previews": {}, "comparisons": {},
-                                "pipeline_context": None, "importing": False}
+                                "pipeline_context": None, "importing": False, "matcher": matcher, "matching": matching}
     merge_sources = []
     for profile in profiles:
         source_schema = infer_schema([profile])
@@ -145,7 +168,7 @@ def analyze(files: list[tuple[str, bytes]], target: TargetSchema | None = None):
         merge_sources.append({"dataset_id": profile["id"], "schema": source_schema.model_dump(),
                               "mappings": suggest_mappings([profile], source_schema)})
     return {"session_id": session_id, "datasets": profiles, "schema": target.model_dump(), "mappings": suggestions,
-            "merge_sources": merge_sources}
+            "merge_sources": merge_sources, "matching": matching}
 
 
 @app.get("/")
@@ -162,11 +185,45 @@ def api_reference():
 def health():
     return {"status": "ok", "mongodb_configured": bool(os.getenv("MONGODB_URI", "").strip()), "version": __version__,
             "destination": {"database": os.getenv("DOCIFY_DATABASE", "docify_demo"), "collection": os.getenv("DOCIFY_COLLECTION", "students")},
-            "limits": {"file_mib": 10, "session_mib": 25, "records": 25_000, "session_minutes": 60}}
+            "enhanced_matching_configured": bool(os.getenv("DOCIFY_MATCHING_MODEL", "").strip()),
+            "limits": {"file_mib": 10, "session_mib": 25, "records": 25_000, "session_minutes": 60,
+                       "checked_writes": 25_000, "write_batch": 500}}
+
+
+@app.get("/api/connection")
+def connection_status():
+    """Explicit read-only reachability test; ping does not prove write access."""
+    from datetime import datetime, timezone
+    from pymongo import MongoClient
+    from pymongo.errors import PyMongoError
+    uri = os.getenv("MONGODB_URI", "").strip()
+    result = {"configured": bool(uri), "connected": False,
+              "checked_at": datetime.now(timezone.utc).isoformat(),
+              "message": "MongoDB is not configured. Previews and exports remain available."}
+    if uri:
+        try:
+            with MongoClient(uri, serverSelectionTimeoutMS=3000, connectTimeoutMS=3000, socketTimeoutMS=3000) as client:
+                client.admin.command("ping")
+            result.update(connected=True, message="MongoDB server is reachable. Destination permissions and rules are checked during comparison and import.")
+        except (PyMongoError, ValueError) as error:
+            result["message"] = mongo_failure_message(error, "connection")
+    return result
+
+
+@app.get("/api/sessions/{session_id}/progress")
+def session_progress(session_id: str):
+    return workspace_progress.public(session_for(session_id), LOCK)
+
+
+@app.post("/api/design-advice")
+def design_advice(request: DesignAdviceRequest):
+    return advise(request)
 
 
 @app.post("/api/analyze")
-async def upload(files: list[UploadFile] = File(...), target_schema: str | None = Form(None)):
+async def upload(files: list[UploadFile] = File(...), target_schema: str | None = Form(None),
+                 matching_method: Literal["rules", "enhanced"] = Form("rules"),
+                 reference: UploadFile | None = File(None)):
     blobs = []
     try:
         if not 1 <= len(files) <= 10:
@@ -176,17 +233,39 @@ async def upload(files: list[UploadFile] = File(...), target_schema: str | None 
             if len(content) > MAX_BYTES:
                 raise ValueError("Each file must be 10 MiB or smaller")
             blobs.append((file.filename or "upload", content))
+        if target_schema and len(target_schema.encode()) > 2 * 1024 * 1024:
+            raise ValueError("Target schema exceeds 2 MiB")
         target = TargetSchema.model_validate_json(target_schema) if target_schema else None
-        return analyze(blobs, target)
+        matcher = None
+        if matching_method == "enhanced":
+            if target is None or reference is None:
+                raise ValueError("Enhanced matching needs a target schema and a separate file of target reference examples")
+            raw = await reference.read(MAX_BYTES + 1)
+            if len(raw) > MAX_BYTES or sum(len(content) for _, content in blobs) + len(raw) > MAX_TOTAL_BYTES:
+                raise ValueError("Reference and source uploads must fit the 10 MiB file and 25 MiB session limits")
+            from .application_matching import configured_model
+            matcher = {"model": configured_model(), "reference": parse_file(reference.filename or "reference.csv", raw, "reference"),
+                       "reference_sha256": hashlib.sha256(raw).hexdigest()}
+        elif reference is not None:
+            raise ValueError("Choose enhanced matching to use a target reference file")
+        return analyze(blobs, target, matcher=matcher)
     except (ValueError, ParseError, ValidationError) as error:
         raise HTTPException(400, str(error)) from error
     finally:
         for file in files:
             await file.close()
+        if reference is not None:
+            await reference.close()
 
 
-@app.post("/api/demo")
+def require_development_examples():
+    if os.getenv("DOCIFY_ENABLE_DEMOS") != "1":
+        raise HTTPException(404, "Example endpoints are disabled in the application")
+
+
+@app.post("/api/demo", include_in_schema=False)
 def demo():
+    require_development_examples()
     # Bundled data lives in the package, so the demo also works after pip installation.
     root = STATIC / "demo"
     files = [(name, (root / name).read_bytes()) for name in ["students.csv", "enrollment.json", "updates.xlsx"]]
@@ -194,22 +273,25 @@ def demo():
     return analyze(files, target)
 
 
-@app.post("/api/merge-demo")
+@app.post("/api/merge-demo", include_in_schema=False)
 def merge_demo():
+    require_development_examples()
     root = STATIC / "merge_demo"
     return analyze([(name, (root / name).read_bytes()) for name in ["students.csv", "addresses.json", "enrollments.xlsx"]])
 
 
-@app.post("/api/pipeline-demo")
+@app.post("/api/pipeline-demo", include_in_schema=False)
 def pipeline_demo():
+    require_development_examples()
     root = STATIC / "pipeline_demo"
     # Deliberately different names and order from the v0.2 merge demo.
     names = ["course_enrollments_october.xlsx", "students_october.csv", "home_addresses_october.json"]
     return analyze([(name, (root / name).read_bytes()) for name in names])
 
 
-@app.post("/api/preview-browser-demo")
+@app.post("/api/preview-browser-demo", include_in_schema=False)
 def preview_browser_demo():
+    require_development_examples()
     root = STATIC / "review_demo"
     schema = TargetSchema.model_validate_json((root / "schema.json").read_text())
     return analyze([(name, (root / name).read_bytes()) for name in ("students.csv", "other.csv")], schema)
@@ -408,6 +490,7 @@ def _bind_pipeline(session_id, pipeline_id, request, *, apply):
                 session["previews"] = {}
                 session["comparisons"] = {}
                 session["pipeline_context"] = result["pipeline"]
+                session["matching"] = {"method": "saved-pipeline", "pipeline": result["pipeline"]}
         return result
     except PipelineConflict as error:
         raise HTTPException(409, str(error)) from error
@@ -432,6 +515,16 @@ def discard(session_id: str):
 @app.post("/api/sessions/{session_id}/suggest")
 def resuggest(session_id: str, schema: TargetSchema):
     session = session_for(session_id)
+    if session.get("matcher") is not None:
+        from .application_matching import enhanced_suggestions
+        try:
+            matcher = session["matcher"]
+            mappings, matching = enhanced_suggestions(session["datasets"], schema, matcher["reference"], matcher["model"])
+            matching["reference_sha256"] = matcher["reference_sha256"]
+            session["matching"] = matching
+            return {"mappings": mappings, "matching": matching}
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
     return {"mappings": suggest_mappings([profile_dataset(dataset) for dataset in session["datasets"]], schema)}
 
 
@@ -451,12 +544,16 @@ def store_preview(session, result):
             raise HTTPException(409, "Wait for the current import before changing its preview")
         session["previews"] = {preview_id: result}
         session["comparisons"] = {}
+        result["matching"] = dict(session.get("matching", {"method": "rules"}))
+        if result.get("mode") == "merge" and not session.get("pipeline_context"):
+            result["matching"] = {"method": "rules-and-reviewed-relationships"}
         if result.get("mode") == "merge" and session.get("pipeline_context"):
             result["pipeline_context"] = dict(session["pipeline_context"])
     payload = {"preview_id": preview_id, "summary": result["summary"], "schema": result["schema"],
                "accepted": result["accepted"][:100], "rejected": result["rejected"][:100],
                "duplicates": result["duplicates"][:100], "validator": result["validator"], "sample_limit": 100,
-               "mode": result.get("mode", "flat"), "unmatched": result.get("unmatched", [])[:100]}
+               "mode": result.get("mode", "flat"), "unmatched": result.get("unmatched", [])[:100],
+               "matching": result.get("matching")}
     # Unresolved conflicts take priority so large sessions can be reviewed in batches.
     payload["conflicts"] = sorted(result.get("conflicts", []), key=lambda c: c["resolved"])[:100]
     return json.loads(dumps(payload))
@@ -464,6 +561,9 @@ def store_preview(session, result):
 
 @app.post("/api/sessions/{session_id}/preview")
 def preview(session_id: str, plan: ReviewPlan):
+    session = session_for(session_id)
+    if session.get("matcher") is not None and any(not mapping.confirmed for mapping in plan.mappings):
+        raise HTTPException(400, "Confirm every enhanced mapping or explicit skip before validating")
     session = session_for(session_id)
     try:
         result = build_preview(session["datasets"], plan)
@@ -535,10 +635,16 @@ def database_compare(session_id: str, request: CompareRequest):
     from pymongo import MongoClient,ReadPreference
     from pymongo.errors import PyMongoError
     stage = "connection"
+    update_progress = None
+    progress_status = "failed"
     try:
         with LOCK:
             if session["importing"]:
                 raise HTTPException(409, "Wait for the current import before comparing again")
+            try:
+                update_progress = workspace_progress.start(session, "comparison", LOCK)
+            except ValueError as error:
+                raise HTTPException(409, str(error)) from error
             session["comparisons"] = {}
             result.pop("database_review", None)
             result.pop("destination_validation",None)
@@ -550,9 +656,12 @@ def database_compare(session_id: str, request: CompareRequest):
             client.admin.command("ping")
             stage = "comparison"
             collection=client[request.destination.database][request.destination.collection].with_options(read_preference=ReadPreference.PRIMARY)
+            update_progress("Comparing destination documents")
             review = compare_preview(result,collection)
+            update_progress("Checking destination rules")
             attach_preflight(result,collection,review)
-            attach_unique_check(result,collection,review)
+            update_progress("Checking unique values across the complete batch")
+            attach_unique_check(result,collection,review,mode="batched",max_writes=25_000)
         comparison_id = uuid.uuid4().hex
         from datetime import datetime, timezone, timedelta
         report = {**review["report"], "comparison_id": comparison_id, "preview_id": request.preview_id,
@@ -569,6 +678,7 @@ def database_compare(session_id: str, request: CompareRequest):
             result["unique_validation"]=report["unique_validation"]
         validation=report["destination_validation"]
         unique=report["unique_validation"]
+        progress_status = "completed"
         return {**report, "changes": report["changes"][:100], "unchanged": report["unchanged"][:100], "sample_limit": 100,
                 "unique_validation":{**unique,"issues":unique["issues"][:100],"issue_count":len(unique["issues"]),"sample_limit":100},
                 "destination_validation":{**validation,"issues":validation["issues"][:100],"issue_count":len(validation["issues"]),"sample_limit":100}}
@@ -585,6 +695,9 @@ def database_compare(session_id: str, request: CompareRequest):
         message = mongo_failure_message(error, "comparison")
         LOGGER.warning("%s", message)
         raise HTTPException(503, message) from error
+    finally:
+        if update_progress is not None:
+            workspace_progress.finish(session, progress_status, LOCK)
 
 
 def record_import_outcome(run_id,report,status=None):
@@ -653,11 +766,16 @@ def import_records(session_id: str, request: ImportRequest):
             raise HTTPException(409, "An import for this session is already running")
         if review is not None and session["comparisons"].get(request.comparison_id) is not review:
             raise HTTPException(409, "Database review is stale; compare again")
+        try:
+            update_progress = workspace_progress.start(session, "import", LOCK)
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
         session["importing"] = True
     from pymongo import MongoClient,ReadPreference
     from pymongo.errors import PyMongoError
     stage = "connection"
     run_id = None
+    progress_status = "failed"
     try:
         context = review["report"].get("pipeline_context") if review else None
         destination = review["destination"] if review else {"database":os.getenv("DOCIFY_DATABASE","docify_demo"),
@@ -665,6 +783,7 @@ def import_records(session_id: str, request: ImportRequest):
         run_id=history.start_run({"destination":destination,"pipeline":context,"preview_id":request.preview_id,
                                  "mode":result.get("mode","flat"),"record_key":result["schema"]["record_key"],
                                  "accepted":len(result["accepted"]),
+                                 "matching":result.get("matching"),
                                  "destination_validation":({key:value for key,value in review["report"]["destination_validation"].items() if key!="issues"} if review else None),
                                  "unchecked_validation_confirmed":bool(review and review["report"]["destination_validation"]["requires_unchecked_confirmation"] and request.confirm_unchecked_validation),
                                  "unique_validation":({key:value for key,value in review["report"]["unique_validation"].items() if key!="issues"} if review else None),
@@ -672,7 +791,7 @@ def import_records(session_id: str, request: ImportRequest):
                                  "plan_hash":hashlib.sha256(dumps(result.get("merge_plan",result["schema"]),sort_keys=True).encode()).hexdigest()})
         if context and get_pipeline(context["id"]).version != context["version"]:
             raise ComparisonStale("Saved pipeline changed since the review; reload it and compare again. No document writes were attempted.")
-        with MongoClient(uri, serverSelectionTimeoutMS=5000, connectTimeoutMS=5000, socketTimeoutMS=30000, tz_aware=True) as client:
+        with MongoClient(uri, serverSelectionTimeoutMS=5000, connectTimeoutMS=5000, socketTimeoutMS=30000, tz_aware=True, retryWrites=False) as client:
             # Separate connection/authentication failures from a possibly partial import.
             client.admin.command("ping")
             stage = "import"
@@ -680,10 +799,12 @@ def import_records(session_id: str, request: ImportRequest):
                 collection=client[destination["database"]][destination["collection"]].with_options(read_preference=ReadPreference.PRIMARY)
                 report=import_comparison(result,collection,review,request.batch_size,
                                          allow_unchecked_indexes=request.confirm_unchecked_indexes,
-                                         allow_unchecked_validation=request.confirm_unchecked_validation)
+                                         allow_unchecked_validation=request.confirm_unchecked_validation,
+                                         progress=update_progress)
             else:
                 report=import_preview(result,client[destination["database"]][destination["collection"]],request.batch_size)
         saved=record_import_outcome(run_id,report)
+        progress_status = "completed" if report.get("complete") else "needs_attention"
         public=history.public_report(report)
         public["failed_total"]=len(public["failed"])
         public["failed"]=public["failed"][:100]
@@ -723,5 +844,6 @@ def import_records(session_id: str, request: ImportRequest):
     finally:
         with LOCK:
             session["importing"] = False
+            workspace_progress.finish(session, progress_status, LOCK)
             if review is not None:
                 session["comparisons"] = {}

@@ -12,7 +12,7 @@ function destinationValidationReady(){
 function renderDestinationValidation(check){
   invalidateDestinationValidation();$("destination-validation-panel").hidden=false;
   const root=$("validation-issues");root.replaceChildren();
-  if(!check){$("validation-status").textContent="Destination validation review is missing; compare again using V0.6.";$("validation-stats").replaceChildren();$("validation-note").textContent="";return;}
+  if(!check){$("validation-status").textContent="Destination validation review is missing; compare again.";$("validation-stats").replaceChildren();$("validation-note").textContent="";return;}
   const names={passed:"Schema check passed",blocked:"Import blocked by destination rules",warning:"Destination is configured to warn about these violations",unavailable:"Destination rules could not be checked",no_validator:"No destination schema validator",not_enforced:"Validation is not enforced for these writes",no_writes:"No document writes planned"};
   $("validation-status").textContent=names[check.status]||check.status;
   $("validation-status").className=check.status==="blocked"?"validation-blocked":"validation-summary";

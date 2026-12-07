@@ -15,3 +15,29 @@
 
 /* v0.5 read-only destination validation */
 .validation-panel{border-top:1px solid var(--line);padding-top:18px;margin-top:24px}.validation-blocked{color:#94311e;font-weight:700}.validation-summary{font-weight:600}.validation-panel h4{margin-top:0}.validation-panel .failure-card{margin-top:14px}
+
+/* Application evidence and bounded-operation feedback. */
+.matching-options { margin: 1.25rem 0; padding: 1rem; border: 1px solid var(--border, #e2e2ed); border-radius: 12px; }
+.matching-options label { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+.matching-options select { padding: .7rem; max-width: 100%; }
+.mapping-evidence { min-width: 12rem; max-width: 22rem; margin-top: .6rem; font-size: .85rem; }
+.mapping-evidence p, .mapping-evidence li { overflow-wrap: anywhere; }
+.mapping-evidence ul { padding-left: 1.1rem; }
+.operation-progress progress { width: 100%; height: .8rem; accent-color: #6b50d6; }
+#connection-check { padding: .25rem .5rem; font-size: .8rem; }
+@media (max-width: 600px) {
+  .top-meta { max-width: 185px; flex-wrap: wrap; justify-content: flex-end; gap: 3px 7px; }
+  #connection { font-size: 10px; }
+  #connection-check { max-width: none; padding: .2rem .4rem; font-size: .7rem; }
+}
+.design-weights { display: grid; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); gap: .75rem; margin: 1rem 0; }
+.design-weights label { display: flex; flex-direction: column; gap: .4rem; }
+.design-cost-table { min-width: 1100px; }
+.design-cost-table input { width: 95px; padding: .5rem; }
+.table-scroll { overflow-x: auto; margin: 1rem 0; }
+#design-advice fieldset { border: 1px solid #e2e2ed; border-radius: 10px; }
+#design-advice select { padding: .5rem; }
+.mapping-panel { overflow-x: auto; }
+.import-panel { flex-wrap: wrap; }
+.import-panel > #import-summary, .import-panel > details { flex-basis: 100%; }
+@media (max-width: 600px) { .topbar { padding: 0 12px; } .top-meta { gap: 4px; } .local-badge { display: none; } #connection-check { max-width: 80px; } }

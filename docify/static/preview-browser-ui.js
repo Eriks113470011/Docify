@@ -84,4 +84,3 @@ $("preview-filter-apply").addEventListener("click",applyPreviewFilters);
 $("preview-page-size").addEventListener("change",applyPreviewFilters);
 $("preview-filter-clear").addEventListener("click",()=>{const p=state.previewBrowser;p.filters={q:"",source_id:"",error_field:"",error_code:""};p.offset=0;p.dirty=false;browsePreviewRecords(p.kind);});
 for(const [id,key]of [["preview-page-previous","previous_offset"],["preview-page-next","next_offset"]])$(id).addEventListener("click",()=>{const p=state.previewBrowser;if(!p.loading&&!p.dirty&&p.page?.[key]!==null&&p.page?.[key]!==undefined){p.offset=p.page[key];browsePreviewRecords(p.kind);}});
-$("preview-browser-demo").addEventListener("click",()=>busy(async()=>{await discard();$("workflow-mode").value="flat";loadAnalysis(await api("/api/preview-browser-demo",{method:"POST"}));notice("Large preview demo loaded. Review the mappings, approve and validate: expect 150 accepted, 4 rejected and 1 exact duplicate.");}));

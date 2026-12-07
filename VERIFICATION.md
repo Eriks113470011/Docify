@@ -1,4 +1,19 @@
-# Verification for Docify 1.10.0
+# Verification for Docify 1.11.0
+
+V1.11 brings the reviewed-import improvements into the browser application. The existing model feature implementations, frozen artifacts, historical school-layout planner and published benchmark result JSON remain unchanged. This is application acceptance evidence, not a new matching-quality or performance campaign.
+
+## Completed application checks
+
+- Full suite with a fresh isolated MongoDB **7.0.48** server on Linux/Python **3.12.16**: **792 passed, 18 skipped**, two upstream deprecation warnings, 134.58 seconds. The skips are optional external/encoder/research integrations; no new holdout evaluation was run. All owned test databases were removed and the server was stopped.
+- Native application tests completed **1,105- and 25,000-record** upload/review/compare/import flows, one overall durable history entry and unchanged zero-write replay. A duplicate split across distant write chunks blocks the whole incoming batch. Other tests cover mandatory pre-write conflict checks, retained acknowledged counts after an uncertain later command and no application retry of that command.
+- Real browser acceptance with **Chrome 158.0.8127.107** passed both the default rule workflow and the configured frozen-model workflow: upload, explicit mapping review, preview, layout-cost advice and 390-pixel mobile layout. Enhanced proposals start unconfirmed. The enhanced run also completed a native MongoDB import and zero-write replay in an owned disposable namespace. Both browser runs had **zero JavaScript errors, zero failed API requests and no horizontal page overflow**; browser/server/database resources were cleaned up afterward.
+- Product contract tests cover disabled normal demo routes, runtime versions, read-only MongoDB reachability and error privacy, model/reference identities, explicit confirmation of mappings and skipped fields, candidate budgets, incomplete layout evidence, growth exclusions, ties and finite numeric input validation. Invalid NaN/Infinity advisor requests return 422 instead of failing during error rendering.
+- All **100 packaged application/fixture files** in the rebuilt 1.11.0 wheel match source bytes. The extracted-wheel API and enhanced frozen-model inference also pass outside the checkout with imports of scikit-learn, NumPy, pandas, ONNX Runtime, tokenizers, Valentine and PuLP explicitly blocked. Wheel SHA-256: `0f6d63a7d220b8ed37747c876c650e5256c04b4284bea50a1d70834b0b196b9e`.
+- JavaScript syntax, Git whitespace and current documentation-link checks pass.
+
+The application still requires explicit write approval and repeats comparison, validator and uniqueness checks before writing. The 25,000-record review allowance is subject to the existing byte/time budgets; it does not promise arbitrary document sizes or resumable ingestion. The optional layout advisor uses supplied costs and constraints, reports uncertainty and never changes MongoDB. See [UPGRADE-v1.11.md](UPGRADE-v1.11.md) for configuration and reproducible acceptance commands.
+
+# Historical verification for Docify 1.10.0
 
 V1.10 builds on V1.9 commit `660f89315e72aa4e917f5e640abcfe0029d3c901`. It adds a separate four-scenario matching experiment, nested JSON import fixtures, detailed MongoDB phase timings and opt-in batching of unchanged uniqueness predicates. Existing models and the nine legacy matching/training/encoder implementations are unchanged. The browser's suggestion and row-wise checking defaults are preserved.
 

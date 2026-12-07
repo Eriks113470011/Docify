@@ -81,7 +81,7 @@ The controlled before/after experiment used the original 15 import tasks at 1,00
 | Docify TF-IDF | 29.142663 | 7.625544 | 73.83% |
 | Docify TF-IDF + measurements | 28.837643 | 7.562795 | 73.77% |
 
-These are complete 15-task reviewed-machine medians. For original TF-IDF, initial uniqueness validation fell from 12.171 to 1.791 seconds and the mandatory pre-write uniqueness recheck fell from 12.368 to 2.084 seconds. Neither check was removed. The reduction is a shared Docify workflow optimization that also benefits COMA, not a matcher-specific database advantage. This controlled before/after result is only for 1,000-row development tasks; no row-wise-versus-batched holdout or full three-size before/after campaign is claimed. Browser checks remain row-wise unless changed in a separate product update.
+These are complete 15-task reviewed-machine medians. For original TF-IDF, initial uniqueness validation fell from 12.171 to 1.791 seconds and the mandatory pre-write uniqueness recheck fell from 12.368 to 2.084 seconds. Neither check was removed. The reduction is a shared Docify workflow optimization that also benefits COMA, not a matcher-specific database advantage. This controlled before/after result is only for 1,000-row development tasks; no row-wise-versus-batched holdout or full three-size before/after campaign is claimed. These measurements describe V1.10. The separate V1.11 product update enables batched browser checks; it does not alter or rerun these frozen results.
 
 ## Measurement glossary and scope
 
