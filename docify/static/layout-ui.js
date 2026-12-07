@@ -26,28 +26,34 @@ function renderRecordIdentity() {
   const note = node("p", identityNote(schema), "snapshot-note"); note.id = "identity-note"; root.append(note);
 }
 function identityNote(schema) {
-  return schema.record_key_fields?.length ? `Composite key: ${schema.record_key_fields.join(" + ")}. Docify generates a stable typed identifier and proposes a compound unique index.` : schema.record_key ? `Record key: ${schema.record_key}` : "Choose a record key before database comparison or layout measurement.";
+  return schema.record_key_fields?.length ? `Composite key: ${schema.record_key_fields.join(" + ")}. Docify generates a stable typed identifier and proposes a compound unique index.` : schema.record_key ? `Record key: ${schema.record_key}` : "Measure can look for a complete record identity, or choose key fields here before database comparison.";
 }
 function updateMeasuredControls() {
   if (!$("measure-layout")) return;
-  $("measure-layout").disabled = state.busy || !state.health?.mongodb_configured || !state.result?.schema.record_key || !state.result.summary.accepted || !!state.result.summary.unresolved_conflicts;
+  $("measure-layout").disabled = state.busy || !state.health?.mongodb_configured || !state.result || !state.result.summary.accepted || !!state.result.summary.unresolved_conflicts;
 }
 function renderMeasuredControls(result) {
-  const schema = JSON.parse($("schema-editor").value || "{}");
+  if (result.source_schema) {
+    $("schema-editor").value = JSON.stringify(result.source_schema, null, 2);
+    renderRecordIdentity();
+  }
+  const schema = result.source_schema || JSON.parse($("schema-editor").value || "{}");
   if (!schema.fields) return;
+  $("identity-warning").hidden = !result.identity_conflicts;
+  $("identity-warning").textContent = `${result.identity_conflicts || 0} rows conflict under the chosen record key. Measure will revisit all ${result.summary.total} original source rows and look for a consistent composite identity before timing layouts.`;
   const saved = result.layout;
   const group = $("layout-group"); const old = [...group.selectedOptions].map(o => o.value);
   group.replaceChildren();
   const keys = schema.record_key_fields || [schema.record_key];
   for (const f of schema.fields.filter(f => ["string", "integer", "date"].includes(f.type))) {
     const option = node("option", f.name); option.value = f.name;
-    option.selected = (saved?.group_fields || (old.length ? old : [keys[0]])).includes(f.name); group.append(option);
+    option.selected = (saved?.group_fields || (old.length ? old : [keys[0] || schema.fields.find(f => ["string", "integer"].includes(f.type))?.name])).includes(f.name); group.append(option);
   }
   const update = $("layout-update"); const previous = saved?.update_field || update.value;
   options(update, [["", "Choose a mutable scalar field"], ...schema.fields.filter(f => !keys.includes(f.name) && ["number", "integer", "string", "boolean", "date"].includes(f.type)).map(f => [f.name, f.name])], previous);
   if (!update.value) update.value = schema.fields.find(f => !keys.includes(f.name) && f.type === "number")?.name || "";
   if (result.layout) {
-    $("preview-note").textContent = `${result.summary.logical_records} logical records in this upload; ${result.summary.accepted} storage documents in the ${result.layout.layout} layout. Grouped imports preserve prior records outside this upload. Review the physical documents and database changes before approval.`;
+    $("preview-note").textContent = `${result.summary.logical_records} logical records in this upload; ${result.summary.accepted} storage documents in the ${result.layout.layout} layout. ${result.layout.layout === "grouped" ? "Grouped imports preserve prior records outside this upload. " : ""}Review the physical documents and database changes before approval.`;
     stats($("result-stats"), [["SOURCE RECORDS", result.summary.total], ["LOGICAL RECORDS", result.summary.logical_records], ["STORAGE DOCUMENTS", result.summary.accepted], ["REJECTED", result.summary.rejected]]);
     $("confirm-import-label").textContent = `I approve the reviewed changes to ${result.summary.accepted} storage documents representing ${result.summary.logical_records} uploaded logical records.`;
   }
@@ -57,8 +63,18 @@ function renderMeasuredControls(result) {
 }
 function showLayoutMeasurement(report) {
   const root = $("layout-result"); root.replaceChildren(); root.hidden = false;
-  root.append(node("h4", `Selected: ${report.selected.layout === "flat" ? "indexed records" : "records grouped by " + report.selected.group_fields.join(" + ")}`));
-  root.append(node("p", report.note || "The fastest measured eligible design has been applied to the preview. Review and compare it before approving destination writes."));
+  root.append(node("h4", `${report.applied_to_preview === false ? "Measured recommendation" : "Selected"}: ${report.selected.layout === "flat" ? "indexed records" : "records grouped by " + report.selected.group_fields.join(" + ")}`));
+  if (report.identity_review?.changed) {
+    const review = report.identity_review;
+    root.append(node("p", `Record identity corrected: ${review.previous_fields.join(" + ") || "none"} → ${review.selected_fields.join(" + ")}. Rebuilt all ${review.source_records} source records; ${review.recovered_records} previously rejected records recovered. Review these identity fields before import.`, "snapshot-note"));
+    if (state.identityAppliedReport !== report.sha256) {
+      state.pipeline.active = null;
+      $("pipeline-active").textContent = "Record identity changed. Save this reviewed workflow as a new pipeline before later reuse.";
+      state.identityAppliedReport = report.sha256;
+    }
+  }
+  root.append(node("p", `${report.logical_records} logical records measured; ${report.rejected_records || 0} rejected source records and ${report.exact_duplicates || 0} exact duplicates are reported separately.`, "muted"));
+  root.append(node("p", (report.note ? report.note + " Choose the new destination, then run Measure again to apply this design." : null) || "The fastest measured eligible design has been applied to the preview. Review and compare it before approving destination writes."));
   const table = node("table"); const head = node("tr");
   ["Candidate", "Median cost (ms)", "Trial range (ms)", "Storage documents"].forEach(t => head.append(node("th", t))); table.append(head);
   for (const candidate of report.candidates) {
@@ -85,6 +101,7 @@ function showStageTimings(parent, timings) {
 }
 $("schema-editor").addEventListener("change", renderRecordIdentity);
 $("measure-layout").addEventListener("click", () => busy(async () => {
+  invalidateComparison(); $("confirm-import").checked = false;
   const request = {preview_id:state.result.preview_id, destination:runDestination(),
     group_fields:[...$("layout-group").selectedOptions].map(o => o.value), goal:$("layout-goal").value,
     update_field:$("layout-update").value || null, growth_factor:Number($("layout-growth").value),

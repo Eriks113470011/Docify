@@ -341,6 +341,9 @@ def measure(source, request, database, notify=lambda *args, **kwargs: None):
     if not request.confirm_temporary_writes:
         raise ValueError("Approve creation and cleanup of temporary benchmark collections")
     source = canonical(source)
+    from .identity_review import has_key_conflicts
+    if has_key_conflicts(source):
+        raise ValueError("Resolve record identity before timing layouts; duplicate-key rejections cannot be silently excluded from measurement")
     if not source["accepted"] or source["summary"].get("unresolved_conflicts") or not source["schema"].get("record_key"):
         raise ValueError("Validate records with a stable record key and resolve conflicts first")
     schema = TargetSchema.model_validate(source["schema"])

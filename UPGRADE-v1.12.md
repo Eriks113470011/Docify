@@ -12,7 +12,17 @@ python3 -m pip install -e .
 python3 -m docify.cli serve
 ```
 
-Refresh the browser; `/api/health` reports `1.12.0`. Existing single-field schemas and saved relationship pipelines remain supported. No existing collection is migrated automatically.
+Refresh the browser; `/api/health` reports `1.12.1`. Existing single-field schemas and saved relationship pipelines remain supported. No existing collection is migrated automatically.
+
+## Patch 1.12.1: repair record identity before measuring
+
+A repeated group label is not a unique logical-record key. A ticker-only preview could previously retain five quotes, reject 501, then measure that reduced set. This patch prevents that path.
+
+**Measure & select fastest** now revisits the original uploaded rows with the reviewed mappings and conversions. For an absent or conflicting single-field key, it checks the grouping fields together with bounded date/identifier candidates. If a consistent combination is found, it rebuilds the preview before timing, shows the old/new identity and recovered counts, and requires the usual destination review and write approval. For the generated stock case, `ticker + date` restores all 506 quotes with zero key rejections. The key selector and saved pipeline use the corrected schema.
+
+The search is evidence based and bounded; uniqueness is not proof of business identity, so review the proposed fields. Docify never adds arbitrary price/value fields or generated row numbers to hide contradictory records. Explicit composite-key conflicts remain unresolved. Conversion failures and exact duplicates retain their own reports. Direct layout measurement refuses a preview with unresolved key conflicts instead of timing only its accepted subset.
+
+If a prior ticker-only batch was already imported, choose a new collection for the corrected identity. The patch preserves existing records and indexes. After updating, restart Docify, refresh the browser, upload/revalidate the sources and rerun measurement; an old report measured on five logical records is not evidence for all 506.
 
 ## Importing the five stock files
 

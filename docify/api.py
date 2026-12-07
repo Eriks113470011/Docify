@@ -568,7 +568,9 @@ def preview_payload(preview_id, result):
                "accepted": result["accepted"][:100], "rejected": result["rejected"][:100],
                "duplicates": result["duplicates"][:100], "validator": result["validator"], "sample_limit": 100,
                "mode": result.get("mode", "flat"), "unmatched": result.get("unmatched", [])[:100],
-               "matching": result.get("matching"), "layout": result.get("layout"), "layout_report": result.get("layout_report"), "timings_seconds": result.get("timings_seconds")}
+               "matching": result.get("matching"), "layout": result.get("layout"), "layout_report": result.get("layout_report"), "timings_seconds": result.get("timings_seconds"),
+               "identity_conflicts": sum(any(i.get("code") == "duplicate_conflict" for i in row.get("errors", [])) for row in physical_layouts.canonical(result)["rejected"]),
+               "identity_review": result.get("identity_review"), "source_schema": result.get("layout_source", result)["schema"]}
     # Unresolved conflicts take priority so large sessions can be reviewed in batches.
     payload["conflicts"] = sorted(result.get("conflicts", []), key=lambda c: c["resolved"])[:100]
     return json.loads(dumps(payload))
@@ -587,6 +589,9 @@ def select_layout(session_id: str, request: physical_layouts.SelectionRequest):
         except ValueError as error:
             raise HTTPException(409, str(error)) from error
         session["importing"] = True
+        session["comparisons"] = {}
+        for name in ("database_review", "destination_validation", "unique_validation"):
+            result.pop(name, None)
     status = "failed"
     connected = False
     try:
@@ -594,12 +599,19 @@ def select_layout(session_id: str, request: physical_layouts.SelectionRequest):
             client.admin.command("ping")
             database = client[request.destination.database]
             connected = True
-            report = physical_layouts.measure(result, request, database, notify)
+            from .identity_review import prepare_identity
+            notify("Checking record identity against the complete upload")
+            source, identity = prepare_identity(session["datasets"], physical_layouts.canonical(result), request.group_fields)
+            report = physical_layouts.measure(source, request, database, notify)
+            report["identity_review"] = identity
+            report["source_records"] = source["summary"]["total"]
+            report["rejected_records"] = len(source["rejected"])
+            report["exact_duplicates"] = len(source["duplicates"])
             destination = request.destination.model_dump()
             known = physical_layouts.catalog_read(uri, destination)
             occupied = database[request.destination.collection].find_one({}, {"_id": 1}) is not None
-            compatible = not occupied or known and known["layout"] == report["selected"]["layout"] and known["group_fields"] == report["selected"]["group_fields"]
-            if occupied and not known and report["selected"]["layout"] == "flat":
+            compatible = not occupied or known and known["layout"] == report["selected"]["layout"] and all(known.get(k) == report["selected"].get(k) for k in ("group_fields", "source_key", "key_fields"))
+            if occupied and not known and not identity["changed"] and report["selected"]["layout"] == "flat":
                 compatible = True
             report["applied_to_preview"] = bool(compatible)
             if not compatible:
@@ -607,11 +619,16 @@ def select_layout(session_id: str, request: physical_layouts.SelectionRequest):
                 report["sha256"] = hashlib.sha256(dumps({k: v for k, v in report.items() if k != "sha256"}, sort_keys=True).encode()).hexdigest()
                 session["layout_report"] = report
                 status = "completed"
-                return {"report": report, "preview": None}
-            report["sha256"] = hashlib.sha256(dumps({k: v for k, v in report.items() if k != "sha256"}, sort_keys=True).encode()).hexdigest()
-            prepared = physical_layouts.materialize(physical_layouts.canonical(result), report["selected"])
-            prepared["layout_destination"] = destination
-            prepared["layout_report"] = report
+                prepared = source if identity["changed"] else None
+                if prepared is not None:
+                    prepared["layout_report"] = report
+            else:
+                report["sha256"] = hashlib.sha256(dumps({k: v for k, v in report.items() if k != "sha256"}, sort_keys=True).encode()).hexdigest()
+                prepared = physical_layouts.materialize(source, report["selected"])
+                prepared["layout_destination"] = destination
+                prepared["layout_report"] = report
+            if identity["changed"]:
+                session.pop("pipeline_context", None)
         status = "completed"
     except (ValueError, TypeError) as error:
         raise HTTPException(400, str(error) if connected else "Check the MongoDB connection settings before measuring layouts") from error
@@ -627,7 +644,7 @@ def select_layout(session_id: str, request: physical_layouts.SelectionRequest):
             session["importing"] = False
             workspace_progress.finish(session, status, LOCK)
     session["layout_report"] = report
-    return {"report": report, "preview": store_preview(session, prepared)}
+    return {"report": report, "preview": store_preview(session, prepared) if prepared is not None else None}
 
 
 @app.get("/api/sessions/{session_id}/layout-report")

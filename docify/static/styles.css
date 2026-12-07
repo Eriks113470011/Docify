@@ -43,3 +43,8 @@
 @media (max-width: 600px) { .topbar { padding: 0 12px; } .top-meta { gap: 4px; } .local-badge { display: none; } #connection-check { max-width: 80px; } }
 
 #measured-layouts{margin:22px 0}#measured-layouts table,.stage-timings table{width:100%;border-collapse:collapse;font-size:12px}#measured-layouts th,#measured-layouts td,.stage-timings th,.stage-timings td{padding:10px;text-align:left;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.stage-timings{margin-top:18px}#record-identity{margin:16px 0}#record-identity .review-check{margin:8px 0}#layout-result .button{white-space:normal}#layout-group{min-width:140px}.stage-timings td{white-space:nowrap}
+/* Long destination names and approval text stay inside narrow review panels. */
+.import-panel > div,.import-controls{min-width:0}#destination,.import-controls label{overflow-wrap:anywhere}.import-controls .button{max-width:100%;white-space:normal}.import-controls label span{min-width:0}
+@media(max-width:600px){.import-panel{grid-template-columns:minmax(0,1fr)}}
+
+.muted,.history-card p,.change-card summary,.snapshot-note{overflow-wrap:anywhere}

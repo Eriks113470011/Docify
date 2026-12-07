@@ -18,7 +18,7 @@ from docify.models import ReviewPlan, TargetSchema
 from docify.parsers import parse_file
 from docify.record_keys import composite_key
 
-FIXTURES = Path(__file__).parent / "fixtures" / "stock-quotes"
+FIXTURES = Path(os.getenv("DOCIFY_TEST_STOCK_FIXTURE_DIR", str(Path(__file__).parent / "fixtures" / "stock-quotes")))
 
 
 def stock_data():
@@ -283,3 +283,112 @@ def test_native_cleanup_preserves_replaced_temporary_collection(live,monkeypatch
     with pytest.raises(ValueError,match="cleanup needs attention"):
         layouts.measure(source,request,database)
     assert len(replaced)==1 and database[replaced[0]].find_one({"replacement":True})
+
+
+def ticker_only_preview(datasets=None):
+    from docify.models import ReviewPlan
+    datasets = datasets or [parse_file(name, raw, f"source_{i}") for i,(name,raw) in enumerate(stock_data(),1)]
+    data=stock_plan(datasets).model_dump(by_alias=True)
+    data["schema"].pop("record_key_fields");data["schema"]["record_key"]="ticker"
+    plan=ReviewPlan.model_validate(data)
+    result=build_preview(datasets,plan)
+    result["review_plan"]=plan.model_dump(by_alias=True)
+    return datasets,result
+
+
+def test_recover_all_original_rows_before_measurement():
+    from docify.identity_review import prepare_identity
+    datasets,broken=ticker_only_preview()
+    assert len(broken["accepted"])==5 and len(broken["rejected"])==501
+    fixed,report=prepare_identity(datasets,broken,["ticker"])
+    assert report["selected_fields"]==["ticker","date"] and report["recovered_records"]==501
+    assert fixed["summary"]["accepted"]==506 and not fixed["rejected"]
+    assert broken["summary"]["accepted"]==5  # Rebuild is isolated until it succeeds.
+    assert fixed["review_plan"]["schema"]["record_key_fields"]==["ticker","date"]
+
+
+def test_do_not_invent_keys_for_contradictory_observations():
+    from docify.identity_review import prepare_identity
+    data=parse_file("contradictions.csv",b"ticker,date,close\nAAA,2025-01-01,10\nAAA,2025-01-01,20", "source_1")
+    schema={"record_key":"ticker","fields":[{"name":"ticker","required":True,"nullable":False},{"name":"date","type":"date"},{"name":"close","type":"number"}]}
+    plan=ReviewPlan(schema=schema,reviewed=True,mappings=[{"dataset_id":data.id,"source":f,"target":f,"confirmed":True} for f in data.fields])
+    result=build_preview([data],plan);result["review_plan"]=plan.model_dump(by_alias=True)
+    with pytest.raises(ValueError,match="No complete, consistent"):
+        prepare_identity([data],result,["ticker"])
+    schema["record_key"]="docify_key";schema["record_key_fields"]=["ticker","date"]
+    plan=ReviewPlan(schema=schema,reviewed=True,mappings=plan.mappings)
+    result=build_preview([data],plan);result["review_plan"]=plan.model_dump(by_alias=True)
+    with pytest.raises(ValueError,match="selected composite identity"):
+        prepare_identity([data],result,["ticker"])
+
+
+def test_generic_identity_discovery_and_conversion_rejections():
+    from docify.identity_review import prepare_identity
+    dataset=parse_file("sensors.csv",b"sensor_code,observed_at,value\nS1,2025-01-01,1\nS1,2025-01-02,2\nS1,2025-01-03,bad", "source_1")
+    schema={"record_key":"sensor_code","fields":[{"name":"sensor_code","required":True,"nullable":False},{"name":"observed_at","type":"date"},{"name":"value","type":"number"}]}
+    plan=ReviewPlan(schema=schema,reviewed=True,mappings=[{"dataset_id":dataset.id,"source":f,"target":f,"confirmed":True} for f in dataset.fields])
+    result=build_preview([dataset],plan);result["review_plan"]=plan.model_dump(by_alias=True)
+    fixed,report=prepare_identity([dataset],result,["sensor_code"])
+    assert report["selected_fields"]==["sensor_code","observed_at"]
+    assert fixed["summary"]=={"total":3,"accepted":2,"rejected":1,"duplicates":0}
+    assert fixed["rejected"][0]["errors"][0]["code"]=="conversion"
+
+
+def test_native_measuring_bad_key_recovers_506_and_imports_complete_batch(live):
+    client,database,uri=live
+    sid,pid=ready(client)
+    datasets,broken=ticker_only_preview(SESSIONS[sid]["datasets"])
+    SESSIONS[sid]["previews"][pid]=broken
+    request={"preview_id":pid,"destination":{"database":database.name,"collection":"quotes"},"group_fields":["ticker"],"update_field":"close","iterations":3,"confirm_temporary_writes":True}
+    response=client.post(f"/api/sessions/{sid}/select-layout",json=request)
+    assert response.status_code==200,response.text
+    data=response.json();report=data["report"];preview=data["preview"]
+    assert report["logical_records"]==506 and report["identity_review"]["recovered_records"]==501
+    assert report["identity_review"]["selected_fields"]==["ticker","date"]
+    assert preview["summary"]["logical_records"]==506 and preview["summary"]["rejected"]==0
+    assert all(len(c["trials"])==3 for c in report["candidates"] if c["eligible"])
+    assert preview["source_schema"]["record_key_fields"]==["ticker","date"]
+    result=run_import(client,sid,preview["preview_id"],request["destination"])
+    assert result["logical_records"]==506
+    replay=run_import(client,sid,preview["preview_id"],request["destination"])
+    assert replay["attempted"]==0
+
+
+def test_native_filtered_key_conflicts_cannot_be_timed_directly(live):
+    _,database,_=live
+    _,broken=ticker_only_preview()
+    request=layouts.SelectionRequest(preview_id="x",destination={"database":database.name,"collection":"quotes"},group_fields=["ticker"],update_field="close",confirm_temporary_writes=True,iterations=3)
+    with pytest.raises(ValueError,match="silently excluded"):
+        layouts.measure(broken,request,database)
+    assert not database.list_collection_names()
+
+
+def test_native_identity_change_preserves_existing_destination(live):
+    client,database,uri=live
+    database.quotes.create_index("ticker",unique=True)
+    database.quotes.insert_one({"ticker":"AAA","old":True})
+    before=database.quotes.find_one({})
+    sid,pid=ready(client)
+    _,broken=ticker_only_preview(SESSIONS[sid]["datasets"]);SESSIONS[sid]["previews"][pid]=broken
+    response=client.post(f"/api/sessions/{sid}/select-layout",json={"preview_id":pid,"destination":{"database":database.name,"collection":"quotes"},"group_fields":["ticker"],"update_field":"close","iterations":3,"confirm_temporary_writes":True})
+    assert response.status_code==200,response.text
+    data=response.json();assert not data["report"]["applied_to_preview"]
+    assert data["preview"]["summary"]["accepted"]==506 and not data["preview"]["rejected"]
+    assert database.quotes.count_documents({})==1 and database.quotes.find_one({})==before
+
+
+@pytest.mark.parametrize("grouped_identity", [False, True])
+def test_discover_identity_when_no_key_was_configured(grouped_identity):
+    from docify.identity_review import prepare_identity
+    if grouped_identity:
+        datasets,_=stock_preview(); raw=stock_plan(datasets).model_dump(by_alias=True)
+        raw["schema"].pop("record_key_fields");raw["schema"]["record_key"]=None
+        plan=ReviewPlan.model_validate(raw); groups=["ticker"]
+    else:
+        datasets=[parse_file("items.csv",b"item_id,value\nA,1\nB,2", "source_1")]
+        plan=ReviewPlan(schema={"fields":[{"name":"item_id"},{"name":"value","type":"number"}]},reviewed=True,mappings=[{"dataset_id":"source_1","source":f,"target":f,"confirmed":True} for f in datasets[0].fields]);groups=["item_id"]
+    source=build_preview(datasets,plan);source["review_plan"]=plan.model_dump(by_alias=True)
+    rebuilt,report=prepare_identity(datasets,source,groups)
+    assert report["changed"] and not report["previous_fields"]
+    assert rebuilt["schema"]["record_key"] == ("docify_key" if grouped_identity else "item_id")
+    assert len(rebuilt["accepted"])==len(source["accepted"]) and not rebuilt["rejected"]

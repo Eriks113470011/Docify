@@ -1,4 +1,16 @@
-# Verification for Docify 1.12.0
+# Verification for Docify 1.12.1
+
+This patch fixes layout measurement after an unsuitable record key has rejected valid source rows. It reconstructs the reviewed conversion from the original uploads, proposes a bounded date/identifier combination, rebuilds the complete preview, and only then times eligible layouts. Direct measurement cannot silently omit duplicate-key conflicts. Published stock fixtures contain fabricated data; uploaded records remain excluded.
+
+- Full native MongoDB **7.0.48** suite on Linux/Python **3.12.16**: **816 passed, 18 optional skips**, two upstream warnings, **160.73 seconds**. Owned test databases were cleaned and the server stopped.
+- The ticker-only regression initially accepts five and rejects 501. Identity recovery chooses `ticker + date`, restores **506 logical quotes with zero key rejections**, and measures both eligible layouts on the rebuilt input. Native tests verify complete import, zero-write replay, preserved conversion errors, no invented identity for contradictory quotes, no-key discovery, and protection of an existing ticker-only destination.
+- Headless browser recovery reproduces that five/501 preview, displays the warning, recovers all 501 rows, updates the schema/key controls, measures layouts, imports all 506 logical quotes, replays without writes, and saves/reapplies the corrected pipeline. The final recovery run selected five grouped storage documents. Browser JavaScript and mobile-overflow checks pass. Earlier rule, enhanced-model and normal composite-key flows also passed. These observations are scoped acceptance evidence, not a universal performance claim.
+- Final wheel contains **105 application/fixture files**, all byte-identical to source. Extracted-wheel base API and full-row identity recovery passed with optional ML imports blocked. Final wheel SHA-256: `27f1a68a0b928c1949d0392318a8a5110b5ee21c818b7084566cf90a356d7dbb`.
+- JavaScript syntax and Git whitespace checks pass. The frozen matching feature files, historical shared research planner and published benchmark results remain unchanged.
+
+After upgrading, restart the server and refresh the browser. Upload/revalidate the original files and rerun Measure; the old five-record report does not establish a layout for all 506 quotes. Review the proposed identity, and use a new destination if an incompatible ticker-only batch was already imported. See [UPGRADE-v1.12.md](UPGRADE-v1.12.md).
+
+# Historical verification for Docify 1.12.0
 
 V1.12 adds composite identities, actual application layout measurements, saved flat workflows, shared MongoDB clients and stage timings. The new measured selector is separate from the historical physical planner. Frozen feature implementations, model artifacts and published benchmark results are unchanged. Published regression fixtures contain fabricated stock symbols, dates and prices; uploaded data is excluded. These checks establish application behavior; they do not add a new holdout or performance campaign.
 

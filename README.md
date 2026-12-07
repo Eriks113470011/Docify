@@ -2,7 +2,7 @@
 
 **Reviewed data imports into MongoDB, with reproducible schema-matching and database experiments.**
 
-Docify is a local FastAPI application for profiling CSV, Excel and JSON files, reviewing schemas and field mappings, validating records, comparing proposed changes with MongoDB, and explicitly approving imports. It also provides a research CLI for comparing frozen column matchers and measuring the effects of MongoDB document layouts. The current application version is **1.12.0**. Completed research results below remain tied to the frozen V1.10 implementation.
+Docify is a local FastAPI application for profiling CSV, Excel and JSON files, reviewing schemas and field mappings, validating records, comparing proposed changes with MongoDB, and explicitly approving imports. It also provides a research CLI for comparing frozen column matchers and measuring the effects of MongoDB document layouts. The current application version is **1.12.1**. Completed research results below remain tied to the frozen V1.10 implementation.
 
 [Quick start](#quick-start) · [Application guide](docs/USER_GUIDE.md) · [Benchmark results](docs/BENCHMARK_RESULTS.md) · [Reproduction guides](#reproducing-the-experiments) · [Verification](VERIFICATION.md)
 
@@ -56,6 +56,7 @@ See the [application guide](docs/USER_GUIDE.md) for reviewed pipeline reuse, enh
 
 ## Application upgrades in V1.12
 
+- **1.12.1 identity recovery:** Measure revisits the full original upload when a grouping field was mistakenly used as a unique key. It proposes a consistent date/identifier combination, rebuilds every valid row, and then times layouts. It cannot silently benchmark only the surviving rows. Genuine same-identity conflicts remain blocking for measurement.
 - Composite record identities, persisted in saved flat and relationship workflows. For stock quotes, ticker + date identifies each observation; the generated regression case has 506 quotes.
 - Actual application layout measurements, result-equivalence checks, growth limits, automatic selection into a reviewable preview, and downloadable evidence. Existing destination collections are not migrated automatically.
 - Grouped-record upserts preserve earlier rows outside a partial upload. An identical replay performs zero document writes; changing one quote updates one corresponding storage document.
